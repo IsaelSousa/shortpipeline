@@ -1,0 +1,539 @@
+{
+  "layers": [
+    {
+      "id": "braco-distante",
+      "type": "image",
+      "src": "costas-braco-distante.png",
+      "x": 147,
+      "y": -720,
+      "rotation": 15
+    },
+    {
+      "id": "perna-distante",
+      "type": "image",
+      "src": "costas-perna-distante.png",
+      "x": 72,
+      "y": -234
+    },
+    {
+      "id": "perna-proxima",
+      "type": "image",
+      "src": "costas-perna-proxima.png",
+      "x": -63,
+      "y": -234
+    },
+    {
+      "id": "corpo",
+      "type": "group",
+      "x": 0,
+      "y": -540
+    },
+    {
+      "id": "vestido",
+      "type": "image",
+      "src": "costas-vestido.png",
+      "parent": "corpo",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "frasco-cinto-e",
+      "type": "image",
+      "src": "costas-frasco-cinto-e.png",
+      "parent": "corpo",
+      "x": -147,
+      "y": -3
+    },
+    {
+      "id": "frasco-cinto-d",
+      "type": "image",
+      "src": "costas-frasco-cinto-d.png",
+      "parent": "corpo",
+      "x": 162,
+      "y": -24
+    },
+    {
+      "id": "cabeca",
+      "type": "group",
+      "x": 0,
+      "y": -864
+    },
+    {
+      "id": "cabelo",
+      "type": "image",
+      "src": "costas-cabelo.png",
+      "parent": "cabeca",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "chapeu",
+      "type": "image",
+      "src": "costas-chapeu-ameixa.png",
+      "parent": "cabeca",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "cachecol",
+      "type": "image",
+      "src": "costas-cachecol-terracota.png",
+      "parent": "corpo",
+      "x": 0,
+      "y": -255
+    },
+    {
+      "id": "braco",
+      "type": "image",
+      "src": "costas-braco.png",
+      "parent": "corpo",
+      "x": -141,
+      "y": -189,
+      "rotation": 39
+    },
+    {
+      "id": "antebraco",
+      "type": "image",
+      "src": "costas-antebraco.png",
+      "parent": "braco",
+      "x": 0,
+      "y": 102,
+      "rotation": 32
+    },
+    {
+      "id": "pocao",
+      "type": "image",
+      "src": "costas-pocao-turquesa.png",
+      "parent": "antebraco",
+      "x": 0,
+      "y": 144,
+      "rotation": -71
+    },
+    {
+      "id": "mao",
+      "type": "image",
+      "src": "costas-mao.png",
+      "parent": "antebraco",
+      "x": 0,
+      "y": 144,
+      "anchors": {
+        "frasco": {
+          "x": 9,
+          "y": 15
+        }
+      }
+    }
+  ],
+  "clips": {
+    "parada": {
+      "duration": 2,
+      "tracks": {
+        "corpo": {
+          "y": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 1,
+                "value": -15,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 2,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        },
+        "cabeca": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 1,
+                "value": 1.8,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 2,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        },
+        "frasco-cinto-e": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.85,
+                "value": -5,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 2,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "levantar-frasco": {
+      "duration": 2.4,
+      "tracks": {
+        "braco": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.65,
+                "value": 31,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 1.5,
+                "value": 28,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 2.4,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        },
+        "antebraco": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.65,
+                "value": 23,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 1.5,
+                "value": 20,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 2.4,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        },
+        "pocao": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.65,
+                "value": -54,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 1.5,
+                "value": -48,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 2.4,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        },
+        "cabeca": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.7,
+                "value": -5,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 1.05,
+                "value": 3,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 2.4,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        },
+        "cachecol": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.7,
+                "value": -4,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 1.1,
+                "value": 2,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 2.4,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        },
+        "frasco-cinto-d": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.7,
+                "value": -7,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 1.15,
+                "value": 5,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 2.4,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "caminhar": {
+      "duration": 0.9,
+      "tracks": {
+        "perna-proxima": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.225,
+                "value": -24,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.675,
+                "value": 24,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.9,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        },
+        "perna-distante": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.225,
+                "value": 24,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.675,
+                "value": -24,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.9,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        },
+        "corpo": {
+          "y": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.225,
+                "value": -15,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.45,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.675,
+                "value": -15,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.9,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        },
+        "braco-distante": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.225,
+                "value": 18,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.675,
+                "value": -18,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.9,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        },
+        "braco": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.225,
+                "value": -8,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.675,
+                "value": 8,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.9,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        },
+        "frasco-cinto-e": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.225,
+                "value": -11,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.675,
+                "value": 11,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.9,
+                "value": 0,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

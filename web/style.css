@@ -697,3 +697,29 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14p
   #nKind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   #nKind button { min-height: 44px; justify-content: center; }
 }
+
+/* Character studio */
+.character-editor h1 { margin-bottom: 18px; }
+.character-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 340px); gap: 16px; }
+.character-stage { display: grid; justify-items: center; align-content: start; gap: 12px; padding: 16px; }
+.character-stage canvas {
+  width: min(100%, 468px); height: auto; aspect-ratio: 3 / 4; border-radius: 10px; background: #f3e9d9;
+}
+.character-playback, .character-files { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; align-items: center; }
+.character-playback label { display: flex; gap: 6px; align-items: center; }
+.character-playback input { width: 100px; }
+.character-stage [role="status"] { min-height: 1.2em; margin: 0; text-align: center; }
+.character-controls { padding: 16px; display: grid; gap: 12px; align-self: start; }
+.character-controls fieldset {
+  display: grid; gap: 8px; min-width: 0; margin: 0; padding: 8px 10px 10px;
+  border: 1px solid var(--line, #9f95a144); border-radius: 8px;
+}
+.character-controls fieldset:disabled { opacity: .55; }
+.character-controls legend { padding: 0 4px; font-weight: 600; }
+.character-controls label { display: grid; grid-template-columns: 94px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.character-controls input[type="range"] { min-width: 0; width: 100%; }
+.character-files { justify-content: flex-start; }
+
+@media (max-width: 900px) {
+  .character-workspace { grid-template-columns: 1fr; }
+}

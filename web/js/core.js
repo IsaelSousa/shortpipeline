@@ -136,6 +136,7 @@ function route() {
   if (page === "canais") return pageChannels(arg);
   if (page === "analytics") return pageAnalytics(arg);
   if (page === "provedores") return pageProviders();
+  if (page === "personagens") return pageCharacters();
   return pageDashboard();
 }
 

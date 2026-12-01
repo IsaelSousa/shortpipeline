@@ -335,6 +335,7 @@ DEFAULT_CONFIG: dict = {
         "language": "pt",
     },
     "providers": {
+        "engine25d": {"path": ""},  # pasta do 2.5DEngine (com .venv); ou ENGINE25D_PATH
         "claude": {"bin": "claude"},
         "codex": {"bin": "codex"},
         "agy": {"bin": "agy"},
