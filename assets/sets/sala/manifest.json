@@ -1,0 +1,210 @@
+{
+  "version": 1,
+  "name": "sala",
+  "description": "Sala de estar aconchegante com janela lateral, sofá, tapete, mesa de centro e luminária de piso.",
+  "license": "CC0 / procedural",
+  "script": "build_set.py",
+  "tags": ["interior", "sala", "casa", "sofa", "janela", "acolhedor"],
+  "paleta": {
+    "wall": ["#9FB2AC", "#CBDAD3", "#E7F0EA"],
+    "wall_trim": ["#B8B4A8", "#E6E0D3", "#FAF5EB"],
+    "floor": ["#7D5435", "#B58154", "#D8A778"],
+    "rug": ["#9F8F7B", "#D9CEBD", "#F0E8DA"],
+    "rug_border": ["#8B4A38", "#C86B51", "#E68B70"],
+    "sofa": ["#2F4B5C", "#4D758B", "#6D99B0"],
+    "pillow_warm": ["#9C4B2C", "#DE764C", "#F49A71"],
+    "pillow_cream": ["#A89B86", "#E5D9C3", "#FAF2E3"],
+    "wood_dark": ["#4A2E1E", "#7B5036", "#9E6D4E"],
+    "window_frame": ["#A8A296", "#DFD9CC", "#F7F2E7"],
+    "lamp_metal": ["#2B2B33", "#4E505C", "#787B8A"],
+    "art_frame": ["#4B3020", "#7D5338", "#A37252"],
+    "art_canvas": ["#A68C6D", "#E8D5B5", "#FFF0D4"],
+    "art_accent": ["#8A4738", "#C96A52", "#EA8D73"],
+    "mug": ["#9B3D2C", "#D65D45", "#F2846E"],
+    "book": ["#355348", "#558272", "#78AD9A"],
+    "plant_pot": ["#8C4A32", "#C46B49", "#E58B69"],
+    "plant_leaf": ["#2D593A", "#488A5B", "#6BB37E"],
+    "ink": "#271f33"
+  },
+  "marcas": {
+    "centro": {
+      "posicao": [-0.32, -0.52, 0.0],
+      "direcao": [0.0, -1.0, 0.0],
+      "descricao": "Em frente ao tapete e à mesa de centro, à esquerda"
+    },
+    "janela": {
+      "posicao": [-0.88, 0.12, 0.0],
+      "direcao": [0.7, -0.71, 0.0],
+      "descricao": "Próximo à janela da parede esquerda"
+    },
+    "sofa": {
+      "posicao": [0.68, -0.48, 0.0],
+      "direcao": [-0.25, -0.97, 0.0],
+      "descricao": "À direita da mesa de centro, diante do sofá"
+    }
+  },
+  "cameras": {
+    "aberto": {
+      "posicao": [0.38, -4.15, 1.30],
+      "alvo": [-0.10, 0.35, 0.96],
+      "lens": 36.0
+    },
+    "dois": {
+      "posicao": [0.16, -3.65, 1.24],
+      "alvo": [0.16, -0.45, 1.00],
+      "lens": 34.0
+    },
+    "close_centro": {
+      "posicao": [-0.04, -2.45, 1.32],
+      "alvo": [-0.22, -0.52, 1.25],
+      "lens": 38.0
+    },
+    "close_janela": {
+      "posicao": [-0.15, -1.65, 1.36],
+      "alvo": [-0.88, 0.12, 1.30],
+      "lens": 45.0
+    },
+    "close_sofa": {
+      "posicao": [0.46, -1.95, 1.34],
+      "alvo": [0.68, -0.48, 1.30],
+      "lens": 45.0
+    },
+    "de_cima": {
+      "posicao": [0.15, -2.75, 2.75],
+      "alvo": [0.05, 0.15, 0.70],
+      "lens": 32.0
+    }
+  },
+  "limites_camera": {
+    "x": [-1.35, 1.85],
+    "y": [-4.60, 0.80],
+    "z": [0.35, 3.05],
+    "lens": [24.0, 85.0]
+  },
+  "luz_padrao": "dia",
+  "presets_luz": {
+    "dia": {
+      "world_color": "#DCE6F0",
+      "world_strength": 0.40,
+      "sun": {
+        "enabled": true,
+        "energy": 3.2,
+        "color": "#FFF0D8",
+        "angle_deg": 0.9,
+        "direction": [0.76, -0.32, -0.68]
+      },
+      "lights": [
+        {
+          "name": "Luz_Janela",
+          "type": "AREA",
+          "location": [-1.45, 0.25, 1.60],
+          "direction": [1.0, -0.15, -0.25],
+          "energy": 22.0,
+          "color": "#FFF6E8",
+          "size": 1.1,
+          "size_y": 1.2
+        },
+        {
+          "name": "Luz_Luminaria",
+          "type": "POINT",
+          "location": [1.18, 1.36, 1.54],
+          "energy": 24.0,
+          "color": "#FFCC80",
+          "shadow_soft_size": 0.22
+        }
+      ],
+      "emissive": {
+        "sky": {"color": "#FFF3D6", "strength": 1.8},
+        "lamp_shade": {"color": "#FFE8B8", "strength": 1.35}
+      },
+      "character_lighting": {
+        "tint_color": "#FFF2DE",
+        "tint_factor": 0.18,
+        "base_brightness": 0.92,
+        "diffuse_mix": 0.14
+      }
+    },
+    "entardecer": {
+      "world_color": "#9E7B94",
+      "world_strength": 0.28,
+      "sun": {
+        "enabled": true,
+        "energy": 2.8,
+        "color": "#FF9E5E",
+        "angle_deg": 1.4,
+        "direction": [0.88, -0.28, -0.38]
+      },
+      "lights": [
+        {
+          "name": "Luz_Janela",
+          "type": "AREA",
+          "location": [-1.45, 0.25, 1.60],
+          "direction": [1.0, -0.15, -0.20],
+          "energy": 18.0,
+          "color": "#FFB77A",
+          "size": 1.1,
+          "size_y": 1.2
+        },
+        {
+          "name": "Luz_Luminaria",
+          "type": "POINT",
+          "location": [1.18, 1.36, 1.54],
+          "energy": 36.0,
+          "color": "#FFBC6E",
+          "shadow_soft_size": 0.24
+        }
+      ],
+      "emissive": {
+        "sky": {"color": "#FFB67B", "strength": 1.45},
+        "lamp_shade": {"color": "#FFE0A3", "strength": 1.75}
+      },
+      "character_lighting": {
+        "tint_color": "#FFD0A3",
+        "tint_factor": 0.28,
+        "base_brightness": 0.84,
+        "diffuse_mix": 0.15
+      }
+    },
+    "noite": {
+      "world_color": "#1E2B47",
+      "world_strength": 0.14,
+      "sun": {
+        "enabled": true,
+        "energy": 0.65,
+        "color": "#7BA2E0",
+        "angle_deg": 2.0,
+        "direction": [0.76, -0.32, -0.68]
+      },
+      "lights": [
+        {
+          "name": "Luz_Janela",
+          "type": "AREA",
+          "location": [-1.45, 0.25, 1.60],
+          "direction": [1.0, -0.15, -0.25],
+          "energy": 5.5,
+          "color": "#6D94D4",
+          "size": 1.1,
+          "size_y": 1.2
+        },
+        {
+          "name": "Luz_Luminaria",
+          "type": "POINT",
+          "location": [1.18, 1.36, 1.54],
+          "energy": 58.0,
+          "color": "#FFBD6B",
+          "shadow_soft_size": 0.26
+        }
+      ],
+      "emissive": {
+        "sky": {"color": "#16243D", "strength": 0.55},
+        "lamp_shade": {"color": "#FFD88E", "strength": 2.2}
+      },
+      "character_lighting": {
+        "tint_color": "#89A3D6",
+        "tint_factor": 0.42,
+        "base_brightness": 0.52,
+        "diffuse_mix": 0.15
+      }
+    }
+  }
+}

@@ -1,0 +1,384 @@
+"""Orquestração do motor Cena 3D: exportação, cache por cena, render paralelo e MP4."""
+from __future__ import annotations
+
+import json
+import math
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from .cache import compute_scene_cache_key, is_scene_cached
+from .character_export import export_character_sequence
+from .schema import ProjectSpec, SceneSpec, load_project_spec
+from .sets import REPO_ROOT, load_set_manifest, resolve_set_dir
+
+DEFAULT_BLENDER = "/usr/bin/blender"
+DEFAULT_CACHE_DIR = REPO_ROOT / "data" / "scene3d_cache"
+BUILD_SCRIPT = Path(__file__).with_name("build.py")
+
+
+@dataclass(frozen=True)
+class SceneRenderReport:
+    scene_id: str
+    set_name: str
+    cache_key: str
+    cache_hit: bool
+    scene_dir: Path
+    mp4_path: Path
+    render_frames_dir: Path
+    stats: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ProjectRenderReport:
+    output_mp4: Path
+    preview: bool
+    width: int
+    height: int
+    fps: int
+    total_wall_s: float
+    scenes: tuple[SceneRenderReport, ...]
+
+
+def resolve_blender_bin(blender_bin: str | Path | None = None) -> str:
+    candidate = str(blender_bin) if blender_bin else os.environ.get("BLENDER_BIN", DEFAULT_BLENDER)
+    if Path(candidate).is_file():
+        return candidate
+    found = shutil.which(candidate) or shutil.which("blender")
+    if not found:
+        raise RuntimeError(f"Blender não encontrado ({candidate}).")
+    return found
+
+
+def resolve_ffmpeg_bin() -> str:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("ffmpeg não encontrado no PATH.")
+    return ffmpeg
+
+
+def _encode_scene_mp4(frames_dir: Path, output_mp4: Path, *, fps: int, crf: int = 18) -> None:
+    ffmpeg = resolve_ffmpeg_bin()
+    output_mp4.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+        "-framerate", str(fps),
+        "-i", str(frames_dir / "frame_%04d.png"),
+        "-c:v", "libx264", "-preset", "medium", "-crf", str(crf),
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+        str(output_mp4),
+    ]
+    subprocess.run(cmd, check=True)
+
+
+def _concat_mp4s(mp4_paths: list[Path], output_mp4: Path) -> None:
+    output_mp4.parent.mkdir(parents=True, exist_ok=True)
+    if len(mp4_paths) == 1:
+        shutil.copyfile(mp4_paths[0], output_mp4)
+        return
+    ffmpeg = resolve_ffmpeg_bin()
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as fh:
+        concat_file = Path(fh.name)
+        for p in mp4_paths:
+            escaped = str(p.resolve()).replace("'", "'\\''")
+            fh.write(f"file '{escaped}'\n")
+    try:
+        cmd = [
+            ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "concat", "-safe", "0",
+            "-i", str(concat_file),
+            "-c", "copy", "-movflags", "+faststart",
+            str(output_mp4),
+        ]
+        subprocess.run(cmd, check=True)
+    finally:
+        concat_file.unlink(missing_ok=True)
+
+
+def _build_blender_job(
+    scene: SceneSpec,
+    *,
+    exported_dirs: dict[str, Path],
+    render_frames_dir: Path,
+    stats_path: Path,
+    width: int,
+    height: int,
+    fps: int,
+    frame_count: int,
+    preview: bool,
+) -> dict[str, Any]:
+    return {
+        "mode": "render_scene",
+        "scene_id": scene.id,
+        "width": width,
+        "height": height,
+        "fps": fps,
+        "frame_count": frame_count,
+        "preview": preview,
+        "render_frames_dir": str(render_frames_dir),
+        "stats_path": str(stats_path),
+        "set": {
+            "name": scene.manifest.name,
+            "builder_kind": scene.manifest.builder_kind,
+            "builder_path": str(scene.manifest.builder_path),
+            "paleta": scene.manifest.paleta,
+            "limites_camera": {
+                "x": list(scene.manifest.limites_camera.x),
+                "y": list(scene.manifest.limites_camera.y),
+                "z": list(scene.manifest.limites_camera.z),
+                "lens": list(scene.manifest.limites_camera.lens),
+            },
+        },
+        "preset_cfg": scene.manifest.presets_luz[scene.luz],
+        "cameras": [asdict(c) for c in scene.cameras],
+        "personagens": [
+            {
+                "id": ch.id,
+                "posicao": list(ch.posicao),
+                "direcao": list(ch.direcao),
+                "frames_dir": str(exported_dirs[ch.id]),
+                "movimentos": [
+                    {"inicio": m.inicio, "fim": m.fim, "destino": list(m.destino)}
+                    for m in ch.movimentos
+                ],
+            }
+            for ch in scene.personagens
+        ],
+        "objetos": [
+            {
+                "id": obj.id,
+                "tipo": obj.tipo,
+                "modelo": obj.modelo,
+                "arquivo": str(obj.arquivo) if obj.arquivo else None,
+                "cor": obj.cor,
+                "escala": obj.escala,
+                "emissivo": obj.emissivo,
+                "luz_ativa": obj.luz_ativa,
+                "anexo": asdict(obj.anexo),
+            }
+            for obj in scene.objetos
+        ],
+    }
+
+
+def _render_single_scene(
+    scene: SceneSpec,
+    *,
+    cache_root: Path,
+    width: int,
+    height: int,
+    fps: int,
+    preview: bool,
+    use_cache: bool,
+    blender_bin: str,
+) -> SceneRenderReport:
+    key = compute_scene_cache_key(scene, width=width, height=height, fps=fps, preview=preview)
+    scene_dir = cache_root / f"{scene.id}__{key}"
+    mp4_path = scene_dir / "scene.mp4"
+    render_frames_dir = scene_dir / "render_frames"
+    stats_path = scene_dir / "stats.json"
+    done_path = scene_dir / "done.json"
+
+    if use_cache and is_scene_cached(scene_dir):
+        stats = json.loads(stats_path.read_text(encoding="utf-8")) if stats_path.is_file() else {}
+        return SceneRenderReport(
+            scene_id=scene.id,
+            set_name=scene.set_name,
+            cache_key=key,
+            cache_hit=True,
+            scene_dir=scene_dir,
+            mp4_path=mp4_path,
+            render_frames_dir=render_frames_dir,
+            stats=stats,
+        )
+
+    scene_dir.mkdir(parents=True, exist_ok=True)
+    chars_root = scene_dir / "characters"
+    exported_dirs: dict[str, Path] = {}
+    t_export_0 = time.perf_counter()
+    frame_count = max(1, int(math.ceil(scene.duracao * fps)))
+
+    for ch in scene.personagens:
+        exp = export_character_sequence(
+            scene,
+            ch,
+            chars_root / ch.id,
+            fps=fps,
+            render_height=height,
+            preview=preview,
+        )
+        exported_dirs[ch.id] = exp.frames_dir
+        frame_count = exp.frame_count
+    export_s = time.perf_counter() - t_export_0
+
+    job = _build_blender_job(
+        scene,
+        exported_dirs=exported_dirs,
+        render_frames_dir=render_frames_dir,
+        stats_path=stats_path,
+        width=width,
+        height=height,
+        fps=fps,
+        frame_count=frame_count,
+        preview=preview,
+    )
+    job_path = scene_dir / "job.json"
+    job_path.write_text(json.dumps(job, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    cmd = [
+        blender_bin,
+        "-b",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        str(BUILD_SCRIPT),
+        "--",
+        "--job",
+        str(job_path),
+    ]
+    subprocess.run(cmd, check=True)
+
+    _encode_scene_mp4(render_frames_dir, mp4_path, fps=fps, crf=21 if preview else 18)
+
+    stats = json.loads(stats_path.read_text(encoding="utf-8")) if stats_path.is_file() else {}
+    stats["export_25d_s"] = round(export_s, 3)
+    stats_path.write_text(json.dumps(stats, indent=2, ensure_ascii=False), encoding="utf-8")
+    done_path.write_text(json.dumps({"cache_key": key, "ok": True}), encoding="utf-8")
+
+    return SceneRenderReport(
+        scene_id=scene.id,
+        set_name=scene.set_name,
+        cache_key=key,
+        cache_hit=False,
+        scene_dir=scene_dir,
+        mp4_path=mp4_path,
+        render_frames_dir=render_frames_dir,
+        stats=stats,
+    )
+
+
+def render_project(
+    project: str | Path | ProjectSpec,
+    output_mp4: str | Path,
+    *,
+    preview: bool = False,
+    use_cache: bool = True,
+    cache_dir: str | Path | None = None,
+    max_workers: int | None = None,
+    blender_bin: str | Path | None = None,
+) -> ProjectRenderReport:
+    """Exporta personagens, renderiza cenas em paralelo no Blender e gera o MP4 final."""
+    spec = project if isinstance(project, ProjectSpec) else load_project_spec(project)
+    out_path = Path(output_mp4).resolve()
+
+    if preview:
+        width, height, fps = 540, 960, 15
+    else:
+        width, height, fps = spec.width, spec.height, spec.fps
+
+    blender = resolve_blender_bin(blender_bin)
+    cache_root = Path(cache_dir).resolve() if cache_dir else DEFAULT_CACHE_DIR
+    cache_root.mkdir(parents=True, exist_ok=True)
+
+    workers = max_workers or min(len(spec.cenas), max(1, (os.cpu_count() or 2) // 2), 3)
+    workers = max(1, workers)
+
+    t0 = time.perf_counter()
+    results_by_idx: dict[int, SceneRenderReport] = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        future_map = {
+            pool.submit(
+                _render_single_scene,
+                scene,
+                cache_root=cache_root,
+                width=width,
+                height=height,
+                fps=fps,
+                preview=preview,
+                use_cache=use_cache,
+                blender_bin=blender,
+            ): idx
+            for idx, scene in enumerate(spec.cenas)
+        }
+        for future in as_completed(future_map):
+            idx = future_map[future]
+            results_by_idx[idx] = future.result()
+
+    ordered_reports = tuple(results_by_idx[i] for i in range(len(spec.cenas)))
+    _concat_mp4s([r.mp4_path for r in ordered_reports], out_path)
+    total_wall_s = time.perf_counter() - t0
+
+    return ProjectRenderReport(
+        output_mp4=out_path,
+        preview=preview,
+        width=width,
+        height=height,
+        fps=fps,
+        total_wall_s=round(total_wall_s, 3),
+        scenes=ordered_reports,
+    )
+
+
+def render_set_preview(
+    set_ref: str | Path,
+    output_path: str | Path | None = None,
+    *,
+    blender_bin: str | Path | None = None,
+    width: int = 540,
+    height: int = 960,
+) -> Path:
+    """Gera preview.jpg da câmera 'aberto' no preset de luz padrão do set."""
+    set_dir = resolve_set_dir(set_ref)
+    manifest = load_set_manifest(set_dir)
+    out = Path(output_path).resolve() if output_path else (set_dir / "preview.jpg")
+    blender = resolve_blender_bin(blender_bin)
+    cam = manifest.cameras["aberto"]
+
+    job = {
+        "mode": "set_preview",
+        "width": width,
+        "height": height,
+        "output_path": str(out),
+        "set": {
+            "name": manifest.name,
+            "builder_kind": manifest.builder_kind,
+            "builder_path": str(manifest.builder_path),
+            "paleta": manifest.paleta,
+        },
+        "preset_cfg": manifest.presets_luz[manifest.luz_padrao],
+        "camera": {
+            "posicao": list(cam.posicao),
+            "alvo": list(cam.alvo),
+            "lens": cam.lens,
+        },
+    }
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as fh:
+        job_path = Path(fh.name)
+        json.dump(job, fh, indent=2, ensure_ascii=False)
+
+    try:
+        subprocess.run(
+            [
+                blender,
+                "-b",
+                "--factory-startup",
+                "--python-exit-code",
+                "1",
+                "--python",
+                str(BUILD_SCRIPT),
+                "--",
+                "--job",
+                str(job_path),
+            ],
+            check=True,
+        )
+    finally:
+        job_path.unlink(missing_ok=True)
+    return out

@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "name": "rua_noite",
+  "description": "Rua urbana estilizada com calçada, poste de luz, fachadas, banco, hidrante e faixa de pedestres.",
+  "license": "CC0 / procedural",
+  "script": "build_set.py",
+  "tags": ["exterior", "rua", "noite", "urbano", "poste", "cidade"],
+  "paleta": {
+    "asphalt": ["#1E222E", "#2D3345", "#3E475E"],
+    "sidewalk": ["#5B6073", "#7D849B", "#9EA6BF"],
+    "curb": ["#484C5C", "#666C82", "#858CA6"],
+    "building_a": ["#4D3B47", "#73586A", "#947489"],
+    "building_b": ["#2B4052", "#41607A", "#5A809E"],
+    "building_c": ["#5C4A3A", "#876E57", "#A88C71"],
+    "awning": ["#7A2E3A", "#B54757", "#D96676"],
+    "trim": ["#2C303D", "#464C5E", "#646B82"],
+    "lamp_post": ["#1E222B", "#343B4A", "#4F596E"],
+    "bench_wood": ["#523424", "#7D5038", "#9E6A4D"],
+    "hydrant": ["#7A2424", "#BA3838", "#DE5959"],
+    "trash_bin": ["#294A40", "#3D6E5F", "#54917E"],
+    "stripe": ["#A8A396", "#DBD5C5", "#F5F0E1"],
+    "ink": "#271f33"
+  },
+  "marcas": {
+    "calcada": {
+      "posicao": [-0.34, -0.55, 0.0],
+      "direcao": [0.15, -0.99, 0.0],
+      "descricao": "Na calçada sob o círculo de luz do poste"
+    },
+    "esquina": {
+      "posicao": [0.64, -0.25, 0.0],
+      "direcao": [-0.3, -0.95, 0.0],
+      "descricao": "Próximo ao hidrante e à faixa de pedestres"
+    },
+    "banco": {
+      "posicao": [-0.88, 0.45, 0.0],
+      "direcao": [0.4, -0.92, 0.0],
+      "descricao": "Diante do banco de praça e da vitrine"
+    }
+  },
+  "cameras": {
+    "aberto": {
+      "posicao": [0.22, -4.75, 1.38],
+      "alvo": [0.0, 0.45, 1.35],
+      "lens": 32.0
+    },
+    "dois": {
+      "posicao": [0.15, -3.25, 1.28],
+      "alvo": [0.15, -0.40, 1.04],
+      "lens": 36.0
+    },
+    "close_calcada": {
+      "posicao": [-0.14, -2.05, 1.36],
+      "alvo": [-0.34, -0.55, 1.32],
+      "lens": 45.0
+    },
+    "close_esquina": {
+      "posicao": [0.35, -2.25, 1.34],
+      "alvo": [0.64, -0.25, 1.26],
+      "lens": 38.0
+    },
+    "close_banco": {
+      "posicao": [-0.38, -1.35, 1.34],
+      "alvo": [-0.88, 0.45, 1.30],
+      "lens": 45.0
+    },
+    "de_cima": {
+      "posicao": [0.18, -3.10, 3.30],
+      "alvo": [0.02, 0.25, 0.65],
+      "lens": 30.0
+    }
+  },
+  "limites_camera": {
+    "x": [-2.40, 2.40],
+    "y": [-5.20, 1.20],
+    "z": [0.35, 4.00],
+    "lens": [24.0, 85.0]
+  },
+  "luz_padrao": "noite",
+  "presets_luz": {
+    "noite": {
+      "world_color": "#141D36",
+      "world_strength": 0.16,
+      "sun": {
+        "enabled": true,
+        "energy": 0.85,
+        "color": "#8EB2F0",
+        "angle_deg": 2.2,
+        "direction": [-0.55, 0.35, -0.75]
+      },
+      "lights": [
+        {
+          "name": "Luz_Poste_Cone",
+          "type": "SPOT",
+          "location": [-0.66, -0.78, 2.72],
+          "direction": [0.16, 0.08, -1.0],
+          "energy": 180.0,
+          "color": "#FFC570",
+          "spot_size_deg": 86.0,
+          "spot_blend": 0.45,
+          "shadow_soft_size": 0.18
+        },
+        {
+          "name": "Luz_Poste_Brilho",
+          "type": "POINT",
+          "location": [-0.66, -0.78, 2.70],
+          "energy": 28.0,
+          "color": "#FFCC7A",
+          "shadow_soft_size": 0.25
+        },
+        {
+          "name": "Luz_Vitrine",
+          "type": "AREA",
+          "location": [-0.20, 1.95, 1.35],
+          "direction": [0.0, -1.0, -0.15],
+          "energy": 20.0,
+          "color": "#FFD18C",
+          "size": 1.2,
+          "size_y": 0.9
+        }
+      ],
+      "emissive": {
+        "sky": {"color": "#111A33", "strength": 0.85},
+        "moon": {"color": "#E6F0FF", "strength": 2.0},
+        "lamp_globe": {"color": "#FFE09E", "strength": 2.6},
+        "window_lit": {"color": "#F5C06E", "strength": 1.25},
+        "window_dark": {"color": "#1F2A40", "strength": 0.45}
+      },
+      "character_lighting": {
+        "tint_color": "#7F99CF",
+        "tint_factor": 0.42,
+        "base_brightness": 0.50,
+        "diffuse_mix": 0.15
+      }
+    },
+    "entardecer": {
+      "world_color": "#7A557D",
+      "world_strength": 0.30,
+      "sun": {
+        "enabled": true,
+        "energy": 2.6,
+        "color": "#FF985C",
+        "angle_deg": 1.6,
+        "direction": [-0.85, -0.25, -0.35]
+      },
+      "lights": [
+        {
+          "name": "Luz_Poste_Cone",
+          "type": "SPOT",
+          "location": [-0.86, -0.82, 2.72],
+          "direction": [0.14, 0.08, -1.0],
+          "energy": 95.0,
+          "color": "#FFC570",
+          "spot_size_deg": 86.0,
+          "spot_blend": 0.45,
+          "shadow_soft_size": 0.18
+        },
+        {
+          "name": "Luz_Vitrine",
+          "type": "AREA",
+          "location": [-0.20, 1.95, 1.35],
+          "direction": [0.0, -1.0, -0.15],
+          "energy": 14.0,
+          "color": "#FFD18C",
+          "size": 1.2,
+          "size_y": 0.9
+        }
+      ],
+      "emissive": {
+        "sky": {"color": "#E68A6E", "strength": 1.35},
+        "moon": {"color": "#FFEEDC", "strength": 0.9},
+        "lamp_globe": {"color": "#FFE09E", "strength": 1.9},
+        "window_lit": {"color": "#FFD385", "strength": 1.4},
+        "window_dark": {"color": "#384359", "strength": 0.65}
+      },
+      "character_lighting": {
+        "tint_color": "#FFC99E",
+        "tint_factor": 0.28,
+        "base_brightness": 0.82,
+        "diffuse_mix": 0.15
+      }
+    },
+    "dia": {
+      "world_color": "#BCD6ED",
+      "world_strength": 0.45,
+      "sun": {
+        "enabled": true,
+        "energy": 3.4,
+        "color": "#FFF2DC",
+        "angle_deg": 0.9,
+        "direction": [-0.65, -0.30, -0.70]
+      },
+      "lights": [
+        {
+          "name": "Luz_Vitrine",
+          "type": "AREA",
+          "location": [-0.20, 1.95, 1.35],
+          "direction": [0.0, -1.0, -0.15],
+          "energy": 6.0,
+          "color": "#FFF6E6",
+          "size": 1.2,
+          "size_y": 0.9
+        }
+      ],
+      "emissive": {
+        "sky": {"color": "#9CCCF2", "strength": 1.5},
+        "moon": {"color": "#9CCCF2", "strength": 0.0},
+        "lamp_globe": {"color": "#DFD9CE", "strength": 0.6},
+        "window_lit": {"color": "#7EA3C4", "strength": 0.8},
+        "window_dark": {"color": "#455E78", "strength": 0.6}
+      },
+      "character_lighting": {
+        "tint_color": "#FFF6E8",
+        "tint_factor": 0.16,
+        "base_brightness": 0.94,
+        "diffuse_mix": 0.14
+      }
+    }
+  }
+}
