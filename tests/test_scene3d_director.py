@@ -159,3 +159,36 @@ def test_direct_scene3d_raises_after_one_repair_retry():
     with pytest.raises(Scene3DError):
         asyncio.run(direct_scene3d(ask, _sample_script(), [3.0, 3.0]))
     assert calls == 2  # 1 tentativa inicial + 1 tentativa de reparo
+
+
+def test_overlapping_actions_are_trimmed_or_dropped():
+    from shortpipeline.scene3d.director import _resolve_action_overlaps
+
+    acts = [
+        {"tempo": 0.0, "acao": "acenar", "duracao": 2.0},
+        {"tempo": 1.0, "acao": "apontar", "duracao": 1.0},
+        {"tempo": 1.1, "acao": "mao_queixo", "duracao": 1.0},
+    ]
+    out = _resolve_action_overlaps(acts)
+    assert [a["acao"] for a in out] == ["acenar", "apontar"]
+    assert out[0]["tempo"] + out[0]["duracao"] < out[1]["tempo"]
+
+
+def test_scene_without_characters_gets_the_host_at_a_mark():
+    from shortpipeline.scene3d.director import _fallback_cast
+
+    project = {"personagens": {"host": {"style": {}}}}
+    scene = {"set": "cozinha", "personagens": []}
+    out = _fallback_cast(project, scene, [scene])
+    assert out and out[0]["id"] == "host" and out[0]["marca"]
+
+
+def test_close_on_empty_mark_is_retargeted_and_zoom_capped():
+    from shortpipeline.scene3d.director import _fix_close_shots
+
+    scene = {"set": "cozinha", "personagens": [{"id": "a", "marca": "centro"}],
+             "cameras": [{"preset": "close_balcao", "lens": 90.0}]}
+    _fix_close_shots(scene)
+    cam = scene["cameras"][0]
+    assert cam["preset"] == "close_centro"
+    assert cam["lens"] < 90.0

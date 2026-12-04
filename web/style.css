@@ -727,7 +727,17 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14p
 }
 
 /* Sets 3D Studio */
+.sets-new-card { margin-bottom: 16px; }
+.sets-new-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.sets-new-side { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.sets-new-side .field { width: 170px; }
+.sets-progress { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; gap: 6px; }
+.sets-progress-logs { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 2px; }
+.sets-error { color: var(--err); background: var(--err-soft); border: 1px solid color-mix(in srgb, var(--err) 35%, transparent); border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; max-height: 160px; overflow: auto; }
 .sets-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(290px, 380px); gap: 16px; align-items: start; }
+.sets-catalog { display: grid; gap: 18px; }
+.sets-section { display: grid; gap: 10px; }
+.sets-section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); margin: 0; }
 .sets-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 12px; }
 .set-card {
   display: flex; flex-direction: column; text-align: left; padding: 0; overflow: hidden; cursor: pointer;
@@ -735,13 +745,16 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14p
 }
 .set-card:hover { border-color: var(--accent, #6d7cff); }
 .set-card.is-active { border-color: var(--accent, #6d7cff); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #6d7cff) 30%, transparent); }
-.set-thumb { aspect-ratio: 9 / 16; max-height: 220px; width: 100%; background: var(--surface-2, #181a24); overflow: hidden; display: grid; place-items: center; }
+.set-card.is-staging { border-style: dashed; }
+.set-thumb { position: relative; aspect-ratio: 9 / 16; max-height: 220px; width: 100%; background: var(--surface-2, #181a24); overflow: hidden; display: grid; place-items: center; }
 .set-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.set-draft-pill { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--warn-soft, rgba(245, 158, 11, .2)); color: var(--warn, #f59e0b); border: 1px solid color-mix(in srgb, var(--warn, #f59e0b) 40%, transparent); }
 .set-card-body { padding: 10px 12px; display: grid; gap: 6px; }
 .set-card-title { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .set-tags, .set-swatches { display: flex; flex-wrap: wrap; gap: 4px; }
 .set-tag { font-size: 11px; padding: 2px 6px; border-radius: 99px; background: var(--surface-2, #232634); color: var(--muted); }
 .sets-insp-body { display: grid; gap: 14px; }
+.sets-staging-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sets-stage { display: grid; justify-items: center; gap: 6px; }
 .sets-stage img { width: min(100%, 240px); aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: var(--surface-2); }
 .sets-controls { display: grid; gap: 10px; }
@@ -751,4 +764,5 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14p
 .set-swatch i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 @media (max-width: 980px) {
   .sets-layout { grid-template-columns: 1fr; }
+  .sets-new-side, .sets-new-side .field { width: 100%; }
 }

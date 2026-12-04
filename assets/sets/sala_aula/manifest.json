@@ -1,0 +1,567 @@
+{
+  "version": 1,
+  "name": "sala_aula",
+  "description": "Sala de aula acolhedora com lousa verde, mesa do professor, carteiras escolares, janela lateral, mapa, relógio, estante e luminárias de teto.",
+  "license": "CC0 / procedural",
+  "script": "build_set.py",
+  "tags": [
+    "interior",
+    "escola",
+    "sala_de_aula",
+    "lousa",
+    "carteiras",
+    "professor",
+    "estudo"
+  ],
+  "paleta": {
+    "wall": [
+      "#BDB49A",
+      "#EAE1C4",
+      "#F8F2DC"
+    ],
+    "wainscot": [
+      "#5F8791",
+      "#86B3BD",
+      "#ABD3DA"
+    ],
+    "trim": [
+      "#6E4A32",
+      "#9C6C49",
+      "#C08F67"
+    ],
+    "floor": [
+      "#96714C",
+      "#C69C6E",
+      "#E2BD8F"
+    ],
+    "floor_line": [
+      "#6E5138",
+      "#94714F",
+      "#B38E69"
+    ],
+    "board": [
+      "#1F3F34",
+      "#2F5C4A",
+      "#417660"
+    ],
+    "board_frame": [
+      "#6B4227",
+      "#9B643C",
+      "#C28758"
+    ],
+    "chalk": [
+      "#BFC8C2",
+      "#EEF3EC",
+      "#FFFFFF"
+    ],
+    "desk_wood": [
+      "#A0754A",
+      "#D6A56E",
+      "#F0C793"
+    ],
+    "desk_metal": [
+      "#3E4654",
+      "#636E82",
+      "#8D99AE"
+    ],
+    "chair": [
+      "#2F5784",
+      "#4880BA",
+      "#6FA6DC"
+    ],
+    "teacher_wood": [
+      "#51301F",
+      "#7F5036",
+      "#A57050"
+    ],
+    "paper": [
+      "#B9B6AD",
+      "#EDEAE0",
+      "#FFFDF5"
+    ],
+    "accent_red": [
+      "#933530",
+      "#D2534A",
+      "#EF8073"
+    ],
+    "accent_blue": [
+      "#2E558C",
+      "#4A82C9",
+      "#78AAE6"
+    ],
+    "accent_yellow": [
+      "#B0811F",
+      "#E9B536",
+      "#FFD467"
+    ],
+    "accent_green": [
+      "#39693F",
+      "#589E5E",
+      "#82C485"
+    ],
+    "window_frame": [
+      "#A8A296",
+      "#DFD9CC",
+      "#F7F2E7"
+    ],
+    "cork": [
+      "#8A603C",
+      "#B8875A",
+      "#D5A97C"
+    ],
+    "door": [
+      "#6A4A35",
+      "#95694B",
+      "#B98C6B"
+    ],
+    "ink": "#271f33"
+  },
+  "variacoes": {
+    "padrao": {
+      "label": "Escola Clássica",
+      "paleta": {},
+      "props_opcionais": []
+    },
+    "ciencias": {
+      "label": "Aula de Ciências",
+      "paleta": {
+        "wall": [
+          "#A3B8A8",
+          "#CFE3D3",
+          "#E9F5EB"
+        ],
+        "wainscot": [
+          "#4E6F5C",
+          "#729C83",
+          "#99C0A8"
+        ],
+        "chair": [
+          "#2F6B5E",
+          "#459988",
+          "#6CC0AE"
+        ],
+        "board": [
+          "#1C2A30",
+          "#2B4049",
+          "#3E5964"
+        ]
+      },
+      "props_opcionais": [
+        "globo_mesa",
+        "planetas_suspensos"
+      ]
+    },
+    "festa_escolar": {
+      "label": "Festa na Escola",
+      "paleta": {
+        "wall": [
+          "#C4A58C",
+          "#F2D3B5",
+          "#FFEBD6"
+        ],
+        "wainscot": [
+          "#9A5A45",
+          "#CF7F61",
+          "#EBA789"
+        ],
+        "chair": [
+          "#8F3B4B",
+          "#C95A6C",
+          "#E88795"
+        ]
+      },
+      "props_opcionais": [
+        "bandeirinhas",
+        "baloes",
+        "mochilas_chao"
+      ]
+    }
+  },
+  "marcas": {
+    "centro": {
+      "posicao": [
+        0.05,
+        -0.5,
+        0.0
+      ],
+      "direcao": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "descricao": "No corredor central da sala, entre as carteiras"
+    },
+    "lousa": {
+      "posicao": [
+        -0.55,
+        0.6,
+        0.0
+      ],
+      "direcao": [
+        0.2,
+        -0.98,
+        0.0
+      ],
+      "descricao": "Diante da lousa, lugar de quem está explicando a matéria"
+    },
+    "mesa_professor": {
+      "posicao": [
+        0.72,
+        0.48,
+        0.0
+      ],
+      "direcao": [
+        -0.3,
+        -0.95,
+        0.0
+      ],
+      "descricao": "Em frente à mesa do professor, à direita"
+    },
+    "carteiras": {
+      "posicao": [
+        -0.82,
+        -0.48,
+        0.0
+      ],
+      "direcao": [
+        0.55,
+        -0.84,
+        0.0
+      ],
+      "descricao": "Ao lado das carteiras da fileira esquerda, perto da janela"
+    }
+  },
+  "cameras": {
+    "aberto": {
+      "posicao": [
+        0.2,
+        -4.4,
+        1.45
+      ],
+      "alvo": [
+        0.0,
+        0.45,
+        1.08
+      ],
+      "lens": 32.0
+    },
+    "dois": {
+      "posicao": [
+        0.05,
+        -3.75,
+        1.32
+      ],
+      "alvo": [
+        0.02,
+        -0.1,
+        1.08
+      ],
+      "lens": 34.0
+    },
+    "close_centro": {
+      "posicao": [
+        0.05,
+        -2.35,
+        1.34
+      ],
+      "alvo": [
+        0.05,
+        -0.5,
+        1.26
+      ],
+      "lens": 42.0
+    },
+    "close_lousa": {
+      "posicao": [
+        -0.3,
+        -1.45,
+        1.36
+      ],
+      "alvo": [
+        -0.55,
+        0.6,
+        1.28
+      ],
+      "lens": 44.0
+    },
+    "close_mesa_professor": {
+      "posicao": [
+        0.35,
+        -1.55,
+        1.36
+      ],
+      "alvo": [
+        0.72,
+        0.48,
+        1.26
+      ],
+      "lens": 44.0
+    },
+    "close_carteiras": {
+      "posicao": [
+        -0.35,
+        -2.25,
+        1.34
+      ],
+      "alvo": [
+        -0.82,
+        -0.48,
+        1.25
+      ],
+      "lens": 44.0
+    },
+    "de_cima": {
+      "posicao": [
+        0.1,
+        -3.0,
+        2.82
+      ],
+      "alvo": [
+        0.0,
+        0.25,
+        0.68
+      ],
+      "lens": 30.0
+    }
+  },
+  "limites_camera": {
+    "x": [
+      -1.8,
+      1.8
+    ],
+    "y": [
+      -4.8,
+      0.8
+    ],
+    "z": [
+      0.35,
+      3.1
+    ],
+    "lens": [
+      24.0,
+      85.0
+    ]
+  },
+  "luz_padrao": "dia",
+  "presets_luz": {
+    "dia": {
+      "world_color": "#E2ECF6",
+      "world_strength": 0.44,
+      "sun": {
+        "enabled": true,
+        "energy": 3.1,
+        "color": "#FFF4E0",
+        "angle_deg": 0.9,
+        "direction": [
+          0.76,
+          -0.3,
+          -0.66
+        ]
+      },
+      "lights": [
+        {
+          "name": "Luz_Janela",
+          "type": "AREA",
+          "location": [
+            -1.95,
+            0.35,
+            1.7
+          ],
+          "direction": [
+            1.0,
+            -0.12,
+            -0.24
+          ],
+          "energy": 28.0,
+          "color": "#FFF6E8",
+          "size": 1.5,
+          "size_y": 1.2
+        },
+        {
+          "name": "Luz_Teto",
+          "type": "AREA",
+          "location": [
+            0.0,
+            -0.2,
+            3.2
+          ],
+          "direction": [
+            0.0,
+            0.1,
+            -1.0
+          ],
+          "energy": 28.0,
+          "color": "#F7FAFF",
+          "size": 1.8,
+          "size_y": 1.4
+        }
+      ],
+      "emissive": {
+        "sky": {
+          "color": "#D6EEFF",
+          "strength": 1.8
+        },
+        "lamp_ceiling": {
+          "color": "#F5F9FF",
+          "strength": 1.3
+        }
+      },
+      "character_lighting": {
+        "tint_color": "#FFF4E4",
+        "tint_factor": 0.15,
+        "base_brightness": 0.94,
+        "diffuse_mix": 0.14
+      }
+    },
+    "entardecer": {
+      "world_color": "#A47C8C",
+      "world_strength": 0.3,
+      "sun": {
+        "enabled": true,
+        "energy": 2.7,
+        "color": "#FF9C5E",
+        "angle_deg": 1.4,
+        "direction": [
+          0.88,
+          -0.26,
+          -0.38
+        ]
+      },
+      "lights": [
+        {
+          "name": "Luz_Janela",
+          "type": "AREA",
+          "location": [
+            -1.95,
+            0.35,
+            1.7
+          ],
+          "direction": [
+            1.0,
+            -0.12,
+            -0.2
+          ],
+          "energy": 22.0,
+          "color": "#FFB57A",
+          "size": 1.5,
+          "size_y": 1.2
+        },
+        {
+          "name": "Luz_Teto",
+          "type": "AREA",
+          "location": [
+            0.0,
+            -0.2,
+            3.2
+          ],
+          "direction": [
+            0.0,
+            0.1,
+            -1.0
+          ],
+          "energy": 24.0,
+          "color": "#FFD9A8",
+          "size": 1.8,
+          "size_y": 1.4
+        }
+      ],
+      "emissive": {
+        "sky": {
+          "color": "#FFB27C",
+          "strength": 1.5
+        },
+        "lamp_ceiling": {
+          "color": "#FFE7BD",
+          "strength": 1.5
+        }
+      },
+      "character_lighting": {
+        "tint_color": "#FFD0A3",
+        "tint_factor": 0.26,
+        "base_brightness": 0.85,
+        "diffuse_mix": 0.15
+      }
+    },
+    "noite": {
+      "world_color": "#1C2840",
+      "world_strength": 0.15,
+      "sun": {
+        "enabled": true,
+        "energy": 0.55,
+        "color": "#7BA2E0",
+        "angle_deg": 2.0,
+        "direction": [
+          0.76,
+          -0.3,
+          -0.66
+        ]
+      },
+      "lights": [
+        {
+          "name": "Luz_Janela",
+          "type": "AREA",
+          "location": [
+            -1.95,
+            0.35,
+            1.7
+          ],
+          "direction": [
+            1.0,
+            -0.12,
+            -0.24
+          ],
+          "energy": 7.0,
+          "color": "#6D94D4",
+          "size": 1.5,
+          "size_y": 1.2
+        },
+        {
+          "name": "Luz_Teto",
+          "type": "AREA",
+          "location": [
+            0.0,
+            -0.2,
+            3.2
+          ],
+          "direction": [
+            0.0,
+            0.1,
+            -1.0
+          ],
+          "energy": 48.0,
+          "color": "#E6EEFF",
+          "size": 1.8,
+          "size_y": 1.4
+        },
+        {
+          "name": "Luz_Lousa",
+          "type": "POINT",
+          "location": [
+            -0.2,
+            1.4,
+            2.65
+          ],
+          "energy": 16.0,
+          "color": "#FFF0D0",
+          "shadow_soft_size": 0.2
+        }
+      ],
+      "emissive": {
+        "sky": {
+          "color": "#15223D",
+          "strength": 0.55
+        },
+        "lamp_ceiling": {
+          "color": "#EEF4FF",
+          "strength": 2.2
+        }
+      },
+      "character_lighting": {
+        "tint_color": "#A9BCE0",
+        "tint_factor": 0.28,
+        "base_brightness": 0.7,
+        "diffuse_mix": 0.15
+      }
+    }
+  }
+}

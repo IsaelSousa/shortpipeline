@@ -400,6 +400,8 @@ def render_set_preview(
                 str(job_path),
             ],
             check=True,
+            capture_output=True,
+            text=True,
         )
     finally:
         job_path.unlink(missing_ok=True)

@@ -224,6 +224,24 @@ def resolve_character_gaze_target_at(
     return (None, False, False)
 
 
+
+def _clamp_gaze_facing(
+    gaze: tuple[float, float], cpos: tuple[float, float, float], cam_pos: tuple[float, float, float]
+) -> tuple[float, float, float]:
+    """Looking at something never turns the character's back to the camera: at most a profile."""
+    tx, ty = cam_pos[0] - cpos[0], cam_pos[1] - cpos[1]
+    mag = math.hypot(tx, ty)
+    if mag < 1e-6:
+        return (gaze[0], gaze[1], 0.0)
+    tx, ty = tx / mag, ty / mag
+    dot = gaze[0] * tx + gaze[1] * ty
+    if dot >= 0.0:
+        return (gaze[0], gaze[1], 0.0)
+    sx, sy = gaze[0] - dot * tx, gaze[1] - dot * ty
+    if math.hypot(sx, sy) < 1e-6:
+        return (tx, ty, 0.0)
+    return (sx + 0.15 * tx, sy + 0.15 * ty, 0.0)
+
 def compute_frame_views(
     scene_spec: SceneSpec,
     char_spec: CharacterSpec,
@@ -258,7 +276,15 @@ def compute_frame_views(
         if gaze_target is not None and turn_body and (is_explicit or not is_walking):
             gdx, gdy = gaze_target[0] - cpos[0], gaze_target[1] - cpos[1]
             if math.hypot(gdx, gdy) >= 0.08:
-                cdir = (gdx, gdy, 0.0)
+                cdir = _clamp_gaze_facing((gdx, gdy), cpos, cam_pos)
+        preset_front = any(
+            sh.inicio - 1e-6 <= t <= sh.fim + 1e-6 and sh.preset is not None and sh.movimento != "orbita"
+            for sh in scene_spec.cameras
+        )
+        if not is_walking and preset_front and char_spec.view == "auto":
+            # Set presets frame the marks from the front, so a character standing still there faces
+            # the lens (at most a profile). Free-form cameras placed behind still get the back view.
+            cdir = _clamp_gaze_facing((cdir[0], cdir[1]), cpos, cam_pos)
         view, flip = resolve_billboard_view(cpos, cdir, cam_pos, prev_view=prev_view)
         prev_view = view
         if char_spec.view != "auto":

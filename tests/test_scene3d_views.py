@@ -218,3 +218,13 @@ def test_all_style_combinations_load_in_all_views():
                     ],
                 }
                 load_scene_data(scene, Path(__file__))
+
+
+def test_gaze_behind_the_character_turns_to_profile_not_back():
+    from shortpipeline.scene3d.character_export import _clamp_gaze_facing
+
+    cam = (0.0, -3.0, 1.4)
+    pos = (0.0, 0.0, 0.0)
+    facing = _clamp_gaze_facing((0.2, 1.0), pos, cam)
+    assert facing[1] < 0.0 or abs(facing[1]) < 0.2  # never pointing away from the camera
+    assert facing[0] > 0.0  # turns toward the target's side

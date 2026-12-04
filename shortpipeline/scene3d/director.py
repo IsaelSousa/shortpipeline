@@ -111,6 +111,86 @@ def extract_json_object(raw: str) -> dict[str, Any]:
     return obj
 
 
+
+MIN_ACTION_S = 0.3
+
+
+def _resolve_action_overlaps(acts: list[Any]) -> list[Any]:
+    """Trim or drop actions that overlap on the same engine25d channel (the engine rejects overlaps)."""
+    from engine25d.character import ACTION_CHANNELS
+
+    keep: list[Any] = [a for a in acts if not isinstance(a, dict) or a.get("acao") not in ACTION_CHANNELS]
+    by_channel: dict[str, list[dict[str, Any]]] = {}
+    for a in acts:
+        if isinstance(a, dict) and a.get("acao") in ACTION_CHANNELS:
+            by_channel.setdefault(ACTION_CHANNELS[a["acao"]], []).append(a)
+    for clips in by_channel.values():
+        clips.sort(key=lambda a: float(a.get("tempo", 0.0)))
+        last: dict[str, Any] | None = None
+        for a in clips:
+            t = float(a.get("tempo", 0.0))
+            if last is not None:
+                lt = float(last.get("tempo", 0.0))
+                ld = float(last.get("duracao") or ACTION_DURATIONS.get(last["acao"], 1.0))
+                if lt + ld > t - 0.01:
+                    room = round(t - lt - 0.02, 3)
+                    if room < MIN_ACTION_S:
+                        continue
+                    last["duracao"] = room
+            keep.append(a)
+            last = a
+    return sorted(keep, key=lambda a: float(a.get("tempo", 0.0)) if isinstance(a, dict) else 0.0)
+
+
+def _fallback_cast(project: dict[str, Any], scene: dict[str, Any], scenes: list[Any]) -> list[dict[str, Any]]:
+    """A scene without characters (e.g. an object close-up) keeps the host standing at a set mark."""
+    cast = project.get("personagens")
+    cid = next(iter(cast), None) if isinstance(cast, dict) and cast else None
+    if cid is None:
+        for other in scenes:
+            for ch in (other.get("personagens") or []) if isinstance(other, dict) else []:
+                if isinstance(ch, dict) and ch.get("id"):
+                    cid = ch["id"]
+                    break
+            if cid:
+                break
+    if cid is None:
+        return []
+    try:
+        manifest = load_set_manifest(resolve_set_dir(str(scene.get("set"))))
+        mark = next(iter(manifest.marcas))
+    except Exception:
+        return []
+    return [{"id": cid, "marca": mark, "acoes": []}]
+
+
+def _fix_close_shots(scene: dict[str, Any]) -> None:
+    """Keep close-ups on someone: a close aimed at an empty mark is retargeted, and zoom stays near the preset."""
+    try:
+        manifest = load_set_manifest(resolve_set_dir(str(scene.get("set"))))
+    except Exception:
+        return
+    marks = {p.get("marca") for p in scene.get("personagens") or [] if isinstance(p, dict)}
+    marks.discard(None)
+    for cam in scene.get("cameras") or []:
+        if not isinstance(cam, dict):
+            continue
+        name = cam.get("preset")
+        if isinstance(name, str) and name in manifest.cameras:
+            # Presets are framed for their mark; free-form aim overrides keep pointing at walls.
+            for key in ("alvo", "pos", "posicao"):
+                cam.pop(key, None)
+        if not isinstance(name, str) or not name.startswith("close"):
+            continue
+        target = name[len("close_"):] if name.startswith("close_") else None
+        if target in manifest.marcas and target not in marks:
+            options = [f"close_{m}" for m in marks if f"close_{m}" in manifest.cameras]
+            cam["preset"] = options[0] if options else ("dois" if "dois" in manifest.cameras else "aberto")
+            name = cam["preset"]
+        preset = manifest.cameras.get(name)
+        if preset is not None and cam.get("lens") is not None:
+            cam["lens"] = round(min(float(cam["lens"]), preset.lens * 1.1), 1)
+
 def _normalize_directed_project(
     data: dict[str, Any],
     *,
@@ -173,6 +253,8 @@ def _normalize_directed_project(
             sc["cameras"] = norm_cams
 
         chars = sc.get("personagens")
+        if not chars:
+            chars = sc["personagens"] = _fallback_cast(out, sc, cenas)
         if isinstance(chars, list):
             norm_chars: list[dict[str, Any]] = []
             for ch in chars:
@@ -193,7 +275,7 @@ def _normalize_directed_project(
                         if "duracao" in a and a["duracao"] is not None:
                             a["duracao"] = round(max(0.05, min(60.0, float(a["duracao"]))), 3)
                         norm_acts.append(a)
-                    ch_copy["acoes"] = norm_acts
+                    ch_copy["acoes"] = _resolve_action_overlaps(norm_acts)
                 if isinstance(ch_copy.get("movimentos"), list):
                     norm_moves = []
                     for mv in ch_copy["movimentos"]:
@@ -225,6 +307,7 @@ def _normalize_directed_project(
                 norm_chars.append(ch_copy)
             sc["personagens"] = norm_chars
 
+        _fix_close_shots(sc)
         fixed_cenas.append(sc)
     out["cenas"] = fixed_cenas
     return out

@@ -22,6 +22,7 @@ from ..scene3d.director import (
     format_sets_catalog,
     format_valid_options,
 )
+from ..scene3d.director import _fix_close_shots, _resolve_action_overlaps
 from ..scene3d.prompts import QA_PROMPT, REPAIR_PROMPT
 from ..scene3d.schema import load_project_data
 from ..scene3d.sets import discover_sets
@@ -261,6 +262,12 @@ async def stage_qualidade(c: Ctx) -> None:
                 timeout=LLM_TIMEOUT,
             )
             fixed_data = llm.extract_json(fixed_raw)
+            for sc in fixed_data.get("cenas") or []:
+                if isinstance(sc, dict):
+                    _fix_close_shots(sc)
+                    for ch in sc.get("personagens") or []:
+                        if isinstance(ch, dict) and isinstance(ch.get("acoes"), list):
+                            ch["acoes"] = _resolve_action_overlaps(ch["acoes"])
             load_project_data(fixed_data)
             proj_path.with_suffix(".prev.json").write_text(raw_proj, encoding="utf-8")
             proj_path.write_text(json.dumps(fixed_data, ensure_ascii=False, indent=2), encoding="utf-8")
