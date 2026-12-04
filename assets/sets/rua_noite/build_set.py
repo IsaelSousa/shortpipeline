@@ -4,8 +4,9 @@ from __future__ import annotations
 import math
 
 
-def build_set(helpers, *, preset_cfg: dict, paleta: dict) -> None:
+def build_set(helpers, *, preset_cfg: dict, paleta: dict, optional_props: tuple[str, ...] | list[str] = ()) -> None:
     """Monta a rua urbana: calçada, asfalto, faixa, prédios, poste de luz, banco e hidrante."""
+    opt_set = set(optional_props or ())
     emissive_cfg = preset_cfg.get("emissive", {})
     sky_cfg = emissive_cfg.get("sky", {"color": "#111A33", "strength": 0.85})
     moon_cfg = emissive_cfg.get("moon", {"color": "#E6F0FF", "strength": 2.0})
@@ -157,3 +158,17 @@ def build_set(helpers, *, preset_cfg: dict, paleta: dict) -> None:
     lx, ly = 1.16, 0.65
     helpers.make_cylinder("Lixeira_Corpo", 0.16, 0.18, 0.66, (lx, ly, 0.33), mats["trash_bin"], segments=18, outline_thickness=0.007)
     helpers.make_cylinder("Lixeira_Tampa", 0.19, 0.14, 0.08, (lx, ly, 0.69), mats["lamp_post"], segments=18, outline_thickness=0.006)
+
+    # 7. Props opcionais por variação
+    if "cones_rua" in opt_set:
+        cone_mat = helpers.make_toon_material("Rua_Cone", "#9E3B1B", "#EB632D", "#FF8F59")
+        for idx, (cx, cy) in enumerate(((1.12, -1.62), (1.42, -1.58))):
+            helpers.make_box(f"ConeBase_{idx}", (0.20, 0.20, 0.03), (cx, cy, -0.095), mats["trim"], bevel=0.003, outline_thickness=0.005)
+            helpers.make_cylinder(f"ConeCorpo_{idx}", 0.085, 0.022, 0.34, (cx, cy, 0.085), cone_mat, segments=14, outline_thickness=0.005)
+    if "placa_esquina" in opt_set:
+        px2, py2 = 1.15, -0.82
+        helpers.make_cylinder("Placa_Haste", 0.022, 0.022, 2.15, (px2, py2, 1.075), mats["lamp_post"], segments=12, outline_thickness=0.005)
+        helpers.make_box("Placa_Topo", (0.44, 0.04, 0.14), (px2, py2, 2.08), mats["trash_bin"], bevel=0.005, outline_thickness=0.006)
+    if "caixotes_calcada" in opt_set:
+        helpers.make_box("Caixote_1", (0.36, 0.32, 0.32), (-1.45, 1.45, 0.16), mats["bench_wood"], bevel=0.008, outline_thickness=0.007)
+        helpers.make_box("Caixote_2", (0.28, 0.26, 0.24), (-1.42, 1.44, 0.44), mats["bench_wood"], bevel=0.007, rotation=(0, 0, math.radians(16)), outline_thickness=0.006)

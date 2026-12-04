@@ -153,6 +153,77 @@ def compute_character_export_height(
     return _even(max(lo, min(hi, target_px)))
 
 
+def _action_active_at(char_spec: CharacterSpec, acao: str, t: float) -> bool:
+    for a in char_spec.acoes:
+        if a.acao != acao:
+            continue
+        dur = a.duracao if a.duracao is not None else ACTION_DURATIONS.get(acao, 1.5)
+        if a.tempo - 1e-6 <= t <= a.tempo + dur + 1e-6:
+            return True
+    return False
+
+
+def resolve_character_gaze_target_at(
+    scene_spec: SceneSpec,
+    char_spec: CharacterSpec,
+    t: float,
+    cam_pos: tuple[float, float, float],
+) -> tuple[tuple[float, float, float] | None, bool, bool]:
+    """Resolve (target_world_pos, turn_body, is_explicit) para o olhar do personagem no instante t."""
+    target_id: str | None = None
+    is_explicit = False
+    for g in char_spec.olhar:
+        if g.inicio - 1e-6 <= t <= g.fim + 1e-6:
+            target_id = g.alvo
+            is_explicit = True
+
+    if target_id is None:
+        is_walking = any(m.inicio - 1e-6 <= t <= m.fim + 1e-6 for m in char_spec.movimentos)
+        is_speaking = _action_active_at(char_spec, "falar", t)
+        if not is_walking and not is_speaking:
+            for other in scene_spec.personagens:
+                if other.id != char_spec.id and _action_active_at(other, "falar", t):
+                    target_id = other.id
+                    break
+
+    if target_id is None:
+        return (None, False, False)
+
+    if target_id == "camera":
+        return (cam_pos, True, is_explicit)
+
+    for other in scene_spec.personagens:
+        if other.id == target_id:
+            opos = eval_character_world_pos(
+                other.posicao, [(m.inicio, m.fim, m.destino) for m in other.movimentos], t
+            )
+            oh = float(other.style.get("height", 1.0))
+            return ((opos[0], opos[1], opos[2] + 1.55 * oh), True, is_explicit)
+
+    for prop in scene_spec.objetos:
+        if prop.id == target_id:
+            if prop.anexo.tipo == "marca":
+                return (prop.anexo.posicao, True, is_explicit)
+            holder_id = prop.anexo.personagem
+            if holder_id == char_spec.id:
+                cpos = eval_character_world_pos(
+                    char_spec.posicao, [(m.inicio, m.fim, m.destino) for m in char_spec.movimentos], t
+                )
+                return ((cpos[0] + 0.12, cpos[1] - 0.25, cpos[2] + 1.05), False, is_explicit)
+            for other in scene_spec.personagens:
+                if other.id == holder_id:
+                    opos = eval_character_world_pos(
+                        other.posicao, [(m.inicio, m.fim, m.destino) for m in other.movimentos], t
+                    )
+                    return ((opos[0], opos[1], opos[2] + 1.05), True, is_explicit)
+
+    if target_id in scene_spec.manifest.marcas:
+        mpos = scene_spec.manifest.marcas[target_id].posicao
+        return ((mpos[0], mpos[1], mpos[2] + 1.0), True, is_explicit)
+
+    return (None, False, False)
+
+
 def compute_frame_views(
     scene_spec: SceneSpec,
     char_spec: CharacterSpec,
@@ -160,7 +231,7 @@ def compute_frame_views(
     fps: int,
     total_frames: int,
 ) -> list[tuple[str, bool]]:
-    """Determina (view, flip) por quadro pelo ângulo relativo entre câmera e personagem."""
+    """Determina (view, flip) por quadro pelo ângulo relativo entre câmera, olhar e personagem."""
     shot_eval = _build_shot_evaluator(scene_spec)
     pos_moves = [(m.inicio, m.fim, m.destino) for m in char_spec.movimentos]
     dir_moves = [
@@ -180,6 +251,14 @@ def compute_frame_views(
         cam_pos, _, _ = shot_eval(t)
         cpos = eval_character_world_pos(char_spec.posicao, pos_moves, t)
         cdir = eval_character_world_dir(char_spec.posicao, char_spec.direcao, dir_moves, t)
+        gaze_target, turn_body, is_explicit = resolve_character_gaze_target_at(
+            scene_spec, char_spec, t, cam_pos
+        )
+        is_walking = any(m.inicio - 1e-6 <= t <= m.fim + 1e-6 for m in char_spec.movimentos)
+        if gaze_target is not None and turn_body and (is_explicit or not is_walking):
+            gdx, gdy = gaze_target[0] - cpos[0], gaze_target[1] - cpos[1]
+            if math.hypot(gdx, gdy) >= 0.08:
+                cdir = (gdx, gdy, 0.0)
         view, flip = resolve_billboard_view(cpos, cdir, cam_pos, prev_view=prev_view)
         prev_view = view
         if char_spec.view != "auto":
@@ -198,6 +277,89 @@ def compute_frame_views(
                     flip = side_dot < 0.0
         views.append((view, flip))
     return views
+
+
+def compute_gaze_and_motion_tracks(
+    scene_spec: SceneSpec,
+    char_spec: CharacterSpec,
+    *,
+    view_name: str,
+    flip: bool,
+    fps: int,
+    total_frames: int,
+) -> dict[str, list[dict[str, float]]]:
+    """Gera tracks de olhar (gaze_x, gaze_y, head_angle) e movimento horizontal (motion_x) por quadro."""
+    shot_eval = _build_shot_evaluator(scene_spec)
+    pos_moves = [(m.inicio, m.fim, m.destino) for m in char_spec.movimentos]
+    height_factor = float(char_spec.style.get("height", 1.0))
+
+    gx_kfs: list[dict[str, float]] = []
+    gy_kfs: list[dict[str, float]] = []
+    ha_kfs: list[dict[str, float]] = []
+    mx_kfs: list[dict[str, float]] = []
+
+    cum_screen_m = 0.0
+    prev_pos: tuple[float, float, float] | None = None
+    last_t = -1.0
+
+    for idx in range(total_frames):
+        t = round(min(scene_spec.duracao, idx / fps), 6)
+        if t <= last_t:
+            continue
+        last_t = t
+        cam_pos, _, _ = shot_eval(t)
+        cpos = eval_character_world_pos(char_spec.posicao, pos_moves, t)
+
+        to_cam_x, to_cam_y = cam_pos[0] - cpos[0], cam_pos[1] - cpos[1]
+        cm = max(1e-6, math.hypot(to_cam_x, to_cam_y))
+        cam_right = (-to_cam_y / cm, to_cam_x / cm)
+
+        if prev_pos is not None:
+            dp_x, dp_y = cpos[0] - prev_pos[0], cpos[1] - prev_pos[1]
+            cum_screen_m += dp_x * cam_right[0] + dp_y * cam_right[1]
+        prev_pos = cpos
+
+        motion_units = (-cum_screen_m if flip else cum_screen_m) / METERS_PER_UNIT
+        mx_kfs.append({"time": t, "value": round(motion_units, 3)})
+
+        target_pos, _, _ = resolve_character_gaze_target_at(scene_spec, char_spec, t, cam_pos)
+        if target_pos is None or view_name == "back":
+            gx, gy, ha = 0.0, 0.0, 0.0
+        else:
+            eye_z = cpos[2] + 1.55 * height_factor
+            dx = target_pos[0] - cpos[0]
+            dy = target_pos[1] - cpos[1]
+            dz = target_pos[2] - eye_z
+            horiz = math.hypot(dx, dy)
+            pitch_deg = math.degrees(math.atan2(dz, max(0.25, horiz)))
+            screen_dx = dx * cam_right[0] + dy * cam_right[1]
+            local_dx = -screen_dx if flip else screen_dx
+            if view_name == "profile":
+                ha = max(-18.0, min(18.0, -pitch_deg * 0.45))
+                gx = 1.4
+                gy = max(-1.2, min(1.2, -pitch_deg / 18.0))
+            elif view_name == "three_quarter":
+                ha = max(-14.0, min(14.0, -pitch_deg * 0.35))
+                gx = max(-2.2, min(2.2, (local_dx / max(0.4, horiz)) * 2.2))
+                gy = max(-1.3, min(1.3, -pitch_deg / 18.0))
+            else:
+                ha = max(-10.0, min(10.0, (local_dx / max(0.5, horiz)) * 7.0))
+                gx = max(-2.5, min(2.5, (local_dx / max(0.4, horiz)) * 2.6))
+                gy = max(-1.4, min(1.4, -pitch_deg / 16.0))
+        gx_kfs.append({"time": t, "value": round(gx, 3)})
+        gy_kfs.append({"time": t, "value": round(gy, 3)})
+        ha_kfs.append({"time": t, "value": round(ha, 3)})
+
+    out: dict[str, list[dict[str, float]]] = {}
+    if any(abs(k["value"]) > 1e-3 for k in gx_kfs):
+        out["gaze_x"] = gx_kfs
+    if any(abs(k["value"]) > 1e-3 for k in gy_kfs):
+        out["gaze_y"] = gy_kfs
+    if any(abs(k["value"]) > 1e-3 for k in ha_kfs):
+        out["head_angle"] = ha_kfs
+    if any(abs(k["value"]) > 1e-3 for k in mx_kfs):
+        out["motion_x"] = mx_kfs
+    return out
 
 
 def _shot_index_at(scene_spec: SceneSpec, t: float) -> int:
@@ -452,13 +614,14 @@ def build_engine25d_scene_dict(
     char_y_px: float,
     view: str = "front",
     speech_audio: Path | None = None,
+    speech_words: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None = None,
+    extra_tracks: dict[str, list[dict[str, float]]] | None = None,
 ) -> dict[str, Any]:
     """Monta o dicionário de cena do engine25d para exportar o personagem."""
-    use_audio_lip = (
-        speech_audio is not None
-        and speech_audio.is_file()
-        and any(a.acao == "falar" for a in char_spec.acoes)
-    )
+    has_falar = any(a.acao == "falar" for a in char_spec.acoes)
+    has_audio = speech_audio is not None and speech_audio.is_file()
+    has_words = bool(speech_words)
+    use_audio_lip = has_falar and (has_audio or has_words)
     events = []
     for a in char_spec.acoes:
         if use_audio_lip and a.acao == "falar":
@@ -468,35 +631,39 @@ def build_engine25d_scene_dict(
             act["duration"] = a.duracao
         events.append({"time": a.tempo, "character": char_spec.id, "action": act})
 
+    char_layer: dict[str, Any] = {
+        "type": "character",
+        "id": char_spec.id,
+        "x": 0.0,
+        "y": char_y_px,
+        "scale": char_scale,
+        "pose": char_spec.pose,
+        "style": {**char_spec.style, "ground_shadow": False, "view": view},
+    }
+    if extra_tracks:
+        char_layer.update(extra_tracks)
+
     payload: dict[str, Any] = {
         "width": canvas_w,
         "height": canvas_h,
         "fps": fps,
         "duration": duration,
         "background": "#000000",
-        "layers": [
-            {
-                "type": "character",
-                "id": char_spec.id,
-                "x": 0.0,
-                "y": char_y_px,
-                "scale": char_scale,
-                "pose": char_spec.pose,
-                "style": {**char_spec.style, "ground_shadow": False, "view": view},
-            }
-        ],
+        "layers": [char_layer],
         "events": events,
     }
-    if use_audio_lip and speech_audio is not None:
-        payload["audio_analysis"] = [
-            {
-                "src": str(speech_audio.resolve()),
-                "character": char_spec.id,
-                "mode": "speech",
-                "play": False,
-                "time": 0.0,
-            }
-        ]
+    if use_audio_lip:
+        entry: dict[str, Any] = {
+            "character": char_spec.id,
+            "mode": "speech",
+            "play": False,
+            "time": 0.0,
+        }
+        if has_audio and speech_audio is not None:
+            entry["src"] = str(speech_audio.resolve())
+        if has_words and speech_words is not None:
+            entry["words"] = list(speech_words)
+        payload["audio_analysis"] = [entry]
     return payload
 
 
@@ -509,6 +676,7 @@ def export_character_sequence(
     render_height: int,
     preview: bool = False,
     speech_audio: Path | None = None,
+    word_timings: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None = None,
 ) -> ExportedCharacter:
     """Exporta sequência PNG RGBA + JSON de anchors por quadro para um personagem."""
     output_dir = Path(output_dir)
@@ -543,19 +711,28 @@ def export_character_sequence(
         scene_spec, char_spec, fps=fps, total_frames=total
     )
     audio_src = speech_audio or scene_spec.audio
+    words_src = list(word_timings) if word_timings is not None else list(scene_spec.word_timings)
     falar_windows = [
         (a.tempo, min(scene_spec.duracao, a.tempo + (a.duracao or ACTION_DURATIONS["falar"])))
         for a in char_spec.acoes
         if a.acao == "falar"
     ]
 
-    scenes_by_view: dict[str, Any] = {}
+    scenes_by_view: dict[tuple[str, bool], Any] = {}
     needed_views = dict.fromkeys(
-        view_name
+        (view_name, b_flip)
         for blend_list in frame_blends
-        for view_name, _, _ in blend_list
+        for view_name, b_flip, _ in blend_list
     )
-    for view_name in needed_views:
+    for view_name, b_flip in needed_views:
+        extra_tracks = compute_gaze_and_motion_tracks(
+            scene_spec,
+            char_spec,
+            view_name=view_name,
+            flip=b_flip,
+            fps=fps,
+            total_frames=total,
+        )
         e25d_dict = build_engine25d_scene_dict(
             char_spec,
             duration=scene_spec.duracao,
@@ -566,12 +743,14 @@ def export_character_sequence(
             char_y_px=char_y_px,
             view=view_name,
             speech_audio=audio_src,
+            speech_words=words_src,
+            extra_tracks=extra_tracks,
         )
         sc = load_scene_data(e25d_dict, Path(__file__))
-        if audio_src is not None and falar_windows:
+        if (audio_src is not None or words_src) and falar_windows:
             gated_ch = _gate_speech_tracks(sc.layers[0], falar_windows)
             sc = replace(sc, layers=(gated_ch, *sc.layers[1:]))
-        scenes_by_view[view_name] = sc
+        scenes_by_view[(view_name, b_flip)] = sc
 
     def to_anchor_entry(
         ax: float, ay: float, rot: float, *, flip: bool = False, local_y: float = 0.0
@@ -615,7 +794,7 @@ def export_character_sequence(
         weighted_images: list[tuple[Image.Image, float]] = []
         weighted_anchors: list[tuple[dict[str, dict[str, Any]], float]] = []
         for b_view, b_flip, weight in blend_entries:
-            e25d_scene = scenes_by_view[b_view]
+            e25d_scene = scenes_by_view[(b_view, b_flip)]
             ch = e25d_scene.layers[0]
             t_clamped = min(e25d_scene.duration, t)
             raw_img = render_frame(e25d_scene, t_clamped, transparent=True)

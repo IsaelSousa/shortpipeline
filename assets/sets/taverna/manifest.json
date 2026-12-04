@@ -1,0 +1,260 @@
+{
+  "version": 1,
+  "name": "taverna",
+  "description": "Taverna medieval aconchegante com balcão de madeira, barris, lareira de pedra, mesa redonda, pequeno palco e lustre suspenso.",
+  "license": "CC0 / procedural",
+  "script": "build_set.py",
+  "tags": ["interior", "fantasia", "taverna", "madeira", "medieval", "noite"],
+  "paleta": {
+    "wall": ["#6E5440", "#9E7A5D", "#BD997A"],
+    "beam_wood": ["#301F14", "#4D3222", "#6E4A34"],
+    "floor": ["#4A3324", "#704E37", "#8F674C"],
+    "stone": ["#4E5159", "#787D8A", "#9DA3B0"],
+    "bar_wood": ["#52311D", "#825030", "#A66C48"],
+    "barrel": ["#5C3921", "#8F5A36", "#B5794E"],
+    "metal": ["#242730", "#414754", "#666F82"],
+    "brass": ["#8F6A2B", "#C99A42", "#F0C367"],
+    "fabric_red": ["#732424", "#AB3838", "#D45757"],
+    "bottle_green": ["#28573B", "#3E875B", "#5DB37E"],
+    "bottle_amber": ["#8F4F1D", "#CC752E", "#F09B4D"],
+    "mug": ["#7A5E42", "#B08A63", "#D4AE87"],
+    "ink": "#1f1826"
+  },
+  "variacoes": {
+    "padrao": {
+      "label": "Madeira & Lareira",
+      "paleta": {},
+      "props_opcionais": []
+    },
+    "taverna_dourada": {
+      "label": "Festa Dourada",
+      "paleta": {
+        "wall": ["#856244", "#BA8C65", "#DBAE84"],
+        "fabric_red": ["#8C4E1D", "#C9752C", "#ED9B4E"],
+        "brass": ["#A87C2D", "#E3AD44", "#FFD575"]
+      },
+      "props_opcionais": ["bandeirolas", "alaude_palco"]
+    },
+    "taverna_sombria": {
+      "label": "Pedra & Mistério",
+      "paleta": {
+        "wall": ["#4A4C59", "#6C7082", "#8E93A6"],
+        "floor": ["#362D2A", "#52443F", "#6E5C56"],
+        "fabric_red": ["#3A2E5C", "#58468A", "#7B66B3"]
+      },
+      "props_opcionais": ["barril_extra", "escudo_parede"]
+    }
+  },
+  "marcas": {
+    "centro": {
+      "posicao": [0.0, -0.52, 0.0],
+      "direcao": [0.0, -1.0, 0.0],
+      "descricao": "No centro do salão da taverna"
+    },
+    "mesa": {
+      "posicao": [-0.38, -0.68, 0.0],
+      "direcao": [0.42, -0.91, 0.0],
+      "descricao": "Junto à mesa redonda à esquerda"
+    },
+    "balcao": {
+      "posicao": [0.76, 0.18, 0.0],
+      "direcao": [-0.38, -0.92, 0.0],
+      "descricao": "Em frente ao balcão à direita"
+    },
+    "lareira": {
+      "posicao": [-1.02, 0.20, 0.0],
+      "direcao": [0.78, -0.63, 0.0],
+      "descricao": "Próximo à lareira de pedra"
+    },
+    "palco": {
+      "posicao": [0.12, 0.92, 0.14],
+      "direcao": [0.0, -1.0, 0.0],
+      "descricao": "Sobre o pequeno tablado ao fundo"
+    }
+  },
+  "cameras": {
+    "aberto": {
+      "posicao": [0.08, -4.75, 1.46],
+      "alvo": [0.02, 0.55, 1.00],
+      "lens": 30.0
+    },
+    "dois": {
+      "posicao": [0.05, -3.70, 1.32],
+      "alvo": [0.12, -0.25, 1.04],
+      "lens": 35.0
+    },
+    "close_centro": {
+      "posicao": [0.0, -2.25, 1.34],
+      "alvo": [0.0, -0.52, 1.26],
+      "lens": 42.0
+    },
+    "close_balcao": {
+      "posicao": [0.18, -1.55, 1.36],
+      "alvo": [0.76, 0.18, 1.28],
+      "lens": 45.0
+    },
+    "close_lareira": {
+      "posicao": [-0.25, -1.55, 1.36],
+      "alvo": [-1.02, 0.20, 1.28],
+      "lens": 45.0
+    },
+    "de_cima": {
+      "posicao": [0.10, -2.90, 2.90],
+      "alvo": [0.02, 0.15, 0.72],
+      "lens": 30.0
+    }
+  },
+  "limites_camera": {
+    "x": [-1.55, 1.75],
+    "y": [-4.80, 0.75],
+    "z": [0.35, 3.15],
+    "lens": [24.0, 85.0]
+  },
+  "luz_padrao": "noite",
+  "presets_luz": {
+    "noite": {
+      "world_color": "#1E1A2B",
+      "world_strength": 0.16,
+      "sun": {
+        "enabled": true,
+        "energy": 0.45,
+        "color": "#7B9AD9",
+        "angle_deg": 2.0,
+        "direction": [-0.65, -0.42, -0.63]
+      },
+      "lights": [
+        {
+          "name": "Luz_Lustre",
+          "type": "POINT",
+          "location": [0.0, 0.0, 2.28],
+          "energy": 78.0,
+          "color": "#FFC773",
+          "shadow_soft_size": 0.28
+        },
+        {
+          "name": "Luz_Lareira",
+          "type": "POINT",
+          "location": [-1.26, 0.42, 0.56],
+          "energy": 56.0,
+          "color": "#FF8C3B",
+          "shadow_soft_size": 0.22
+        },
+        {
+          "name": "Luz_Balcao",
+          "type": "POINT",
+          "location": [1.18, 1.05, 1.65],
+          "energy": 28.0,
+          "color": "#FFD187",
+          "shadow_soft_size": 0.22
+        }
+      ],
+      "emissive": {
+        "fire": {"color": "#FF8A2B", "strength": 3.4},
+        "candle": {"color": "#FFE08A", "strength": 2.6},
+        "sky": {"color": "#1A2542", "strength": 0.7}
+      },
+      "character_lighting": {
+        "tint_color": "#FFC987",
+        "tint_factor": 0.28,
+        "base_brightness": 0.68,
+        "diffuse_mix": 0.18
+      }
+    },
+    "entardecer": {
+      "world_color": "#8E695C",
+      "world_strength": 0.28,
+      "sun": {
+        "enabled": true,
+        "energy": 2.4,
+        "color": "#FF9A59",
+        "angle_deg": 1.3,
+        "direction": [-0.82, -0.35, -0.45]
+      },
+      "lights": [
+        {
+          "name": "Luz_Lustre",
+          "type": "POINT",
+          "location": [0.0, 0.0, 2.28],
+          "energy": 54.0,
+          "color": "#FFCF84",
+          "shadow_soft_size": 0.25
+        },
+        {
+          "name": "Luz_Lareira",
+          "type": "POINT",
+          "location": [-1.26, 0.42, 0.56],
+          "energy": 36.0,
+          "color": "#FF984A",
+          "shadow_soft_size": 0.22
+        },
+        {
+          "name": "Luz_Balcao",
+          "type": "POINT",
+          "location": [1.18, 1.05, 1.65],
+          "energy": 20.0,
+          "color": "#FFD89B",
+          "shadow_soft_size": 0.20
+        }
+      ],
+      "emissive": {
+        "fire": {"color": "#FF9436", "strength": 2.6},
+        "candle": {"color": "#FFE39C", "strength": 2.1},
+        "sky": {"color": "#FFA86B", "strength": 1.5}
+      },
+      "character_lighting": {
+        "tint_color": "#FFD4A6",
+        "tint_factor": 0.25,
+        "base_brightness": 0.84,
+        "diffuse_mix": 0.16
+      }
+    },
+    "dia": {
+      "world_color": "#D4D2CC",
+      "world_strength": 0.42,
+      "sun": {
+        "enabled": true,
+        "energy": 2.8,
+        "color": "#FFF2DA",
+        "angle_deg": 1.0,
+        "direction": [-0.72, -0.35, -0.60]
+      },
+      "lights": [
+        {
+          "name": "Luz_Lustre",
+          "type": "POINT",
+          "location": [0.0, 0.0, 2.28],
+          "energy": 36.0,
+          "color": "#FFE4B0",
+          "shadow_soft_size": 0.24
+        },
+        {
+          "name": "Luz_Lareira",
+          "type": "POINT",
+          "location": [-1.26, 0.42, 0.56],
+          "energy": 18.0,
+          "color": "#FFA65C",
+          "shadow_soft_size": 0.20
+        },
+        {
+          "name": "Luz_Balcao",
+          "type": "POINT",
+          "location": [1.18, 1.05, 1.65],
+          "energy": 16.0,
+          "color": "#FFF0D1",
+          "shadow_soft_size": 0.20
+        }
+      ],
+      "emissive": {
+        "fire": {"color": "#FF9A42", "strength": 1.9},
+        "candle": {"color": "#FFE8B0", "strength": 1.6},
+        "sky": {"color": "#D9EEFF", "strength": 1.8}
+      },
+      "character_lighting": {
+        "tint_color": "#FFF2DC",
+        "tint_factor": 0.18,
+        "base_brightness": 0.92,
+        "diffuse_mix": 0.14
+      }
+    }
+  }
+}

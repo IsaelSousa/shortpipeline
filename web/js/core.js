@@ -147,6 +147,7 @@ function route() {
   if (page === "analytics") return pageAnalytics(arg);
   if (page === "provedores") return pageProviders();
   if (page === "personagens") return pageCharacters();
+  if (page === "sets") return pageSets();
   return pageDashboard();
 }
 

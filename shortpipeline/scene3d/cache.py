@@ -32,7 +32,9 @@ def _serialize_scene(scene: SceneSpec) -> dict[str, Any]:
         "id": scene.id,
         "set_name": scene.set_name,
         "luz": scene.luz,
+        "variacao": scene.variacao,
         "duracao": scene.duracao,
+        "word_timings": list(scene.word_timings),
         "cameras": [asdict(c) for c in scene.cameras],
         "personagens": [asdict(p) for p in scene.personagens],
         "objetos": [

@@ -269,3 +269,57 @@ def closest_camera_distance(
         if lens > max_lens:
             max_lens = lens
     return max(0.5, min_dist), max_lens
+
+
+def compute_shot_dof(
+    *,
+    cam_pos: Vec3,
+    cam_tgt: Vec3,
+    lens: float,
+    preset: str | None,
+    alvo_personagem: str | None,
+    char_states: dict[str, tuple[Vec3, float, bool]],
+    prop_positions: dict[str, Vec3] | None = None,
+    dof_enabled: bool = True,
+    fstop_override: float | None = None,
+) -> tuple[bool, float, float]:
+    """Calcula (use_dof, aperture_fstop, focus_distance) para focar no falante ou alvo do plano."""
+    if not dof_enabled:
+        return (False, 8.0, max(0.5, _norm(_sub(cam_pos, cam_tgt))))
+
+    props = prop_positions or {}
+    focus_pt: Vec3 | None = None
+
+    if alvo_personagem and alvo_personagem in char_states:
+        cpos, h, _ = char_states[alvo_personagem]
+        focus_pt = (cpos[0], cpos[1], cpos[2] + 1.38 * h)
+    elif alvo_personagem and alvo_personagem in props:
+        focus_pt = props[alvo_personagem]
+    else:
+        speakers = [(cid, st) for cid, st in char_states.items() if st[2]]
+        if speakers:
+            _, (cpos, h, _) = min(
+                speakers,
+                key=lambda item: _norm(_sub((item[1][0][0], item[1][0][1], item[1][0][2] + 1.38 * item[1][1]), cam_tgt)),
+            )
+            focus_pt = (cpos[0], cpos[1], cpos[2] + 1.38 * h)
+        elif char_states:
+            _, (cpos, h, _) = min(
+                char_states.items(),
+                key=lambda item: _norm(_sub((item[1][0][0], item[1][0][1], item[1][0][2] + 1.38 * item[1][1]), cam_tgt)),
+            )
+            focus_pt = (cpos[0], cpos[1], cpos[2] + 1.38 * h)
+        else:
+            focus_pt = cam_tgt
+
+    focus_dist = max(0.35, _norm(_sub(cam_pos, focus_pt)))
+    if fstop_override is not None:
+        fstop = float(fstop_override)
+    else:
+        norm_dist = focus_dist * (36.0 / max(15.0, lens))
+        fstop = max(2.4, min(10.0, 1.2 + 1.8 * norm_dist))
+        if preset and preset.startswith("close"):
+            fstop = min(fstop, 3.5)
+        elif preset in ("aberto", "de_cima"):
+            fstop = max(fstop, 7.5)
+    return (True, round(fstop, 2), round(focus_dist, 4))

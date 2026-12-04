@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "name": "cozinha",
+  "description": "Cozinha iluminada com bancada, pia, fogão, geladeira, armários suspensos e mesa de café.",
+  "license": "CC0 / procedural",
+  "script": "build_set.py",
+  "tags": ["interior", "cozinha", "casa", "mesa", "bancada", "cafe"],
+  "paleta": {
+    "wall": ["#C7BEB0", "#EFE8DA", "#FAF5EB"],
+    "tile": ["#7C9BA3", "#A7C7CF", "#CBE3EA"],
+    "floor_a": ["#9C9284", "#CCC2B2", "#E8DFD1"],
+    "floor_b": ["#566270", "#768596", "#98A8BA"],
+    "cabinet": ["#365952", "#518278", "#70A89D"],
+    "counter_top": ["#9B958C", "#D4CEC4", "#F2EDE4"],
+    "fridge": ["#94A1AB", "#C7D3DC", "#E8F0F5"],
+    "metal": ["#4A505C", "#717A8A", "#9BA5B8"],
+    "wood": ["#664228", "#966540", "#BA865E"],
+    "pot": ["#9E3E2B", "#D95D43", "#F2856D"],
+    "fruit": ["#B88225", "#E8AD3C", "#FFCE66"],
+    "window_frame": ["#A8A296", "#DFD9CC", "#F7F2E7"],
+    "ink": "#271f33"
+  },
+  "variacoes": {
+    "padrao": {
+      "label": "Sálvia e Mármore",
+      "paleta": {},
+      "props_opcionais": []
+    },
+    "amarela_retro": {
+      "label": "Retrô Mostarda",
+      "paleta": {
+        "cabinet": ["#946B24", "#CF9A3C", "#F0BE65"],
+        "tile": ["#A89882", "#D9C8B2", "#F2E4D0"],
+        "fridge": ["#517873", "#73A69E", "#98CCC3"]
+      },
+      "props_opcionais": ["bule_fogao", "vaso_janela"]
+    },
+    "moderna_escura": {
+      "label": "Grafite Contemporânea",
+      "paleta": {
+        "wall": ["#7A808A", "#A6ACB8", "#CBD2DE"],
+        "cabinet": ["#262C36", "#3B4352", "#556073"],
+        "floor_b": ["#2B303A", "#414857", "#5C6578"]
+      },
+      "props_opcionais": ["torradeira", "garrafas_mesa"]
+    }
+  },
+  "marcas": {
+    "centro": {
+      "posicao": [0.16, -0.52, 0.0],
+      "direcao": [0.0, -1.0, 0.0],
+      "descricao": "No centro da cozinha entre a mesa e a bancada"
+    },
+    "balcao": {
+      "posicao": [-0.15, 0.45, 0.0],
+      "direcao": [0.0, -1.0, 0.0],
+      "descricao": "Diante da bancada e da pia ao fundo"
+    },
+    "mesa": {
+      "posicao": [-0.72, -0.45, 0.0],
+      "direcao": [0.65, -0.76, 0.0],
+      "descricao": "Ao lado da mesa de café à esquerda"
+    },
+    "geladeira": {
+      "posicao": [0.85, 0.25, 0.0],
+      "direcao": [-0.45, -0.89, 0.0],
+      "descricao": "Perto da geladeira à direita"
+    }
+  },
+  "cameras": {
+    "aberto": {
+      "posicao": [0.30, -4.20, 1.32],
+      "alvo": [0.02, 0.45, 1.00],
+      "lens": 34.0
+    },
+    "dois": {
+      "posicao": [0.15, -3.65, 1.26],
+      "alvo": [0.12, -0.35, 1.04],
+      "lens": 34.0
+    },
+    "close_centro": {
+      "posicao": [0.16, -2.35, 1.32],
+      "alvo": [0.16, -0.52, 1.25],
+      "lens": 42.0
+    },
+    "close_balcao": {
+      "posicao": [-0.15, -1.55, 1.34],
+      "alvo": [-0.15, 0.45, 1.26],
+      "lens": 42.0
+    },
+    "close_mesa": {
+      "posicao": [-0.20, -2.05, 1.32],
+      "alvo": [-0.72, -0.45, 1.24],
+      "lens": 44.0
+    },
+    "close_geladeira": {
+      "posicao": [0.40, -1.65, 1.34],
+      "alvo": [0.85, 0.25, 1.26],
+      "lens": 44.0
+    },
+    "de_cima": {
+      "posicao": [0.15, -2.75, 2.75],
+      "alvo": [0.05, 0.25, 0.74],
+      "lens": 32.0
+    }
+  },
+  "limites_camera": {
+    "x": [-1.50, 1.90],
+    "y": [-4.60, 0.80],
+    "z": [0.35, 3.05],
+    "lens": [24.0, 85.0]
+  },
+  "luz_padrao": "dia",
+  "presets_luz": {
+    "dia": {
+      "world_color": "#E3ECF5",
+      "world_strength": 0.44,
+      "sun": {
+        "enabled": true,
+        "energy": 3.2,
+        "color": "#FFF5E4",
+        "angle_deg": 0.9,
+        "direction": [0.75, -0.30, -0.68]
+      },
+      "lights": [
+        {
+          "name": "Luz_Janela",
+          "type": "AREA",
+          "location": [-1.45, 0.25, 1.65],
+          "direction": [1.0, -0.10, -0.25],
+          "energy": 24.0,
+          "color": "#FFF7EB",
+          "size": 1.1,
+          "size_y": 1.1
+        },
+        {
+          "name": "Luz_Teto",
+          "type": "POINT",
+          "location": [0.10, 0.20, 2.75],
+          "energy": 30.0,
+          "color": "#FFF2D9",
+          "shadow_soft_size": 0.30
+        }
+      ],
+      "emissive": {
+        "sky": {"color": "#E0F2FF", "strength": 1.8},
+        "lamp_bulb": {"color": "#FFF3CC", "strength": 1.5}
+      },
+      "character_lighting": {
+        "tint_color": "#FFF4E3",
+        "tint_factor": 0.16,
+        "base_brightness": 0.94,
+        "diffuse_mix": 0.14
+      }
+    },
+    "entardecer": {
+      "world_color": "#A37B8E",
+      "world_strength": 0.30,
+      "sun": {
+        "enabled": true,
+        "energy": 2.7,
+        "color": "#FF9E62",
+        "angle_deg": 1.5,
+        "direction": [0.88, -0.26, -0.36]
+      },
+      "lights": [
+        {
+          "name": "Luz_Janela",
+          "type": "AREA",
+          "location": [-1.45, 0.25, 1.65],
+          "direction": [1.0, -0.10, -0.20],
+          "energy": 18.0,
+          "color": "#FFB87A",
+          "size": 1.1,
+          "size_y": 1.1
+        },
+        {
+          "name": "Luz_Teto",
+          "type": "POINT",
+          "location": [0.10, 0.20, 2.75],
+          "energy": 34.0,
+          "color": "#FFCA80",
+          "shadow_soft_size": 0.28
+        }
+      ],
+      "emissive": {
+        "sky": {"color": "#FFB47E", "strength": 1.5},
+        "lamp_bulb": {"color": "#FFE099", "strength": 2.0}
+      },
+      "character_lighting": {
+        "tint_color": "#FFD0A3",
+        "tint_factor": 0.26,
+        "base_brightness": 0.85,
+        "diffuse_mix": 0.15
+      }
+    },
+    "noite": {
+      "world_color": "#1E2A42",
+      "world_strength": 0.15,
+      "sun": {
+        "enabled": true,
+        "energy": 0.55,
+        "color": "#7BA2E0",
+        "angle_deg": 2.0,
+        "direction": [0.75, -0.30, -0.68]
+      },
+      "lights": [
+        {
+          "name": "Luz_Teto",
+          "type": "POINT",
+          "location": [0.10, 0.20, 2.75],
+          "energy": 56.0,
+          "color": "#FFD18C",
+          "shadow_soft_size": 0.25
+        },
+        {
+          "name": "Luz_Coifa",
+          "type": "POINT",
+          "location": [0.45, 1.45, 1.72],
+          "energy": 22.0,
+          "color": "#FFE6B3",
+          "shadow_soft_size": 0.18
+        }
+      ],
+      "emissive": {
+        "sky": {"color": "#16243D", "strength": 0.55},
+        "lamp_bulb": {"color": "#FFE4A6", "strength": 2.4}
+      },
+      "character_lighting": {
+        "tint_color": "#94ADD9",
+        "tint_factor": 0.34,
+        "base_brightness": 0.62,
+        "diffuse_mix": 0.15
+      }
+    }
+  }
+}

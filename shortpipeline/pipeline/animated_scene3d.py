@@ -13,12 +13,18 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from .. import render
+from .. import config, db, render
 from ..providers import ProviderError, llm
 from ..scene3d import ProjectSpec, Scene3DError, load_project_spec, render_project
-from ..scene3d.director import direct_scene3d, format_sets_catalog, format_valid_options
+from ..scene3d.director import (
+    _format_avoid_rule,
+    direct_scene3d,
+    format_sets_catalog,
+    format_valid_options,
+)
 from ..scene3d.prompts import QA_PROMPT, REPAIR_PROMPT
 from ..scene3d.schema import load_project_data
+from ..scene3d.sets import discover_sets
 from . import animated_e25d as e25_pipe
 from .core import Ctx
 from .media import cover_seconds, default_cover_text
@@ -47,14 +53,80 @@ def _timings(c: Ctx) -> list[list[dict]]:
 
 def _load_spec_with_audio(c: Ctx) -> ProjectSpec:
     spec = load_project_spec(_project_file(c))
+    timings = _timings(c)
     scenes_with_audio = []
     for i, sc in enumerate(spec.cenas):
         audio_file = c.dir / "audio" / f"{i:02d}.mp3"
-        if audio_file.is_file():
-            scenes_with_audio.append(replace(sc, audio=audio_file))
-        else:
-            scenes_with_audio.append(sc)
+        words = tuple(timings[i]) if i < len(timings) and isinstance(timings[i], list) else sc.word_timings
+        scenes_with_audio.append(
+            replace(
+                sc,
+                audio=audio_file if audio_file.is_file() else sc.audio,
+                word_timings=words,
+            )
+        )
     return replace(spec, cenas=tuple(scenes_with_audio))
+
+
+def _extract_sets_from_project_file(path: Path) -> list[str]:
+    if not path.is_file():
+        return []
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    found: list[str] = []
+    for sc in raw.get("cenas") or []:
+        if isinstance(sc, dict) and sc.get("set"):
+            found.append(str(sc["set"]).strip())
+    return list(dict.fromkeys(s for s in found if s))
+
+
+def recently_used_sets(
+    channel: str,
+    *,
+    last_n: int = 2,
+    exclude_job_id: str | None = None,
+    jobs_dir: Path | None = None,
+    sets_root: Path | None = None,
+) -> list[str]:
+    """Retorna os sets usados nos últimos `last_n` jobs Cena 3D do canal, preservando >=1 set livre."""
+    if last_n <= 0 or not channel:
+        return []
+    all_sets = discover_sets(sets_root)
+    if len(all_sets) <= 1:
+        return []
+
+    base_jobs = jobs_dir or config.JOBS_DIR
+    avoided: list[str] = []
+    seen_jobs = 0
+    for job in db.list_jobs(channel, limit=50):
+        jid = str(job.get("id") or "")
+        if exclude_job_id and jid == exclude_job_id:
+            continue
+        if job.get("status") == "cancelled":
+            continue
+        s3d = (job.get("data") or {}).get("scene3d")
+        job_sets: list[str] = []
+        if isinstance(s3d, dict):
+            raw_sets = s3d.get("sets")
+            if isinstance(raw_sets, list):
+                job_sets = [str(x).strip() for x in raw_sets if str(x).strip()]
+            elif s3d.get("file"):
+                job_sets = _extract_sets_from_project_file(Path(str(s3d["file"])))
+        if not job_sets and jid:
+            job_sets = _extract_sets_from_project_file(base_jobs / jid / "scene3d" / "project.json")
+        if not job_sets:
+            continue
+        seen_jobs += 1
+        for s in job_sets:
+            if s in all_sets and s not in avoided:
+                avoided.append(s)
+        if seen_jobs >= last_n:
+            break
+
+    max_avoid = max(0, len(all_sets) - 1)
+    return avoided[:max_avoid]
 
 
 async def stage_storyboard(c: Ctx) -> None:
@@ -64,13 +136,18 @@ async def stage_storyboard(c: Ctx) -> None:
         try:
             existing = load_project_spec(proj_path)
             if len(existing.cenas) == len(durations):
-                c.save(scene3d={"file": str(proj_path), "scenes": len(existing.cenas), "saved_at": time.time()})
+                sets_existing = list(dict.fromkeys(sc.set_name for sc in existing.cenas))
+                c.save(scene3d={"file": str(proj_path), "scenes": len(existing.cenas), "sets": sets_existing, "saved_at": time.time()})
                 c.log(f"Cena 3D reaproveitada ({len(existing.cenas)} cenas)")
                 return
         except Scene3DError:
             pass
 
-    c.detail("dirigindo cenas 3D")
+    avoid = recently_used_sets(c.channel_id, last_n=2, exclude_job_id=c.job.get("id"))
+    if avoid:
+        c.detail(f"dirigindo cenas 3D (rotação evita: {', '.join(avoid)})")
+    else:
+        c.detail("dirigindo cenas 3D")
     try:
         payload, spec = await direct_scene3d(
             lambda prompt: c.text("roteiro", prompt, timeout=LLM_TIMEOUT),
@@ -78,6 +155,7 @@ async def stage_storyboard(c: Ctx) -> None:
             durations,
             repair_fn=lambda prompt: c.text("critica", prompt, timeout=LLM_TIMEOUT),
             timings=_timings(c),
+            avoid_sets=avoid,
             channel_name=c.ch.get("name") or c.channel_id,
             niche=c.ch.get("niche") or "",
             language=c.ch.get("language") or "português do Brasil",
@@ -89,8 +167,9 @@ async def stage_storyboard(c: Ctx) -> None:
         raise ProviderError(f"Direção Cena 3D falhou: {exc}") from exc
 
     proj_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    c.save(scene3d={"file": str(proj_path), "scenes": len(spec.cenas), "saved_at": time.time()})
-    sets_used = ", ".join(dict.fromkeys(sc.set_name for sc in spec.cenas))
+    sets_list = list(dict.fromkeys(sc.set_name for sc in spec.cenas))
+    c.save(scene3d={"file": str(proj_path), "scenes": len(spec.cenas), "sets": sets_list, "saved_at": time.time()})
+    sets_used = ", ".join(sets_list)
     chars_used = len({ch.id for sc in spec.cenas for ch in sc.personagens})
     c.log(f"Cena 3D: {len(spec.cenas)} cenas (sets: {sets_used}), {chars_used} personagem(ns)")
 
@@ -169,11 +248,13 @@ async def stage_qualidade(c: Ctx) -> None:
             for x in report["ai"]
         )
         try:
+            avoid = recently_used_sets(c.channel_id, last_n=2, exclude_job_id=c.job.get("id"))
             fixed_raw = await c.text(
                 "roteiro",
                 REPAIR_PROMPT.format(
                     error=issues_txt,
                     sets_catalog=format_sets_catalog(),
+                    avoid_rule=_format_avoid_rule(avoid),
                     valid_options=format_valid_options(),
                     json=raw_proj[:24000],
                 ),

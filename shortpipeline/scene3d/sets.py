@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +57,23 @@ class SetManifest:
     luz_padrao: str
     presets_luz: dict[str, dict[str, Any]]
     preview_path: Path | None
+    variacoes: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+
+def resolve_set_variation(manifest: SetManifest, variacao: str | None = None) -> tuple[dict[str, Any], tuple[str, ...]]:
+    """Retorna (paleta_mesclada, props_opcionais) para uma variação do set."""
+    paleta = dict(manifest.paleta)
+    if variacao is None:
+        base = manifest.variacoes.get("padrao")
+        props = tuple(base.get("props_opcionais", ())) if isinstance(base, dict) else ()
+        return paleta, props
+    if variacao not in manifest.variacoes:
+        avail = ", ".join(sorted(manifest.variacoes)) or "(nenhuma)"
+        raise SetError(f"Variação '{variacao}' não existe no set '{manifest.name}' ({avail}).")
+    var_cfg = manifest.variacoes[variacao]
+    for k, v in (var_cfg.get("paleta") or {}).items():
+        paleta[k] = v
+    return paleta, tuple(var_cfg.get("props_opcionais") or ())
 
 
 def _as_dict(value: Any, label: str) -> dict[str, Any]:
@@ -246,6 +263,27 @@ def load_set_manifest(set_dir: str | Path) -> SetManifest:
     if not isinstance(luz_padrao, str) or luz_padrao not in presets_luz:
         raise SetError(f"manifest.luz_padrao '{luz_padrao}' não existe em presets_luz.")
 
+    variacoes: dict[str, dict[str, Any]] = {}
+    if "variacoes" in data and data["variacoes"] is not None:
+        vars_raw = _as_dict(data["variacoes"], "manifest.variacoes")
+        for v_name, v_val in vars_raw.items():
+            v_obj = _as_dict(v_val, f"manifest.variacoes.{v_name}")
+            pal_ov = _as_dict(v_obj.get("paleta", {}), f"manifest.variacoes.{v_name}.paleta")
+            for pk, pv in pal_ov.items():
+                if pk == "ink":
+                    if not isinstance(pv, str) or not pv.strip():
+                        raise SetError(f"manifest.variacoes.{v_name}.paleta.ink deve ser hex string.")
+                elif not isinstance(pv, list) or len(pv) != 3 or any(not isinstance(c, str) for c in pv):
+                    raise SetError(f"manifest.variacoes.{v_name}.paleta.{pk} deve ser [sombra, meio, brilho].")
+            props_op = v_obj.get("props_opcionais", [])
+            if not isinstance(props_op, list) or any(not isinstance(p, str) or not p.strip() for p in props_op):
+                raise SetError(f"manifest.variacoes.{v_name}.props_opcionais deve ser lista de strings.")
+            variacoes[v_name] = {
+                "label": str(v_obj.get("label", v_name)),
+                "paleta": pal_ov,
+                "props_opcionais": [p.strip() for p in props_op],
+            }
+
     preview_candidate = directory / "preview.jpg"
     preview_path = preview_candidate if preview_candidate.is_file() else None
 
@@ -265,4 +303,5 @@ def load_set_manifest(set_dir: str | Path) -> SetManifest:
         luz_padrao=luz_padrao,
         presets_luz=presets_luz,
         preview_path=preview_path,
+        variacoes=variacoes,
     )

@@ -16,7 +16,7 @@ from typing import Any
 from .cache import compute_scene_cache_key, is_scene_cached
 from .character_export import export_character_sequence
 from .schema import ProjectSpec, SceneSpec, load_project_spec
-from .sets import REPO_ROOT, load_set_manifest, resolve_set_dir
+from .sets import REPO_ROOT, SetError, load_set_manifest, resolve_set_dir, resolve_set_variation
 
 DEFAULT_BLENDER = "/usr/bin/blender"
 DEFAULT_CACHE_DIR = REPO_ROOT / "data" / "scene3d_cache"
@@ -113,6 +113,7 @@ def _build_blender_job(
     frame_count: int,
     preview: bool,
 ) -> dict[str, Any]:
+    paleta, props_opcionais = resolve_set_variation(scene.manifest, scene.variacao)
     return {
         "mode": "render_scene",
         "scene_id": scene.id,
@@ -127,7 +128,9 @@ def _build_blender_job(
             "name": scene.manifest.name,
             "builder_kind": scene.manifest.builder_kind,
             "builder_path": str(scene.manifest.builder_path),
-            "paleta": scene.manifest.paleta,
+            "paleta": paleta,
+            "variacao": scene.variacao,
+            "props_opcionais": list(props_opcionais),
             "limites_camera": {
                 "x": list(scene.manifest.limites_camera.x),
                 "y": list(scene.manifest.limites_camera.y),
@@ -142,10 +145,15 @@ def _build_blender_job(
                 "id": ch.id,
                 "posicao": list(ch.posicao),
                 "direcao": list(ch.direcao),
+                "height": float(ch.style.get("height", 1.0)),
                 "frames_dir": str(exported_dirs[ch.id]),
                 "movimentos": [
                     {"inicio": m.inicio, "fim": m.fim, "destino": list(m.destino)}
                     for m in ch.movimentos
+                ],
+                "acoes": [
+                    {"tempo": a.tempo, "acao": a.acao, "duracao": a.duracao}
+                    for a in ch.acoes
                 ],
             }
             for ch in scene.personagens
@@ -330,16 +338,28 @@ def render_set_preview(
     set_ref: str | Path,
     output_path: str | Path | None = None,
     *,
+    camera: str | None = None,
+    luz: str | None = None,
+    variacao: str | None = None,
+    sets_root: Path | None = None,
     blender_bin: str | Path | None = None,
     width: int = 540,
     height: int = 960,
 ) -> Path:
-    """Gera preview.jpg da câmera 'aberto' no preset de luz padrão do set."""
-    set_dir = resolve_set_dir(set_ref)
+    """Gera preview JPEG para um set usando câmera, luz e variação escolhidas."""
+    set_dir = resolve_set_dir(set_ref, sets_root=sets_root)
     manifest = load_set_manifest(set_dir)
+    cam_name = camera or "aberto"
+    if cam_name not in manifest.cameras:
+        raise SetError(f"Câmera '{cam_name}' não existe no set '{manifest.name}'.")
+    luz_name = luz or manifest.luz_padrao
+    if luz_name not in manifest.presets_luz:
+        raise SetError(f"Preset de luz '{luz_name}' não existe no set '{manifest.name}'.")
+    paleta, props_opcionais = resolve_set_variation(manifest, variacao)
+
     out = Path(output_path).resolve() if output_path else (set_dir / "preview.jpg")
     blender = resolve_blender_bin(blender_bin)
-    cam = manifest.cameras["aberto"]
+    cam = manifest.cameras[cam_name]
 
     job = {
         "mode": "set_preview",
@@ -350,9 +370,11 @@ def render_set_preview(
             "name": manifest.name,
             "builder_kind": manifest.builder_kind,
             "builder_path": str(manifest.builder_path),
-            "paleta": manifest.paleta,
+            "paleta": paleta,
+            "variacao": variacao,
+            "props_opcionais": list(props_opcionais),
         },
-        "preset_cfg": manifest.presets_luz[manifest.luz_padrao],
+        "preset_cfg": manifest.presets_luz[luz_name],
         "camera": {
             "posicao": list(cam.posicao),
             "alvo": list(cam.alvo),

@@ -1,12 +1,12 @@
 """Configurable character art, joint hierarchy and reusable animation clips."""
 from bisect import bisect_right
 from dataclasses import dataclass, field
-from math import atan2, cos, degrees, hypot, pi, radians, sin, tau
+from math import atan2, cos, degrees, floor, hypot, pi, radians, sin, tau
 
 from . import character_art as art
 from . import character_fantasy as fantasy
 from .kinematics import planar_angles
-from .scene import Layer, SceneError, Track, _asset_path, _color, _image_layer, _json_object, _number, _object, _shape_image, _transform_tracks
+from .scene import Layer, SceneError, Track, _asset_path, _color, _image_layer, _json_object, _number, _object, _shape_image, _track, _transform_tracks
 
 ACTION_DURATIONS = {
     "acenar": 1.5, "apontar": 1.35, "guitarra": 0.38, "falar": 1.6, "andar": 1.6, "levantar_escudo": 1.8,
@@ -126,6 +126,123 @@ class Character:
     stance: str = "idle"
     shield_hand: str | None = None
     view: str = "front"
+    gaze_tracks: dict[str, Track] = field(default_factory=dict)
+    secondary_motion: bool = True
+
+    def _mouth_at(self, time):
+        talking, speech_progress, speech_strength = self._active("speech", time)
+        mouth = max((track.at(time) for track in self.speech), default=0)
+        if talking:
+            pulse = abs(sin(tau * speech_progress * 3.4))
+            mouth = max(mouth, min(1, pulse * speech_strength
+                                  * ease(speech_progress / 0.1) * ease((1 - speech_progress) / 0.1)))
+        return mouth
+
+    def _driver_poses_at(self, time, sample_root=None):
+        """Fast torso and head world poses at `time` (skips arm/leg IK) for deterministic secondary motion."""
+        root = sample_root(time) if sample_root is not None else {k: tr.at(time) for k, tr in self.tracks.items()}
+        sway = sin(tau * (time + self.phase) / 2.5)
+        torso = Pose(0.9 * sway, -self.legs - 1.9 * sway, -1.5 * sway)
+        head_angle = 3 * sin(tau * (time + self.phase) / 3.6)
+        mouth = self._mouth_at(time)
+        head_angle += 3 * mouth
+        shield = self.shield_amount(time)
+        side = -1 if self.shield_hand == "left_hand" else 1
+        if self.view == "back":
+            side = -side
+        if shield:
+            torso = Pose(torso.x + side * 4 * shield, torso.y + 5 * shield, torso.angle + side * 2 * shield)
+            head_angle -= side * 6 * shield
+        name, progress, gesture_strength = self._active("gesture", time)
+        guitar, strum, strum_strength = self._active("guitar", time)
+        if name:
+            blend = ease(progress / 0.25) * ease((1 - progress) / 0.25)
+            k = blend * gesture_strength
+            if name == "maos_rosto":
+                head_angle += 4 * k if self.view == "back" else -4 * k
+            elif name == "mao_queixo":
+                head_angle += (-7 if self.view == "back" else -5 if self.view == "profile" else 7) * k
+            elif name == "encolher_ombros":
+                head_angle += (-5 if self.view == "back" else 5) * blend * gesture_strength
+            else:
+                head_angle += (-6 if self.view == "profile" else -8 if self.view == "back" else 8) * blend * gesture_strength
+        if guitar:
+            head_angle += 17 * sin(strum * pi) ** 2 * strum_strength
+        walk = self._action_at("walk", time)
+        if walk and walk.strength:
+            torso = Pose(torso.x, torso.y + self._walk_hip_bob(time, walk), torso.angle)
+        head_act = self._action_at("head", time)
+        if head_act and head_act.strength:
+            hp = max(0.0, min(1.0, (time - head_act.time) / head_act.duration))
+            hb = ease(hp / 0.25) * ease((1 - hp) / 0.25) * head_act.strength
+            head_angle += (-18 if head_act.name == "olhar_cima" else 14) * hb
+        jump = self._action_at("jump", time)
+        if jump and jump.strength:
+            jp = max(0.0, min(1.0, (time - jump.time) / jump.duration))
+            torso = Pose(torso.x, torso.y - 55 * sin(pi * jp) * jump.strength, torso.angle)
+            head_angle += 6 * sin(pi * jp) * jump.strength
+        if "head_angle" in self.gaze_tracks:
+            head_angle += self.gaze_tracks["head_angle"].at(time)
+        mx = self.gaze_tracks["motion_x"].at(time) if "motion_x" in self.gaze_tracks else 0.0
+        my = self.gaze_tracks["motion_y"].at(time) if "motion_y" in self.gaze_tracks else 0.0
+        scale = root["scale"]
+        orientation = Pose(root["x"] + mx * scale, root["y"] + my * scale, root["rotation"])
+        head = torso.attach(0, -self.torso - 8, head_angle)
+        return (
+            orientation.attach(torso.x * scale, torso.y * scale, torso.angle),
+            orientation.attach(head.x * scale, head.y * scale, head.angle),
+            scale,
+        )
+
+    def _secondary_pose(self, time, base_joint, joint_role, sample_root=None):
+        """Deterministic spring-damper follow-through for hair, hood, cloak, and ponytail."""
+        if not self.secondary_motion or time <= 0.0:
+            return base_joint
+        params = {
+            "cloak": ("torso", 95.0, 10.5, 9.0, 0.65, 12.0, 1.6, 0.8),
+            "hair_back": ("head", 130.0, 12.0, 7.0, 0.55, 11.0, 1.4, 0.85),
+            "hood_back": ("head", 150.0, 14.0, 4.5, 0.45, 7.0, 0.9, 0.70),
+            "hood_front": ("head", 170.0, 16.0, 2.0, 0.30, 3.5, 0.45, 0.45),
+            "hair_front": ("head", 185.0, 17.5, 1.2, 0.25, 2.0, 0.25, 0.35),
+        }
+        driver_kind, k, c, max_off, off_gain, max_rot, pend_gain, rot_gain = params[joint_role]
+        driver_idx = 0 if driver_kind == "torso" else 1
+
+        t_start = 0.0 if time <= 2.0 else max(0.0, floor((time - 2.0) * 60.0) / 60.0)
+        start_state = self._driver_poses_at(t_start, sample_root)
+        p0 = start_state[driver_idx]
+        sx, sy, sa = p0.x, p0.y, p0.angle
+        vx = vy = va = 0.0
+
+        dt_fixed = 1.0 / 60.0
+        cur_t = t_start
+        while cur_t < time - 1e-9:
+            step = min(dt_fixed, time - cur_t)
+            cur_t += step
+            state = self._driver_poses_at(cur_t, sample_root)
+            tgt = state[driver_idx]
+            ax = k * (tgt.x - sx) - c * vx
+            ay = k * (tgt.y - sy) - c * vy
+            aa = k * (tgt.angle - sa) - c * va
+            vx += ax * step
+            vy += ay * step
+            va += aa * step
+            sx += vx * step
+            sy += vy * step
+            sa += va * step
+
+        end_state = self._driver_poses_at(time, sample_root)
+        target_w = end_state[driver_idx]
+        scale = end_state[2]
+        wx_lag = sx - target_w.x
+        wy_lag = sy - target_w.y
+        ang = radians(-target_w.angle)
+        inv_s = 1.0 / max(1e-4, scale)
+        lx = max(-max_off, min(max_off, (cos(ang) * wx_lag - sin(ang) * wy_lag) * inv_s))
+        ly = max(-max_off, min(max_off, (sin(ang) * wx_lag + cos(ang) * wy_lag) * inv_s))
+        ang_lag = sa - target_w.angle
+        rot_offset = max(-max_rot, min(max_rot, ang_lag * rot_gain - pend_gain * lx))
+        return base_joint.attach(lx * off_gain, ly * off_gain, rot_offset)
 
     def _action_at(self, channel, time):
         actions = self.actions.get(channel, ())
@@ -168,6 +285,8 @@ class Character:
             mouth = max(mouth, min(1, pulse * speech_strength
                                   * ease(speech_progress / 0.1) * ease((1 - speech_progress) / 0.1)))
         head_angle += 3 * mouth
+        if "head_angle" in self.gaze_tracks:
+            head_angle += self.gaze_tracks["head_angle"].at(time)
         shield = self.shield_amount(time)
         side = -1 if self.shield_hand == "left_hand" else 1
         if self.view == "back":
@@ -360,6 +479,11 @@ class Character:
             "head": torso.attach(0, -self.torso - 8, head_angle),
             "guitar": torso,
         }
+        gx = self.gaze_tracks["gaze_x"].at(time) if "gaze_x" in self.gaze_tracks else 0.0
+        gy = self.gaze_tracks["gaze_y"].at(time) if "gaze_y" in self.gaze_tracks else 0.0
+        gx = max(-2.6, min(2.6, gx))
+        gy = max(-1.4, min(1.4, gy))
+        joints["pupils"] = joints["head"].attach(gx, gy)
         for s_name, offset, pair in (("left", left_sx, left), ("right", right_sx, right)):
             shoulder = torso.attach(offset, shoulder_y, pair[0])
             elbow = shoulder.attach(0, self.upper, pair[1])
@@ -562,6 +686,16 @@ class Character:
         articulated_legs = walking or bool(self.actions.get("shield"))
         if articulated_legs and not walking:
             joints.update(self.braced_legs(joints["torso"]))
+        if self.secondary_motion:
+            if any(p.joint == "cloak" for p in self.parts):
+                joints["cloak"] = self._secondary_pose(time, joints["torso"], "cloak", sample_root)
+            for role in ("hair_back", "hood_back", "hood_front", "hair_front"):
+                if any(p.joint == role for p in self.parts):
+                    joints[role] = self._secondary_pose(time, joints["head"], role, sample_root)
+        else:
+            joints.setdefault("cloak", joints["torso"])
+            for role in ("hair_back", "hood_back", "hood_front", "hair_front"):
+                joints.setdefault(role, joints["head"])
         focus = self.shield_amount(time)
         orientation = Pose(root["x"], root["y"], root["rotation"])
 
@@ -698,13 +832,29 @@ def load_character(data, label, duration, *, base=None):
         lips = art.natural_lips(skin)
     space = _choice(data, "space", "world", ("world", "screen"), label)
     tracks = _transform_tracks(data, label, duration)
+    gaze_bounds = {
+        "gaze_x": (-5.0, 5.0),
+        "gaze_y": (-4.0, 4.0),
+        "head_angle": (-45.0, 45.0),
+        "motion_x": (-1e5, 1e5),
+        "motion_y": (-1e5, 1e5),
+    }
+    gaze_tracks = {
+        k: _track(data[k], f"{label}.{k}", duration, gaze_bounds[k])
+        for k in gaze_bounds
+        if k in data
+    }
+    secondary_motion = data.get("secondary_motion", style.get("secondary_motion", True))
+    if type(secondary_motion) is not bool:
+        raise SceneError(f"{label}.secondary_motion deve ser booleano.")
     phase = _number(data.get("idle_offset", 0), f"{label}.idle_offset", 0, 60)
     width = {"slim": 32, "regular": 40, "broad": 48}[build]
     torso_length, leg_length = 102 * height, 139 * height
     upper_length, lower_length = 48 * height, 44 * height
     face_width = {"oval": 39, "round": 44, "square": 42}[face]
-    face_art, eye_art, closed_art, glasses, smile, speaking = art.head(hairstyle, face, skin, hair, eyes, lips, accessories,
-                                                                       body, view=view)
+    face_art, eye_art, closed_art, glasses, smile, speaking, pupils_art, hair_front_art, earrings_art = art.head(
+        hairstyle, face, skin, hair, eyes, lips, accessories, body, view=view, separate_layers=True
+    )
     neck = 14 if body == "masculine" else 11 if body == "feminine" else 12
     thickness = 12 + (width - 32) / 8
     upper = art.arm(upper_length, thickness, skin if outfit == "dress" else clothes, accent)
@@ -740,12 +890,15 @@ def load_character(data, label, duration, *, base=None):
     if "beard" in accessories or "long_beard" in accessories:
         face_art = face_art + fantasy.beard(face_width, hair, chin, long="long_beard" in accessories, view=view)
     hair_behind = art.hair_back(hairstyle, face_width, hair, view=view)
-    headwear = list(glasses)
+    hair_behind_joint = "hair_back"
+    hood_front_art = []
+    wizard_hat_art = []
     if "hood" in accessories:
         hair_behind = fantasy.hood_back(face_width, cloak_color, view=view)
-        headwear += fantasy.hood_front(face_width, cloak_color, accent, view=view)
+        hair_behind_joint = "hood_back"
+        hood_front_art = fantasy.hood_front(face_width, cloak_color, accent, view=view)
     if "wizard_hat" in accessories:
-        headwear += fantasy.wizard_hat(face_width, clothes, accent, view=view)
+        wizard_hat_art = fantasy.wizard_hat(face_width, clothes, accent, view=view)
     grip = art.grip(skin, view=view) if equipment else []
     weapons_by_slot: dict[str, list] = {}
     shields_by_slot: dict[str, list] = {}
@@ -801,12 +954,14 @@ def load_character(data, label, duration, *, base=None):
         ]
         specifications = [
             ("root", art.legs(width, leg_length, outfit, pants, skin, accent, view=view), "standing"),
-            ("head", hair_behind, "always"),
+            (hair_behind_joint, hair_behind, "always"),
             *far_arm,
             ("torso", torso, "always"),
             ("guitar", art.guitar(view=view) if "guitar" in accessories else [], "always"),
             *near_arm,
             ("head", face_art, "always"),
+            ("hair_front", hair_front_art, "always"),
+            ("head", earrings_art, "always"),
             ("head", brows, "eyebrows"),
             ("head", focused_brows if shield_hand else [], "focused_brows"),
             ("head", focused_eyes if shield_hand else [], "focused_eyes"),
@@ -814,11 +969,14 @@ def load_character(data, label, duration, *, base=None):
             ("head", smile, "smile"),
             ("mouth", speaking, "speaking"),
             ("head", eye_art, "open"),
+            ("pupils", pupils_art, "open"),
             ("head", closed_art, "closed"),
             *[("head", shapes, f"expr:{ename}:{slot}")
               for ename, slots in art.extra_expressions(face_width, hair, eyes, body, view=view).items()
               for slot, shapes in slots.items()],
-            ("head", headwear, "always"),
+            ("head", list(glasses), "always"),
+            ("hood_front", hood_front_art, "always"),
+            ("head", wizard_hat_art, "always"),
             *((slot, hand, "hands_on_face") for slot in HAND_SLOTS if slot not in equipment),
         ]
     elif view == "back":
@@ -853,7 +1011,10 @@ def load_character(data, label, duration, *, base=None):
                   for joint, shp, vis in right_hand_layers],
             ])),
             ("head", face_art, "always"),
-            ("head", headwear, "always"),
+            (hair_behind_joint, hair_behind, "always"),
+            ("head", list(glasses), "always"),
+            ("hood_front", hood_front_art, "always"),
+            ("head", wizard_hat_art, "always"),
         ]
     else:
         far_arm = [
@@ -862,7 +1023,7 @@ def load_character(data, label, duration, *, base=None):
         ]
         specifications = [
             ("root", art.legs(width, leg_length, outfit, pants, skin, accent, view=view), "standing"),
-            ("head", hair_behind, "always"),
+            (hair_behind_joint, hair_behind, "always"),
             *far_arm,
             ("right_arm", upper, "always"),
             ("torso", torso, "always"),
@@ -875,6 +1036,8 @@ def load_character(data, label, duration, *, base=None):
             *right_hand_layers,
             *shields,
             ("head", face_art, "always"),
+            ("hair_front", hair_front_art, "always"),
+            ("head", earrings_art, "always"),
             ("head", brows, "eyebrows"),
             ("head", focused_brows if shield_hand else [], "focused_brows"),
             ("head", focused_eyes if shield_hand else [], "focused_eyes"),
@@ -882,11 +1045,14 @@ def load_character(data, label, duration, *, base=None):
             ("head", smile, "smile"),
             ("mouth", speaking, "speaking"),
             ("head", eye_art, "open"),
+            ("pupils", pupils_art, "open"),
             ("head", closed_art, "closed"),
             *[("head", shapes, f"expr:{ename}:{slot}")
               for ename, slots in art.extra_expressions(face_width, hair, eyes, body, view=view).items()
               for slot, shapes in slots.items()],
-            ("head", headwear, "always"),
+            ("head", list(glasses), "always"),
+            ("hood_front", hood_front_art, "always"),
+            ("head", wizard_hat_art, "always"),
             # Palms over the cheeks: copies of the hands drawn in front of the face during "maos_rosto".
             *((slot, hand, "hands_on_face") for slot in HAND_SLOTS if slot not in equipment),
         ]
@@ -895,7 +1061,7 @@ def load_character(data, label, duration, *, base=None):
         specifications.insert(specifications.index(("torso", torso, "always")),
                               ("torso", fantasy.robe_skirt(width, leg_length, clothes, accent, view=view), "always"))
     if outfit == "ranger":
-        cloak_shape = ("torso", fantasy.cloak(width, torso_length, leg_length, cloak_color, view=view), "always")
+        cloak_shape = ("cloak", fantasy.cloak(width, torso_length, leg_length, cloak_color, view=view), "always")
         if view == "back":
             # In back view the cloak drapes over the back of the torso, behind arms/weapons/head.
             insert_at = specifications.index(("torso", torso, "always")) + 1
@@ -928,4 +1094,5 @@ def load_character(data, label, duration, *, base=None):
     return Character(
         identifier, tracks, space, tuple(parts), width, torso_length, leg_length,
         upper_length, lower_length, phase, "guitar" in accessories, stance=stance, shield_hand=shield_hand, view=view,
+        gaze_tracks=gaze_tracks, secondary_motion=secondary_motion,
     )

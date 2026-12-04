@@ -1,0 +1,240 @@
+{
+  "version": 1,
+  "name": "quarto",
+  "description": "Quarto aconchegante com cama, criado-mudo com abajur, janela lateral, tapete, escrivaninha e estante.",
+  "license": "CC0 / procedural",
+  "script": "build_set.py",
+  "tags": ["interior", "quarto", "cama", "casa", "janela", "noite"],
+  "paleta": {
+    "wall": ["#9BA9B8", "#C8D5E3", "#E6EFF7"],
+    "wall_trim": ["#B8B2A6", "#E5DFD3", "#FAF4E8"],
+    "floor": ["#785032", "#AE7B50", "#D1A072"],
+    "rug": ["#8E7A6B", "#C7B5A5", "#E8DBD0"],
+    "rug_border": ["#4C6378", "#6F8DA8", "#94B2CC"],
+    "bed_wood": ["#4B2E1E", "#7A4D34", "#9E6B4D"],
+    "mattress": ["#B0A99F", "#E3DDD2", "#FAF5EB"],
+    "blanket": ["#34536E", "#4F7A9E", "#729FC4"],
+    "pillow": ["#A85B43", "#E08063", "#F7A68C"],
+    "desk_wood": ["#593A26", "#8C5D3E", "#B07C59"],
+    "window_frame": ["#A8A296", "#DFD9CC", "#F7F2E7"],
+    "lamp_base": ["#2B2C36", "#4D5061", "#757A91"],
+    "poster_frame": ["#3A2820", "#614436", "#876352"],
+    "poster_art": ["#9E6B47", "#D99E6F", "#F7C89E"],
+    "book": ["#3B6352", "#59917A", "#7DBA9F"],
+    "ink": "#271f33"
+  },
+  "variacoes": {
+    "padrao": {
+      "label": "Azul Sereno",
+      "paleta": {},
+      "props_opcionais": []
+    },
+    "pastel_pessego": {
+      "label": "Pêssego e Creme",
+      "paleta": {
+        "wall": ["#B89B90", "#E3C9BE", "#FAF0EB"],
+        "blanket": ["#8C4A40", "#C46E62", "#E6958A"],
+        "rug_border": ["#735A4E", "#A68574", "#C9A897"]
+      },
+      "props_opcionais": ["estante_extra", "almofada_chao"]
+    },
+    "noite_indigo": {
+      "label": "Índigo Escuro",
+      "paleta": {
+        "wall": ["#48536B", "#687694", "#8B9BB8"],
+        "floor": ["#4A3224", "#704E39", "#946B52"],
+        "blanket": ["#2B3D54", "#3F597A", "#5B7AA3"]
+      },
+      "props_opcionais": ["mochila_canto", "pilha_livros"]
+    }
+  },
+  "marcas": {
+    "centro": {
+      "posicao": [0.12, -0.58, 0.0],
+      "direcao": [0.0, -1.0, 0.0],
+      "descricao": "No tapete central do quarto"
+    },
+    "cama": {
+      "posicao": [-0.15, 0.08, 0.0],
+      "direcao": [0.35, -0.94, 0.0],
+      "descricao": "Ao lado da cama e do criado-mudo"
+    },
+    "escrivaninha": {
+      "posicao": [0.82, 0.25, 0.0],
+      "direcao": [-0.35, -0.94, 0.0],
+      "descricao": "Diante da escrivaninha à direita"
+    },
+    "janela": {
+      "posicao": [-1.08, -0.25, 0.0],
+      "direcao": [0.75, -0.66, 0.0],
+      "descricao": "Próximo à janela esquerda"
+    }
+  },
+  "cameras": {
+    "aberto": {
+      "posicao": [0.35, -4.15, 1.32],
+      "alvo": [-0.05, 0.40, 0.96],
+      "lens": 35.0
+    },
+    "dois": {
+      "posicao": [0.15, -3.65, 1.26],
+      "alvo": [0.15, -0.35, 1.02],
+      "lens": 34.0
+    },
+    "close_centro": {
+      "posicao": [0.12, -2.35, 1.32],
+      "alvo": [0.12, -0.58, 1.25],
+      "lens": 42.0
+    },
+    "close_cama": {
+      "posicao": [0.22, -1.75, 1.34],
+      "alvo": [-0.15, 0.08, 1.28],
+      "lens": 44.0
+    },
+    "close_escrivaninha": {
+      "posicao": [0.32, -1.65, 1.34],
+      "alvo": [0.82, 0.25, 1.28],
+      "lens": 44.0
+    },
+    "de_cima": {
+      "posicao": [0.15, -2.75, 2.75],
+      "alvo": [0.05, 0.20, 0.72],
+      "lens": 32.0
+    }
+  },
+  "limites_camera": {
+    "x": [-1.45, 1.90],
+    "y": [-4.60, 0.80],
+    "z": [0.35, 3.05],
+    "lens": [24.0, 85.0]
+  },
+  "luz_padrao": "dia",
+  "presets_luz": {
+    "dia": {
+      "world_color": "#DCE8F5",
+      "world_strength": 0.42,
+      "sun": {
+        "enabled": true,
+        "energy": 3.0,
+        "color": "#FFF2DC",
+        "angle_deg": 0.9,
+        "direction": [0.76, -0.32, -0.68]
+      },
+      "lights": [
+        {
+          "name": "Luz_Janela",
+          "type": "AREA",
+          "location": [-1.45, 0.10, 1.60],
+          "direction": [1.0, -0.15, -0.25],
+          "energy": 24.0,
+          "color": "#FFF6E8",
+          "size": 1.1,
+          "size_y": 1.2
+        },
+        {
+          "name": "Luz_Abajur",
+          "type": "POINT",
+          "location": [-0.04, 1.56, 0.84],
+          "energy": 14.0,
+          "color": "#FFD28F",
+          "shadow_soft_size": 0.18
+        }
+      ],
+      "emissive": {
+        "sky": {"color": "#D4EDFF", "strength": 1.8},
+        "lamp_shade": {"color": "#FFE6B3", "strength": 1.2},
+        "monitor": {"color": "#8EE6FF", "strength": 0.9}
+      },
+      "character_lighting": {
+        "tint_color": "#FFF2DE",
+        "tint_factor": 0.18,
+        "base_brightness": 0.92,
+        "diffuse_mix": 0.14
+      }
+    },
+    "entardecer": {
+      "world_color": "#9A748E",
+      "world_strength": 0.28,
+      "sun": {
+        "enabled": true,
+        "energy": 2.6,
+        "color": "#FF9B5C",
+        "angle_deg": 1.4,
+        "direction": [0.88, -0.28, -0.38]
+      },
+      "lights": [
+        {
+          "name": "Luz_Janela",
+          "type": "AREA",
+          "location": [-1.45, 0.10, 1.60],
+          "direction": [1.0, -0.15, -0.20],
+          "energy": 16.0,
+          "color": "#FFB87A",
+          "size": 1.1,
+          "size_y": 1.2
+        },
+        {
+          "name": "Luz_Abajur",
+          "type": "POINT",
+          "location": [-0.04, 1.56, 0.84],
+          "energy": 28.0,
+          "color": "#FFBC6E",
+          "shadow_soft_size": 0.20
+        }
+      ],
+      "emissive": {
+        "sky": {"color": "#FFB07A", "strength": 1.45},
+        "lamp_shade": {"color": "#FFDC9E", "strength": 1.75},
+        "monitor": {"color": "#94EBFF", "strength": 1.2}
+      },
+      "character_lighting": {
+        "tint_color": "#FFD0A3",
+        "tint_factor": 0.28,
+        "base_brightness": 0.84,
+        "diffuse_mix": 0.15
+      }
+    },
+    "noite": {
+      "world_color": "#1A243D",
+      "world_strength": 0.14,
+      "sun": {
+        "enabled": true,
+        "energy": 0.60,
+        "color": "#7BA2E0",
+        "angle_deg": 2.0,
+        "direction": [0.76, -0.32, -0.68]
+      },
+      "lights": [
+        {
+          "name": "Luz_Janela",
+          "type": "AREA",
+          "location": [-1.45, 0.10, 1.60],
+          "direction": [1.0, -0.15, -0.25],
+          "energy": 6.0,
+          "color": "#6D94D4",
+          "size": 1.1,
+          "size_y": 1.2
+        },
+        {
+          "name": "Luz_Abajur",
+          "type": "POINT",
+          "location": [-0.04, 1.56, 0.84],
+          "energy": 44.0,
+          "color": "#FFBA66",
+          "shadow_soft_size": 0.22
+        }
+      ],
+      "emissive": {
+        "sky": {"color": "#15213B", "strength": 0.60},
+        "lamp_shade": {"color": "#FFD88E", "strength": 2.2},
+        "monitor": {"color": "#74D9FF", "strength": 1.5}
+      },
+      "character_lighting": {
+        "tint_color": "#89A3D6",
+        "tint_factor": 0.42,
+        "base_brightness": 0.52,
+        "diffuse_mix": 0.15
+      }
+    }
+  }
+}

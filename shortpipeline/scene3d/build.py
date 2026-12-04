@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import inspect
 import json
 import math
 import sys
@@ -22,7 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from shortpipeline.scene3d.camera import eval_character_world_pos, evaluate_shot_pose  # noqa: E402
+from shortpipeline.scene3d.camera import compute_shot_dof, eval_character_world_pos, evaluate_shot_pose  # noqa: E402
 from shortpipeline.scene3d.props import build_prop  # noqa: E402
 from shortpipeline.scene3d.sets import CameraLimits  # noqa: E402
 
@@ -283,13 +284,18 @@ def load_set_geometry(helpers: SetHelpers, set_cfg: dict[str, Any], preset_cfg: 
     kind = set_cfg["builder_kind"]
     path = Path(set_cfg["builder_path"])
     paleta = set_cfg["paleta"]
+    optional_props = tuple(set_cfg.get("props_opcionais") or ())
     if kind == "script":
         spec = importlib.util.spec_from_file_location("scene3d_set_builder", str(path))
         if spec is None or spec.loader is None:
             raise RuntimeError(f"Não foi possível carregar construtor do set: {path}")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        module.build_set(helpers, preset_cfg=preset_cfg, paleta=paleta)
+        params = inspect.signature(module.build_set).parameters
+        kwargs: dict[str, Any] = {"preset_cfg": preset_cfg, "paleta": paleta}
+        if "optional_props" in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            kwargs["optional_props"] = optional_props
+        module.build_set(helpers, **kwargs)
     elif kind == "blend":
         bpy.ops.wm.open_mainfile(filepath=str(path))
         for obj in bpy.context.scene.objects:
@@ -695,14 +701,26 @@ def attach_prop_to_scene(
     return prop_obj
 
 
+def _is_speaking_at(char_cfg: dict[str, Any], t: float) -> bool:
+    for a in char_cfg.get("acoes", ()):
+        if a.get("acao") != "falar":
+            continue
+        tempo = float(a.get("tempo", 0.0))
+        dur = float(a["duracao"]) if a.get("duracao") is not None else 1.6
+        if tempo - 1e-6 <= t <= tempo + dur + 1e-6:
+            return True
+    return False
+
+
 def build_shot_cameras(
     cameras_cfg: list[dict[str, Any]],
     limits_cfg: dict[str, Any],
     char_configs: dict[str, dict[str, Any]],
     frame_count: int,
     fps: int,
+    prop_configs: list[dict[str, Any]] | None = None,
 ) -> list[tuple[int, int, bpy.types.Object]]:
-    """Cria uma câmera animada por plano (shot) e retorna intervalos de quadros."""
+    """Cria uma câmera animada por plano (shot) com DOF keyframed e retorna intervalos de quadros."""
     limits = CameraLimits(
         x=tuple(limits_cfg["x"]),
         y=tuple(limits_cfg["y"]),
@@ -714,6 +732,12 @@ def build_shot_cameras(
         cfg = char_configs[cid]
         moves = [(m["inicio"], m["fim"], tuple(m["destino"])) for m in cfg.get("movimentos", [])]
         return eval_character_world_pos(tuple(cfg["posicao"]), moves, t)
+
+    prop_positions = {
+        p["id"]: tuple(float(v) for v in p["anexo"]["posicao"])
+        for p in (prop_configs or [])
+        if isinstance(p.get("anexo"), dict) and p["anexo"].get("tipo") == "marca"
+    }
 
     shots_out: list[tuple[int, int, bpy.types.Object]] = []
     for idx, shot in enumerate(cameras_cfg):
@@ -741,12 +765,15 @@ def build_shot_cameras(
 
         span = max(1e-6, fim - inicio)
         alvo_cid = shot.get("alvo_personagem")
-        target_start = char_pos_at(alvo_cid, inicio) if alvo_cid else None
+        target_start = char_pos_at(alvo_cid, inicio) if (alvo_cid and alvo_cid in char_configs) else None
+        dof_enabled = bool(shot.get("dof", True))
+        fstop_override = float(shot["fstop"]) if shot.get("fstop") is not None else None
+        shot_fstop_set = False
 
         for f in range(f_start, f_end + 1):
             t = min(fim, max(inicio, (f - 1) / fps))
             progress = max(0.0, min(1.0, (t - inicio) / span))
-            target_now = char_pos_at(alvo_cid, t) if alvo_cid else None
+            target_now = char_pos_at(alvo_cid, t) if (alvo_cid and alvo_cid in char_configs) else None
             pos, tgt, lens = evaluate_shot_pose(
                 movimento=shot["movimento"],
                 posicao=tuple(shot["posicao"]),
@@ -768,6 +795,29 @@ def build_shot_cameras(
             cam.keyframe_insert(data_path="location", frame=f)
             target.keyframe_insert(data_path="location", frame=f)
             cam_data.keyframe_insert(data_path="lens", frame=f)
+
+            char_states = {
+                cid: (char_pos_at(cid, t), float(cfg.get("height", 1.0)), _is_speaking_at(cfg, t))
+                for cid, cfg in char_configs.items()
+            }
+            use_dof, fstop, focus_dist = compute_shot_dof(
+                cam_pos=pos,
+                cam_tgt=tgt,
+                lens=lens,
+                preset=shot.get("preset"),
+                alvo_personagem=alvo_cid,
+                char_states=char_states,
+                prop_positions=prop_positions,
+                dof_enabled=dof_enabled,
+                fstop_override=fstop_override,
+            )
+            if not shot_fstop_set:
+                cam_data.dof.use_dof = use_dof
+                cam_data.dof.aperture_fstop = fstop
+                shot_fstop_set = True
+            if use_dof:
+                cam_data.dof.focus_distance = focus_dist
+                cam_data.dof.keyframe_insert(data_path="focus_distance", frame=f)
 
         shots_out.append((f_start, f_end, cam))
     return shots_out
@@ -853,6 +903,7 @@ def render_scene_job(job: dict[str, Any]) -> None:
         char_configs,
         frame_count,
         fps,
+        prop_configs=job.get("objetos", []),
     )
     first_cam = shots[0][2]
     bpy.context.scene.camera = first_cam

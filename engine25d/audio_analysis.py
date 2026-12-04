@@ -1,8 +1,9 @@
 """Detect emphasized attacks and derive a mouth envelope from local audio."""
 from array import array
 from functools import lru_cache
-from math import ceil, sqrt
+from math import ceil, pi, sin, sqrt
 from pathlib import Path
+import re
 import shutil
 from statistics import median
 import subprocess
@@ -87,6 +88,91 @@ def speech_envelope(energy):
     return tuple(values)
 
 
+_VOWEL_CLUSTER_RE = re.compile(r"[aeiouáéíóúâêîôûãõàüy]+", re.IGNORECASE)
+
+
+def _syllable_peaks(text: str) -> list[float]:
+    clusters = _VOWEL_CLUSTER_RE.findall(text or "")
+    if not clusters:
+        return [0.82] if re.search(r"\w", text or "") else []
+    peaks = []
+    for cl in clusters:
+        ch = cl[0].lower()
+        if ch in "aáàâã":
+            peaks.append(0.95)
+        elif ch in "eéêoóôõ":
+            peaks.append(0.84)
+        else:
+            peaks.append(0.72)
+    return peaks
+
+
+def word_timing_envelope(words, duration: float, step: float = STEP) -> tuple[float, ...]:
+    """Gera envelope de abertura bucal por sílabas a partir dos tempos de palavras, zerando nas pausas."""
+    n = max(1, int(ceil(duration / step)))
+    values = [0.0] * n
+    parsed = []
+    for w in words or ():
+        if not isinstance(w, dict):
+            continue
+        txt = str(w.get("text") or "")
+        st = max(0.0, float(w.get("start", 0.0)))
+        en = min(duration, float(w.get("end", 0.0)))
+        peaks = _syllable_peaks(txt)
+        if en > st + 1e-4 and peaks:
+            parsed.append((st, en, peaks))
+    for w_idx, (st, en, peaks) in enumerate(parsed):
+        n_syl = len(peaks)
+        syl_dur = (en - st) / n_syl
+        prev_touch = w_idx > 0 and (st - parsed[w_idx - 1][1]) < 0.035
+        next_touch = (w_idx + 1 < len(parsed)) and (parsed[w_idx + 1][0] - en) < 0.035
+        i0 = max(0, int(st / step))
+        i1 = min(n - 1, int(ceil(en / step)))
+        for idx in range(i0, i1 + 1):
+            t = idx * step
+            if t < st or t > en:
+                continue
+            rel = (t - st) / syl_dur
+            k = min(n_syl - 1, max(0, int(rel)))
+            u = max(0.0, min(1.0, rel - k))
+            floor_left = 0.16 if (k > 0 or prev_touch) else 0.0
+            floor_right = 0.16 if (k < n_syl - 1 or next_touch) else 0.0
+            edge_floor = floor_left * (1.0 - u) + floor_right * u
+            val = edge_floor + (peaks[k] - edge_floor) * (sin(pi * u) ** 0.85)
+            if val > values[idx]:
+                values[idx] = min(1.0, val)
+    return tuple(values)
+
+
+def build_word_speech_track(
+    words,
+    duration: float,
+    *,
+    audio_values: tuple[float, ...] | None = None,
+    start: float = 0.0,
+    step: float = STEP,
+) -> Track:
+    """Combina envelope silábico dos tempos de palavras com energia de áudio (ou usa só palavras)."""
+    w_env = word_timing_envelope(words, max(0.05, duration - start), step=step)
+    points = []
+    for i, w_val in enumerate(w_env):
+        t = start + i * step
+        if t >= duration:
+            break
+        if w_val <= 0.0:
+            val = 0.0
+        elif audio_values is not None and i < len(audio_values):
+            val = w_val * (0.45 + 0.55 * audio_values[i])
+        else:
+            val = w_val
+        points.append((t, round(val, 4)))
+    points.append((duration, 0.0))
+    if start > 0:
+        points.insert(0, (max(0.0, start - min(step, start)), 0.0))
+    times, strengths = zip(*points)
+    return Track(times, strengths, ("linear",) * len(times))
+
+
 def _phrases(values):
     start = last = None
     for index, value in enumerate(values):
@@ -129,7 +215,7 @@ def analyze_sources(data, base, duration, fps, characters, validate_event):
         on_beat = _trigger(spec, "on_beat", label)
         on_speech = _trigger(spec, "on_speech", label)
         on_pause = _trigger(spec, "on_pause", label)
-        if (mode == "beats" and (on_speech is not None or on_pause is not None)
+        if (mode == "beats" and (on_speech is not None or on_pause is not None or "words" in spec)
                 or mode == "speech" and on_beat is not None):
             raise SceneError(f"{label} declara gatilhos incompatíveis com o modo {mode}.")
         for template in (on_beat, on_speech, on_pause):
@@ -177,7 +263,22 @@ def analyze_sources(data, base, duration, fps, characters, validate_event):
                 entry["marker"] = True
             entries.append(((index, cue), entry))
 
-        path = _asset_path(base, spec.get("src"), f"{label}.src").resolve()
+        words = spec.get("words")
+        if words is not None and not isinstance(words, list):
+            raise SceneError(f"{label}.words deve ser uma lista de tempos de palavras.")
+        raw_src = spec.get("src")
+        if raw_src is None and mode == "speech" and words is not None:
+            playback = spec.get("play", False)
+            if type(playback) is not bool:
+                raise SceneError(f"{label}.play deve ser booleano.")
+            if playback:
+                raise SceneError(f"{label}.src é obrigatório quando play=True.")
+            tr = build_word_speech_track(words, end_time, audio_values=None, start=start)
+            if identity is not None:
+                speech.setdefault(identity, []).append(tr)
+            continue
+
+        path = _asset_path(base, raw_src, f"{label}.src").resolve()
         if not path.is_file():
             raise SceneError(f"{label}.src não foi encontrado ({path}).")
         source_name = identity or path.stem
@@ -194,14 +295,19 @@ def analyze_sources(data, base, duration, fps, characters, validate_event):
 
         if mode == "speech":
             values = speech_envelope(energy)
-            points = [(start + i * STEP, level) for i, level in enumerate(values) if start + i * STEP < end_time]
-            end = min(end_time, start + len(values) * STEP)
-            points.append((end, 0))
-            if start > 0:
-                points.insert(0, (max(0, start - min(STEP, start)), 0))
-            times, strengths = zip(*points)
-            if identity is not None:
-                speech.setdefault(identity, []).append(Track(times, strengths, ("linear",) * len(times)))
+            if words:
+                tr = build_word_speech_track(words, end_time, audio_values=values, start=start)
+                if identity is not None:
+                    speech.setdefault(identity, []).append(tr)
+            else:
+                points = [(start + i * STEP, level) for i, level in enumerate(values) if start + i * STEP < end_time]
+                end = min(end_time, start + len(values) * STEP)
+                points.append((end, 0))
+                if start > 0:
+                    points.insert(0, (max(0, start - min(STEP, start)), 0))
+                times, strengths = zip(*points)
+                if identity is not None:
+                    speech.setdefault(identity, []).append(Track(times, strengths, ("linear",) * len(times)))
             for phrase, (onset, pause) in enumerate(_phrases(values)):
                 if start + onset < end_time:
                     emit(f"speech:{phrase}", _timed(on_speech, start + onset, f"Fala · {source_name}"))

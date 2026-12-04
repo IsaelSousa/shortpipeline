@@ -77,6 +77,33 @@
     "lens": [24.0, 85.0]
   },
   "luz_padrao": "noite",
+  "variacoes": {
+    "padrao": {
+      "label": "Noturna Clássica",
+      "paleta": {},
+      "props_opcionais": []
+    },
+    "chuva_fria": {
+      "label": "Asfalto Frio e Toldo Turquesa",
+      "paleta": {
+        "asphalt": ["#141926", "#1F283B", "#2D3B54"],
+        "sidewalk": ["#4B5669", "#69778F", "#8797B2"],
+        "awning": ["#1B595E", "#2A8A91", "#44B5BD"],
+        "building_a": ["#363E52", "#515C78", "#6F7D9E"]
+      },
+      "props_opcionais": ["cones_rua", "placa_esquina"]
+    },
+    "tijolo_quente": {
+      "label": "Centro Antigo de Tijolos",
+      "paleta": {
+        "sidewalk": ["#6B5B50", "#917D6E", "#B39D8D"],
+        "building_a": ["#6E3A30", "#9E5547", "#BF7363"],
+        "building_b": ["#5E4B35", "#8A6F4F", "#AD8E6A"],
+        "awning": ["#2B523A", "#3F7855", "#589C72"]
+      },
+      "props_opcionais": ["caixotes_calcada"]
+    }
+  },
   "presets_luz": {
     "noite": {
       "world_color": "#141D36",

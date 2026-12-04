@@ -1,0 +1,230 @@
+{
+  "version": 1,
+  "name": "laboratorio",
+  "description": "Laboratório sci-fi estilizado com piso metálico, janela panorâmica, console holográfico, cápsula de contenção e rack de servidores.",
+  "license": "CC0 / procedural",
+  "script": "build_set.py",
+  "tags": ["interior", "laboratorio", "scifi", "tecnologia", "futuro", "ciencia"],
+  "paleta": {
+    "wall": ["#2E394A", "#44546B", "#627794"],
+    "wall_panel": ["#56677D", "#7C91AD", "#A5BCD9"],
+    "floor": ["#232A36", "#354052", "#4B5A73"],
+    "metal_dark": ["#1A2029", "#2A3342", "#3D4A5E"],
+    "console": ["#314054", "#4A617D", "#6B89AD"],
+    "glass_frame": ["#415066", "#607594", "#849EC4"],
+    "accent": ["#7A5024", "#B57938", "#E3A054"],
+    "ink": "#271f33"
+  },
+  "variacoes": {
+    "padrao": {
+      "label": "Ciano Orbital",
+      "paleta": {},
+      "props_opcionais": []
+    },
+    "alerta_ambar": {
+      "label": "Protocolo Âmbar",
+      "paleta": {
+        "wall": ["#3B302C", "#594842", "#7D665E"],
+        "wall_panel": ["#78543B", "#AD7955", "#D99F77"],
+        "floor": ["#262124", "#383136", "#52474F"]
+      },
+      "props_opcionais": ["drones_bancada", "cabos_piso"]
+    },
+    "bio_esmeralda": {
+      "label": "Estação Bio-Verde",
+      "paleta": {
+        "wall": ["#263D38", "#395C54", "#518075"],
+        "wall_panel": ["#4D786C", "#6EA898", "#94D4C2"],
+        "console": ["#2C4A46", "#426E68", "#5E9991"]
+      },
+      "props_opcionais": ["tubos_amostra"]
+    }
+  },
+  "marcas": {
+    "centro": {
+      "posicao": [-0.18, -0.55, 0.0],
+      "direcao": [0.0, -1.0, 0.0],
+      "descricao": "No centro do laboratório diante do console"
+    },
+    "console": {
+      "posicao": [0.46, 0.05, 0.0],
+      "direcao": [-0.35, -0.94, 0.0],
+      "descricao": "Ao lado do console holográfico central"
+    },
+    "capsula": {
+      "posicao": [-0.82, 0.25, 0.0],
+      "direcao": [0.55, -0.84, 0.0],
+      "descricao": "Diante da cápsula de contenção à esquerda"
+    }
+  },
+  "cameras": {
+    "aberto": {
+      "posicao": [0.25, -4.25, 1.34],
+      "alvo": [0.0, 0.50, 1.08],
+      "lens": 34.0
+    },
+    "dois": {
+      "posicao": [0.12, -3.55, 1.26],
+      "alvo": [0.08, -0.35, 1.04],
+      "lens": 35.0
+    },
+    "close_centro": {
+      "posicao": [-0.08, -2.25, 1.32],
+      "alvo": [-0.18, -0.55, 1.26],
+      "lens": 42.0
+    },
+    "close_console": {
+      "posicao": [0.22, -1.75, 1.34],
+      "alvo": [0.46, 0.05, 1.26],
+      "lens": 44.0
+    },
+    "close_capsula": {
+      "posicao": [-0.35, -1.55, 1.34],
+      "alvo": [-0.82, 0.25, 1.28],
+      "lens": 44.0
+    },
+    "de_cima": {
+      "posicao": [0.10, -2.80, 2.85],
+      "alvo": [0.0, 0.30, 0.72],
+      "lens": 31.0
+    }
+  },
+  "limites_camera": {
+    "x": [-1.60, 1.90],
+    "y": [-4.65, 0.80],
+    "z": [0.35, 3.15],
+    "lens": [24.0, 85.0]
+  },
+  "luz_padrao": "noite",
+  "presets_luz": {
+    "noite": {
+      "world_color": "#111B2E",
+      "world_strength": 0.20,
+      "sun": {
+        "enabled": true,
+        "energy": 0.9,
+        "color": "#87C8FF",
+        "angle_deg": 1.6,
+        "direction": [0.45, -0.45, -0.75]
+      },
+      "lights": [
+        {
+          "name": "Luz_Teto_Lab",
+          "type": "AREA",
+          "location": [0.0, 0.30, 2.85],
+          "direction": [0.0, 0.0, -1.0],
+          "energy": 42.0,
+          "color": "#B8E8FF",
+          "size": 1.8,
+          "size_y": 1.4
+        },
+        {
+          "name": "Luz_Capsula",
+          "type": "POINT",
+          "location": [-1.25, 1.25, 1.35],
+          "energy": 30.0,
+          "color": "#4CE8FF",
+          "shadow_soft_size": 0.22
+        },
+        {
+          "name": "Luz_Holo",
+          "type": "POINT",
+          "location": [0.05, 1.05, 1.18],
+          "energy": 20.0,
+          "color": "#6CF0FF",
+          "shadow_soft_size": 0.16
+        }
+      ],
+      "emissive": {
+        "neon": {"color": "#4CE8FF", "strength": 2.4},
+        "holo": {"color": "#7AF4FF", "strength": 2.6},
+        "led": {"color": "#FFB84D", "strength": 2.0},
+        "viewport": {"color": "#0F223D", "strength": 1.1}
+      },
+      "character_lighting": {
+        "tint_color": "#94D5FF",
+        "tint_factor": 0.30,
+        "base_brightness": 0.72,
+        "diffuse_mix": 0.16
+      }
+    },
+    "entardecer": {
+      "world_color": "#382840",
+      "world_strength": 0.26,
+      "sun": {
+        "enabled": true,
+        "energy": 2.0,
+        "color": "#FFB070",
+        "angle_deg": 1.5,
+        "direction": [0.80, -0.35, -0.45]
+      },
+      "lights": [
+        {
+          "name": "Luz_Teto_Lab",
+          "type": "AREA",
+          "location": [0.0, 0.30, 2.85],
+          "direction": [0.0, 0.0, -1.0],
+          "energy": 36.0,
+          "color": "#FFD19E",
+          "size": 1.8,
+          "size_y": 1.4
+        },
+        {
+          "name": "Luz_Capsula",
+          "type": "POINT",
+          "location": [-1.25, 1.25, 1.35],
+          "energy": 26.0,
+          "color": "#5CE8FF",
+          "shadow_soft_size": 0.22
+        }
+      ],
+      "emissive": {
+        "neon": {"color": "#FFB85C", "strength": 2.2},
+        "holo": {"color": "#7AF4FF", "strength": 2.4},
+        "led": {"color": "#FF6B5C", "strength": 2.2},
+        "viewport": {"color": "#5E3B59", "strength": 1.3}
+      },
+      "character_lighting": {
+        "tint_color": "#FFD0A8",
+        "tint_factor": 0.25,
+        "base_brightness": 0.84,
+        "diffuse_mix": 0.15
+      }
+    },
+    "dia": {
+      "world_color": "#C7DCF0",
+      "world_strength": 0.40,
+      "sun": {
+        "enabled": true,
+        "energy": 3.0,
+        "color": "#F5FAFF",
+        "angle_deg": 1.0,
+        "direction": [0.60, -0.35, -0.72]
+      },
+      "lights": [
+        {
+          "name": "Luz_Teto_Lab",
+          "type": "AREA",
+          "location": [0.0, 0.30, 2.85],
+          "direction": [0.0, 0.0, -1.0],
+          "energy": 55.0,
+          "color": "#EFF8FF",
+          "size": 1.8,
+          "size_y": 1.4
+        }
+      ],
+      "emissive": {
+        "neon": {"color": "#4CE8FF", "strength": 1.8},
+        "holo": {"color": "#7AF4FF", "strength": 2.0},
+        "led": {"color": "#7CFF9E", "strength": 1.7},
+        "viewport": {"color": "#89C4F0", "strength": 1.6}
+      },
+      "character_lighting": {
+        "tint_color": "#EEF7FF",
+        "tint_factor": 0.16,
+        "base_brightness": 0.94,
+        "diffuse_mix": 0.14
+      }
+    }
+  }
+}

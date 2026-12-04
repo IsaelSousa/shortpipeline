@@ -36,6 +36,8 @@ class CameraShot:
     alvo_personagem: str | None
     posicao_final: tuple[float, float, float] | None
     alvo_final: tuple[float, float, float] | None
+    dof: bool = True
+    fstop: float | None = None
 
 
 @dataclass(frozen=True)
@@ -55,6 +57,13 @@ class CharacterMoveSpec:
 
 
 @dataclass(frozen=True)
+class CharacterGazeSpec:
+    inicio: float
+    fim: float
+    alvo: str
+
+
+@dataclass(frozen=True)
 class CharacterSpec:
     id: str
     marca: str | None
@@ -65,6 +74,7 @@ class CharacterSpec:
     acoes: tuple[CharacterActionSpec, ...]
     movimentos: tuple[CharacterMoveSpec, ...]
     view: str = "auto"
+    olhar: tuple[CharacterGazeSpec, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -104,6 +114,8 @@ class SceneSpec:
     objetos: tuple[PropSpec, ...]
     raw_dict: dict[str, Any]
     audio: Path | None = None
+    variacao: str | None = None
+    word_timings: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -210,6 +222,10 @@ def _parse_cameras(raw_cams: Any, duracao: float, manifest: SetManifest, label: 
         alvo_personagem = c.get("alvo_personagem")
         if movimento == "segue" and (not isinstance(alvo_personagem, str) or not alvo_personagem.strip()):
             raise Scene3DError(f"{clabel}: movimento 'segue' exige 'alvo_personagem'.")
+        dof = c.get("dof", True)
+        if type(dof) is not bool:
+            raise Scene3DError(f"{clabel}.dof deve ser booleano.")
+        fstop = _num(c["fstop"], f"{clabel}.fstop", 1.0, 22.0) if c.get("fstop") is not None else None
 
         shots.append(
             CameraShot(
@@ -223,9 +239,11 @@ def _parse_cameras(raw_cams: Any, duracao: float, manifest: SetManifest, label: 
                 intensidade=intensidade,
                 angulo_graus=angulo_graus,
                 deslocamento=deslocamento,
-                alvo_personagem=alvo_personagem.strip() if isinstance(alvo_personagem, str) else None,
+                alvo_personagem=alvo_personagem.strip() if isinstance(alvo_personagem, str) and alvo_personagem.strip() else None,
                 posicao_final=posicao_final,
                 alvo_final=alvo_final,
+                dof=dof,
+                fstop=fstop,
             )
         )
     return tuple(shots)
@@ -360,6 +378,29 @@ def _parse_characters(
                 raise Scene3DError(f"{mlabel} precisa de 'marca' ou 'destino'.")
             movimentos.append(CharacterMoveSpec(inicio=m_ini, fim=m_fim, marca=m_marca, destino=destino))
 
+        raw_gaze = p.get("olhar")
+        olhar: list[CharacterGazeSpec] = []
+        if raw_gaze is not None:
+            gaze_items = [raw_gaze] if isinstance(raw_gaze, dict) else raw_gaze
+            if not isinstance(gaze_items, list):
+                raise Scene3DError(f"{plabel}.olhar deve ser um objeto ou lista de objetos.")
+            for gidx, g_entry in enumerate(gaze_items):
+                glabel = f"{plabel}.olhar[{gidx}]"
+                g = _obj(g_entry, glabel)
+                g_alvo = g.get("alvo")
+                if not isinstance(g_alvo, str) or not g_alvo.strip():
+                    raise Scene3DError(f"{glabel}.alvo é obrigatório.")
+                g_ini = _num(g.get("inicio", g.get("tempo", 0.0)), f"{glabel}.inicio", 0.0, duracao)
+                if "fim" in g:
+                    g_fim = _num(g["fim"], f"{glabel}.fim", 0.0, duracao)
+                elif "duracao" in g:
+                    g_fim = min(duracao, g_ini + _num(g["duracao"], f"{glabel}.duracao", 0.05, 600.0))
+                else:
+                    g_fim = duracao
+                if g_fim <= g_ini:
+                    raise Scene3DError(f"{glabel}: fim ({g_fim}) deve ser maior que inicio ({g_ini}).")
+                olhar.append(CharacterGazeSpec(inicio=g_ini, fim=g_fim, alvo=g_alvo.strip()))
+
         _validate_engine25d_character(
             {"id": cid, "pose": pose, "style": style, "acoes": raw_actions_dicts},
             duracao,
@@ -378,6 +419,7 @@ def _parse_characters(
                 acoes=tuple(acoes),
                 movimentos=tuple(movimentos),
                 view=view,
+                olhar=tuple(olhar),
             )
         )
     return tuple(chars)
@@ -548,17 +590,50 @@ def load_project_data(
             avail = ", ".join(sorted(manifest.presets_luz))
             raise Scene3DError(f"{slabel}.luz '{luz}' não existe no set '{manifest.name}' ({avail}).")
 
+        variacao = s.get("variacao")
+        if variacao is not None:
+            if not isinstance(variacao, str) or variacao not in manifest.variacoes:
+                avail = ", ".join(sorted(manifest.variacoes)) or "(nenhuma)"
+                raise Scene3DError(f"{slabel}.variacao '{variacao}' não existe no set '{manifest.name}' ({avail}).")
+
         duracao = _num(s.get("duracao"), f"{slabel}.duracao", 0.1, 600.0)
         cameras = _parse_cameras(s.get("cameras"), duracao, manifest, slabel)
         personagens = _parse_characters(s.get("personagens"), shared_cast, duracao, fps, manifest, slabel)
         char_ids = {c.id for c in personagens}
+        objetos = _parse_props(s.get("objetos"), char_ids, manifest, base, slabel)
+        prop_ids = {o.id for o in objetos}
+
         for shot in cameras:
             if shot.movimento == "segue" and shot.alvo_personagem not in char_ids:
                 raise Scene3DError(
                     f"{slabel}: câmera 'segue' referencia personagem inexistente '{shot.alvo_personagem}'."
                 )
+            if shot.alvo_personagem is not None and shot.alvo_personagem not in (char_ids | prop_ids):
+                raise Scene3DError(
+                    f"{slabel}: câmera referencia alvo_personagem inexistente '{shot.alvo_personagem}'."
+                )
 
-        objetos = _parse_props(s.get("objetos"), char_ids, manifest, base, slabel)
+        for ch in personagens:
+            valid_gaze = (char_ids - {ch.id}) | prop_ids | set(manifest.marcas) | {"camera"}
+            for g in ch.olhar:
+                if g.alvo == ch.id:
+                    raise Scene3DError(f"{slabel}.personagens[{ch.id}].olhar: personagem não pode olhar para si mesmo.")
+                if g.alvo not in valid_gaze:
+                    raise Scene3DError(
+                        f"{slabel}.personagens[{ch.id}].olhar: alvo '{g.alvo}' não existe na cena."
+                    )
+
+        raw_timings = s.get("word_timings", s.get("timings", s.get("palavras")))
+        word_timings: list[dict[str, Any]] = []
+        if raw_timings is not None:
+            if not isinstance(raw_timings, list):
+                raise Scene3DError(f"{slabel}.timings deve ser uma lista de palavras.")
+            for widx, w in enumerate(raw_timings):
+                w_obj = _obj(w, f"{slabel}.timings[{widx}]")
+                w_st = _num(w_obj.get("start"), f"{slabel}.timings[{widx}].start", 0.0, duracao + 5.0)
+                w_en = _num(w_obj.get("end"), f"{slabel}.timings[{widx}].end", 0.0, duracao + 5.0)
+                word_timings.append({"text": str(w_obj.get("text", "")), "start": w_st, "end": max(w_st, w_en)})
+
         raw_audio = s.get("audio")
         audio_path: Path | None = None
         if raw_audio is not None:
@@ -582,6 +657,8 @@ def load_project_data(
                 objetos=objetos,
                 raw_dict=s,
                 audio=audio_path,
+                variacao=variacao,
+                word_timings=tuple(word_timings),
             )
         )
 

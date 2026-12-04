@@ -4,8 +4,9 @@ from __future__ import annotations
 import math
 
 
-def build_set(helpers, *, preset_cfg: dict, paleta: dict) -> None:
+def build_set(helpers, *, preset_cfg: dict, paleta: dict, optional_props: tuple[str, ...] | list[str] = ()) -> None:
     """Monta a sala de estar: chão, paredes com janela, sofá, mesa, luminária e planta."""
+    opt_set = set(optional_props or ())
     emissive_cfg = preset_cfg.get("emissive", {})
     sky_cfg = emissive_cfg.get("sky", {"color": "#FFF3D6", "strength": 1.8})
     lamp_cfg = emissive_cfg.get("lamp_shade", {"color": "#FFE8B8", "strength": 1.35})
@@ -179,3 +180,18 @@ def build_set(helpers, *, preset_cfg: dict, paleta: dict) -> None:
             f"Planta_Folha_{idx}", (0.09, 0.025, 0.26), (px + dx, py + dy, dz),
             mats["plant_leaf"], bevel=0.008, rotation=(tilt_x, 0.0, tilt_z), outline_thickness=0.005,
         )
+
+    # 9. Props opcionais por variação
+    if "mesa_lateral" in opt_set:
+        mx, my = -0.95, 0.92
+        helpers.make_cylinder("MesaLat_Tampo", 0.22, 0.22, 0.03, (mx, my, 0.48), mats["wood_dark"], segments=20, outline_thickness=0.006)
+        helpers.make_cylinder("MesaLat_Pe", 0.025, 0.04, 0.47, (mx, my, 0.235), mats["lamp_metal"], segments=14, outline_thickness=0.005)
+    if "pilha_livros" in opt_set:
+        for i, (dz, rot_z, mat) in enumerate(((0.415, 0.1, mats["book"]), (0.445, -0.2, mats["mug"]), (0.475, 0.25, mats["pillow_warm"]))):
+            helpers.make_box(f"PilhaLivro_{i}", (0.20, 0.14, 0.028), (tx - 0.16, ty - 0.08, dz), mat, bevel=0.004, rotation=(0, 0, rot_z), outline_thickness=0.004)
+    if "quadro_extra" in opt_set:
+        helpers.make_box("QuadroExtra_Moldura", (0.44, 0.04, 0.56), (-0.82, 1.83, 1.56), mats["art_frame"], bevel=0.007, outline_thickness=0.007)
+        helpers.make_box("QuadroExtra_Tela", (0.37, 0.02, 0.49), (-0.82, 1.815, 1.56), mats["art_canvas"], bevel=0.002, outline=False)
+    if "vaso_mesa" in opt_set:
+        helpers.make_cylinder("Mesa_Vasinho", 0.045, 0.06, 0.10, (tx + 0.02, ty + 0.08, 0.45), mats["plant_pot"], segments=16, outline_thickness=0.004)
+        helpers.make_sphere("Mesa_VasinhoFolha", 0.065, (tx + 0.02, ty + 0.08, 0.54), mats["plant_leaf"], segments=12, rings=8, outline_thickness=0.004)

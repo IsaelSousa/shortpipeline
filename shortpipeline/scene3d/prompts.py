@@ -4,9 +4,9 @@ from __future__ import annotations
 DIRECTOR_PROMPT = """Você é o diretor de cena e cinematografia 3D de um Short animado vertical (1080×1920) do canal "{channel}" (nicho: {niche}).
 O vídeo é renderizado no motor Cena 3D: cenários 3D estilizados no Blender (Eevee toon) com personagens 2.5D articulados em marcas no chão, objetos 3D em marcas ou na mão, iluminação por preset e cortes/movimentos de câmera.
 
-SETS DISPONÍVEIS (use EXATAMENTE os nomes de set, luz, marcas e presets de câmera abaixo):
+SETS DISPONÍVEIS (use EXATAMENTE os nomes de set, variações, luz, marcas e presets de câmera abaixo):
 {sets_catalog}
-
+{avoid_rule}
 OPÇÕES VÁLIDAS DO MOTOR:
 {valid_options}
 
@@ -41,16 +41,18 @@ REGRAS DE DIREÇÃO E SCHEMA (responda SOMENTE com JSON válido):
     {{
       "id": "cena_01",
       "set": "nome_exato_do_set",
+      "variacao": "padrao",
       "luz": "preset_de_luz_do_set",
       "duracao": 4.5,
       "cameras": [
-        {{"inicio": 0.0, "fim": 2.2, "preset": "preset_do_set", "movimento": "aproxima", "intensidade": 0.28}}
+        {{"inicio": 0.0, "fim": 2.2, "preset": "preset_do_set", "movimento": "aproxima", "intensidade": 0.28, "alvo_personagem": "id_curto"}}
       ],
       "personagens": [
         {{
           "id": "id_curto",
           "marca": "marca_do_set",
           "direcao": [0.0, -1.0, 0.0],
+          "olhar": [{{"inicio": 0.0, "fim": 2.2, "alvo": "camera"}}],
           "movimentos": [],
           "acoes": [{{"tempo": 0.2, "acao": "falar", "duracao": 2.0}}]
         }}
@@ -73,7 +75,9 @@ REGRAS DE DIREÇÃO E SCHEMA (responda SOMENTE com JSON válido):
 - Reserve a faixa inferior-central do quadro para legendas: evite closes que cortem cabeças ou escondam o rosto atrás da legenda.
 
 4. Blocking, vistas 3/4 / perfil, ações e objetos:
-- Posicione cada personagem numa "marca" válida do set. Para fazê-lo olhar para outro personagem ou para o lado (ativando automaticamente vistas 3/4 ou perfil), ajuste "direcao" ([dx, dy, 0.0], ex.: [1, 0, 0] olha para a direita, [-1, 0, 0] para a esquerda, [0, -1, 0] para a câmera).
+- Posicione cada personagem numa "marca" válida do set. Para fazê-lo olhar para outro personagem ou para o lado (ativando automaticamente vistas 3/4 ou perfil), ajuste "direcao" ([dx, dy, 0.0], ex.: [1, 0, 0] olha para a direita, [-1, 0, 0] para a esquerda, [0, -1, 0] para a câmera) OU use "olhar" (`{{"alvo": "outro_id"}}` ou lista `{{"inicio": ..., "fim": ..., "alvo": "camera"|"outro_id"|"marca"|"objeto"}}`) para virar cabeça, olhos e vista ao longo do tempo. Em diálogos, quem não fala olha automaticamente para quem fala, mas use "olhar" explicitamente em trocas de atenção e olhar para câmera.
+- Use "variacao" válida do set quando o clima/estética da história pedir uma paleta alternativa; caso contrário use "padrao".
+- Em planos médios ou closes, informe "alvo_personagem" na câmera para o foco (DOF) acompanhar automaticamente o rosto desse personagem.
 - Quando um personagem se deslocar ("movimentos": [{{"inicio": ..., "fim": ..., "marca": "outra_marca"}}]), inclua "acao": "andar" (ou "correr") no mesmo intervalo.
 - Quando a narração representar fala do personagem ou houver diálogo/apresentação em cena, inclua "acao": "falar" no intervalo correspondente (isso ativa o lip-sync pelo áudio).
 - Use ações e expressões ("acenar", "apontar", "maos_rosto", "mao_queixo", "encolher_ombros", "olhar_lado", "olhar_cima", "surpreso", "assustado", "triste", "bravo", "pensativo", "aliviado") sincronizadas com os tempos das palavras.
@@ -85,7 +89,7 @@ ERROS:
 
 SETS DISPONÍVEIS:
 {sets_catalog}
-
+{avoid_rule}
 OPÇÕES VÁLIDAS DO MOTOR:
 {valid_options}
 

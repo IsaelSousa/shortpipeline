@@ -82,6 +82,34 @@
     "lens": [24.0, 85.0]
   },
   "luz_padrao": "dia",
+  "variacoes": {
+    "padrao": {
+      "label": "Clássica Verde-Sálvia",
+      "paleta": {},
+      "props_opcionais": []
+    },
+    "moderna_cinza": {
+      "label": "Moderna Cinza e Mostarda",
+      "paleta": {
+        "wall": ["#8B96A3", "#BCC6D1", "#E0E8F0"],
+        "floor": ["#8C7A68", "#B8A592", "#D6C4B0"],
+        "sofa": ["#8C6226", "#C9923C", "#EBBA66"],
+        "rug": ["#333B47", "#4D5768", "#6C788C"],
+        "rug_border": ["#735120", "#B07C34", "#D4A054"]
+      },
+      "props_opcionais": ["mesa_lateral", "pilha_livros"]
+    },
+    "terracota": {
+      "label": "Terracota Aconchegante",
+      "paleta": {
+        "wall": ["#B59A84", "#DEC8B4", "#F5E7D8"],
+        "floor": ["#4F3222", "#784D35", "#9B6A4E"],
+        "sofa": ["#395443", "#567D65", "#76A387"],
+        "rug": ["#8C4834", "#C26B51", "#E08E75"]
+      },
+      "props_opcionais": ["quadro_extra", "vaso_mesa"]
+    }
+  },
   "presets_luz": {
     "dia": {
       "world_color": "#DCE6F0",

@@ -321,6 +321,14 @@ def picking_hand(skin, accent):
 
 def hair_back(style, w, hair, view="front"):
     if view == "back":
+        if style == "ponytail":
+            return [
+                contour(INK, (-8, -48), (-24, -18, -22, 18, -12, 48), (0, 56), (12, 48), (22, 18, 24, -18, 8, -48)),
+                contour(hair, (-5, -46), (-19, -18, -18, 16, -9, 44), (0, 50), (9, 44), (18, 16, 19, -18, 5, -46)),
+                contour("#ffffff3a", (-6, -34), (-11, -10, -10, 14, -5, 34), weight=2.5),
+                ellipse(INK, (-10, -56, 10, -40)),
+                ellipse(GOLD, (-7, -53, 7, -43)),
+            ]
         return []
     if view == "profile":
         if style == "ponytail":
@@ -373,7 +381,7 @@ def hair_back(style, w, hair, view="front"):
     ]
 
 
-def _profile_head(style, face, skin, hair, eyes, lip, accessories, body):
+def _profile_head(style, face, skin, hair, eyes, lip, accessories, body, *, separate_layers=False):
     w = {"oval": 39, "round": 44, "square": 42}[face]
     chin_y = 9 if face == "square" else 10
     art = [
@@ -400,19 +408,29 @@ def _profile_head(style, face, skin, hair, eyes, lip, accessories, body):
                            (w * 0.42, -15, w * 0.16, -16, w * 0.10, -23)))
     elif body == "masculine":
         art.append(contour("#2a1b2a2a", (-16, -12), (2, 2, w * 0.40, 5, w * 0.60, -4), weight=2.8))
-    art.extend(front_hair(style, w, hair, view="profile"))
-    if "earrings" in accessories:
-        art.append(contour(GOLD, (-12, -14), (-18, -4, -13, 6, -6, 2), (-5, -6, -9, -11, -12, -14), weight=2.8))
+    hair_front_art = front_hair(style, w, hair, view="profile")
+    earrings_art = (
+        [contour(GOLD, (-12, -14), (-18, -4, -13, 6, -6, 2), (-5, -6, -9, -11, -12, -14), weight=2.8)]
+        if "earrings" in accessories
+        else []
+    )
+    if not separate_layers:
+        art.extend(hair_front_art)
+        art.extend(earrings_art)
 
     ex = w * 0.44
     opened = [
         contour("#4a304e76", (ex - 6, -38), (ex, -42, ex + 8, -42, ex + 11, -38), weight=1.7),
         contour(INK, (ex - 6, -34), (ex - 2, -39, ex + 7, -39, ex + 10, -34), (ex + 5, -29, ex - 2, -29, ex - 6, -34)),
         contour("#ebe0d6", (ex - 4, -34), (ex - 1, -37, ex + 6, -37, ex + 8, -34), (ex + 4, -31, ex - 1, -31, ex - 4, -34)),
+    ]
+    pupils = [
         ellipse(eyes, (ex + 1, -37.5, ex + 7, -30.5)),
         ellipse(INK, (ex + 3, -36, ex + 6.5, -31)),
         ellipse("#fffdf7", (ex + 3, -35.8, ex + 4.4, -34.2)),
     ]
+    if not separate_layers:
+        opened.extend(pupils)
     closed = [contour(INK, (ex - 5, -34), (ex + 1, -30, ex + 7, -30, ex + 10, -34), weight=1.9)]
     if body == "feminine":
         opened.append(contour(INK, (ex + 8, -35), (ex + 12, -38), (ex + 14, -40), weight=1.9))
@@ -432,10 +450,12 @@ def _profile_head(style, face, skin, hair, eyes, lip, accessories, body):
         contour("#ffeee8", (4, -2), (6, -5, 8, -4, 9, -2), (7, 1, 5, 1, 4, -2)),
         ellipse("#f3829f", (4, 3, 8, 6)),
     ]
+    if separate_layers:
+        return art, opened, closed, glasses, smile, speaking, pupils, hair_front_art, earrings_art
     return art, opened, closed, glasses, smile, speaking
 
 
-def _back_head(style, face, skin, hair, accessories, body):
+def _back_head(style, face, skin, hair, accessories, body, *, split_ponytail=False):
     w = {"oval": 39, "round": 44, "square": 42}[face]
     chin = {"oval": 17, "round": 24, "square": 31}[face]
     hair_covers_ears = style in ("bob", "long") or "hood" in accessories
@@ -524,20 +544,14 @@ def _back_head(style, face, skin, hair, accessories, body):
             contour("#00000024", (w * 0.35, -30), (w * 0.40, 0, w * 0.45, end - 20, w * 0.50, end - 8), weight=2.0),
         ])
     elif style == "ponytail":
-        art.extend([
-            contour(INK, (-w - 3, -55), (-w - 6, -93, w + 6, -93, w + 3, -55),
-                    (w + 2, -24), (w - 3, -6), (0, -2), (-w + 3, -6), (-w - 2, -24)),
-            contour(hair, (-w, -55), (-w - 3, -89, w + 3, -89, w, -55),
-                    (w - 1, -24), (w - 6, -9), (0, -5), (-w + 6, -9), (-w + 1, -24)),
-            contour("#ffffff32", (-w * 0.45, -72), (0, -64), (w * 0.45, -72), weight=2.4),
-            contour("#00000026", (-w * 0.55, -24), (-10, -44), weight=1.8),
-            contour("#00000026", (w * 0.55, -24), (10, -44), weight=1.8),
-            contour(INK, (-8, -48), (-24, -18, -22, 18, -12, 48), (0, 56), (12, 48), (22, 18, 24, -18, 8, -48)),
-            contour(hair, (-5, -46), (-19, -18, -18, 16, -9, 44), (0, 50), (9, 44), (18, 16, 19, -18, 5, -46)),
-            contour("#ffffff3a", (-6, -34), (-11, -10, -10, 14, -5, 34), weight=2.5),
-            ellipse(INK, (-10, -56, 10, -40)),
-            ellipse(GOLD, (-7, -53, 7, -43)),
-        ])
+        if not split_ponytail:
+            art.extend([
+                contour(INK, (-8, -48), (-24, -18, -22, 18, -12, 48), (0, 56), (12, 48), (22, 18, 24, -18, 8, -48)),
+                contour(hair, (-5, -46), (-19, -18, -18, 16, -9, 44), (0, 50), (9, 44), (18, 16, 19, -18, 5, -46)),
+                contour("#ffffff3a", (-6, -34), (-11, -10, -10, 14, -5, 34), weight=2.5),
+                ellipse(INK, (-10, -56, 10, -40)),
+                ellipse(GOLD, (-7, -53, 7, -43)),
+            ])
     elif style == "bun":
         art.extend([
             contour(INK, (-w - 3, -55), (-w - 6, -93, w + 6, -93, w + 3, -55),
@@ -553,11 +567,12 @@ def _back_head(style, face, skin, hair, accessories, body):
     return art, [], [], [], [], []
 
 
-def head(style, face, skin, hair, eyes, lip, accessories, body="neutral", view="front"):
+def head(style, face, skin, hair, eyes, lip, accessories, body="neutral", view="front", *, separate_layers=False):
     if view == "back":
-        return _back_head(style, face, skin, hair, accessories, body)
+        res = _back_head(style, face, skin, hair, accessories, body, split_ponytail=separate_layers)
+        return (*res, [], [], []) if separate_layers else res
     if view == "profile":
-        return _profile_head(style, face, skin, hair, eyes, lip, accessories, body)
+        return _profile_head(style, face, skin, hair, eyes, lip, accessories, body, separate_layers=separate_layers)
     w = {"oval": 39, "round": 44, "square": 42}[face]
     chin = {"oval": 17, "round": 24, "square": 31}[face]
     shift = 9 if view == "three_quarter" else 0
@@ -595,14 +610,18 @@ def head(style, face, skin, hair, eyes, lip, accessories, body="neutral", view="
         # Defined jaw: a soft shadow along the jaw line and under the lower lip.
         art.append(contour("#2a1b2a2a", (-w+4,-26), (-w+6,-10,-chin-2,0,shift,3), (chin+2,0,w-6,-10,w-4,-26), weight=3.2))
         art.append(contour("#2a1b2a30", (-5 + shift, -3), (shift, -1, 5 + shift, -3, 5 + shift, -3), weight=2.2))
-    art.extend(front_hair(style, w, hair, view=view))
+    hair_front_art = front_hair(style, w, hair, view=view)
+    earrings_art = []
     if "earrings" in accessories:
-        art.append(contour(GOLD, (-w - 1, -18), (-w - 14, -13, -w - 9, 4, -w - 2, 1),
-                           (-w + 6, 0, -w + 5, -9, -w, -11), weight=3.0))
+        earrings_art.append(contour(GOLD, (-w - 1, -18), (-w - 14, -13, -w - 9, 4, -w - 2, 1),
+                                    (-w + 6, 0, -w + 5, -9, -w, -11), weight=3.0))
         if view != "three_quarter":
-            art.append(contour(GOLD, (w + 1, -18), (w + 14, -13, w + 9, 4, w + 2, 1),
-                               (w - 6, 0, w - 5, -9, w, -11), weight=3.0))
-    opened, closed = [], []
+            earrings_art.append(contour(GOLD, (w + 1, -18), (w + 14, -13, w + 9, 4, w + 2, 1),
+                                        (w - 6, 0, w - 5, -9, w, -11), weight=3.0))
+    if not separate_layers:
+        art.extend(hair_front_art)
+        art.extend(earrings_art)
+    opened, closed, pupils = [], [], []
     eye_xs = (-w * 0.40 + shift, w * 0.44 + shift * 0.72) if view == "three_quarter" else (-w * 0.47, w * 0.47)
     for idx, x in enumerate(eye_xs):
         rx = 0.78 if (view == "three_quarter" and idx == 1) else 1.0
@@ -612,10 +631,15 @@ def head(style, face, skin, hair, eyes, lip, accessories, body="neutral", view="
                     (x+4*rx,-28,x-5*rx,-29,x-10*rx,-34)),
             contour("#ebe0d6", (x-8*rx,-34), (x-5*rx,-37,x+3*rx,-38,x+8*rx,-34),
                     (x+2*rx,-30,x-4*rx,-30,x-8*rx,-34)),
+        ])
+        eye_pupils = [
             ellipse(eyes, (x-3*rx,-38,x+4*rx,-30)),
             ellipse(INK, (x-1*rx,-36.5,x+2.5*rx,-30.5)),
             ellipse("#fffdf7", (x-1*rx,-36,x+.6*rx,-34.4)),
-        ])
+        ]
+        pupils.extend(eye_pupils)
+        if not separate_layers:
+            opened.extend(eye_pupils)
         if body == "feminine":
             out = -1 if x < shift else 1  # lashes flick at the outer corner
             opened.append(contour(INK, (x+out*9*rx,-35), (x+out*13*rx,-38), (x+out*15*rx,-40), weight=1.9))
@@ -635,6 +659,8 @@ def head(style, face, skin, hair, eyes, lip, accessories, body="neutral", view="
         contour("#ffeee8", (-8, -2), (-3, -6, 5, -5, 8, -2), (2, 1, -4, 1, -8, -2)),
         ellipse("#f3829f", (-4, 3, 5, 7)),
     ]
+    if separate_layers:
+        return art, opened, closed, glasses, smile, speaking, pupils, hair_front_art, earrings_art
     return art, opened, closed, glasses, smile, speaking
 
 
