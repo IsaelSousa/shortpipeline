@@ -15,29 +15,33 @@ async function pageChannels(tab) {
 
   const modelRow = (stage) => {
     const m = ch.models[stage];
+    const mainVoice = stage === "narracao" && m.provider === "ai33";
+    const backupVoice = stage === "narracao" && m.fallback_provider === "ai33";
     return `<div class="model-row">
       <div class="name">${icon(STAGE_ICON[stage])}${META.stage_labels[stage]}</div>
       ${select(ch, `models.${stage}.provider`, "Provedor", providerOpts(stage))}
-      ${field(ch, `models.${stage}.model`, stage === "narracao" ? "Modelo" : "Modelo", "text", `list="dl-${stage}" placeholder="padrão da CLI"`)}
+      ${field(ch, `models.${stage}.model`, mainVoice ? "Modelo ElevenLabs (via AI33.PRO)" : "Modelo", "text", `list="dl-${stage}" placeholder="${mainVoice ? "eleven_multilingual_v2" : "padrão"}"`)}
       ${select(ch, `models.${stage}.fallback_provider`, "Reserva", [["", "Nenhuma"], ...providerOpts(stage)])}
-      ${field(ch, `models.${stage}.fallback_model`, "Modelo da reserva", "text", `list="dlf-${stage}" placeholder="padrão"`)}
+      ${field(ch, `models.${stage}.fallback_model`, backupVoice ? "Modelo ElevenLabs da reserva (via AI33.PRO)" : "Modelo da reserva", "text", `list="dlf-${stage}" placeholder="${backupVoice ? "eleven_multilingual_v2" : "padrão"}"`)}
       <datalist id="dl-${stage}">${(META.model_suggestions[m.provider] || []).filter(Boolean).map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
       <datalist id="dlf-${stage}">${(META.model_suggestions[m.fallback_provider] || []).filter(Boolean).map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
     </div>`;
   };
 
-  const voiceBody = n.provider === "elevenlabs" ? `
+  // a AI33.PRO narra com as vozes do ElevenLabs: mesmo seletor de voz, só a velocidade é ajustável
+  const elevenVoices = n.provider === "elevenlabs" || n.provider === "ai33";
+  const voiceBody = elevenVoices ? `
     <div class="card-body stack">
       <div class="voice-current"><span class="av">${esc((n.voice_name || "?").slice(0, 1))}</span>
         <div class="grow"><div style="font-weight:600">${esc(n.voice_name || "Nenhuma voz escolhida")}</div><div class="faint mono">${esc(n.voice_id || "")}</div></div>
         <button class="btn sm" id="loadVoices">${icon("mic", "sm")}Trocar voz</button>
         <button class="btn sm" id="preview">${icon("volume", "sm")}Ouvir</button></div>
       <div id="voices"></div>
-      <div class="fields">
+      <div class="fields">${n.provider === "ai33" ? field(ch, "models.narracao.speed", "Velocidade", "range", "0.5,1.5,0.01", "1 = normal") : `
         ${field(ch, "models.narracao.stability", "Estabilidade", "range", "0,1,0.05", "Menor = mais emoção e variação")}
         ${field(ch, "models.narracao.similarity_boost", "Similaridade", "range", "0,1,0.05", "Fidelidade à voz original")}
         ${field(ch, "models.narracao.style", "Estilo", "range", "0,1,0.05", "Exagero da interpretação")}
-        ${field(ch, "models.narracao.speed", "Velocidade", "range", "0.7,1.2,0.01", "1 = normal")}
+        ${field(ch, "models.narracao.speed", "Velocidade", "range", "0.7,1.2,0.01", "1 = normal")}`}
       </div>
       <audio id="audio" controls hidden style="width:100%"></audio>
     </div>` : `
@@ -63,7 +67,9 @@ async function pageChannels(tab) {
       ${section("Modelos por etapa", "Claude, Codex e Gemini (agy) rodam pelas CLIs logadas com a sua conta, via OAuth. Se o principal falhar por cota ou erro, a reserva assume.",
         `<div class="models">${["ideia", "roteiro", "critica", "selecao", "imagens", "narracao"].map(modelRow).join("")}</div>`)}
 
-      ${section("Voz", n.provider === "elevenlabs" ? "Voz do ElevenLabs. Se faltar crédito, a narração usa a reserva (Edge TTS) com a voz do campo \"Modelo da reserva\"." : "Voz do Edge TTS (grátis). O nome da voz fica no campo Modelo da narração.", voiceBody)}
+      ${section("Voz", n.provider === "elevenlabs" ? "Escolha a voz do ElevenLabs. Em caso de falha, será usado o provedor reserva do canal." : n.provider === "ai33" ? "Escolha a voz do ElevenLabs: a AI33.PRO narra com ela (elevenlabs_<id>) e com o modelo ElevenLabs de Modelos por etapa." : "O nome da voz do Edge TTS fica no campo Modelo da narração.", voiceBody)}
+
+      ${PLUGINS.call("channelSections", { id, ch }).join("")}
 
       ${section("Pauta", "Compare candidatas com as pautas recentes antes de gerar o roteiro.", `<div class="card-body stack">
         ${select(ch, "idea.source", "Origem", [["llm", "IA sugere e revisa candidatas"], ["rss", "Notícias de RSS (IA como reserva)"]])}
@@ -114,12 +120,53 @@ async function pageChannels(tab) {
         </div>
         ${field(ch, "video.caption_uppercase", "Legenda em maiúsculas", "switch")}</div>`)}
 
+      ${section("Short animado", "Motor usado quando você cria um job do tipo Animado (Motion Canvas 2D/2.5D, 2.5DEngine ou Cena 3D no Blender Eevee).", `<div class="card-body stack">
+        <div class="fields">
+          ${select(ch, "animated.engine", "Motor de animação", Object.entries(META.animated_engines || { motion: "Motion Canvas (2D/2.5D)", engine25d: "2.5DEngine", cena3d: "Cena 3D (Blender + 2.5D)" }))}
+          ${field(ch, "animated.caption_words", "Palavras por legenda", "number", 'min="1" max="6"')}
+          ${field(ch, "animated.min_score", "Nota mínima na revisão (0–10)", "number", 'min="0" max="10"')}
+        </div>
+        <div class="row wrap" style="gap:24px">
+          ${field(ch, "animated.captions", "Legendas queimadas na animação", "switch")}
+          ${field(ch, "animated.ai_review", "Revisão visual por IA (Codex)", "switch")}
+        </div></div>`)}
+
+      ${section("Autenticidade visual", "Faz as imagens parecerem capturadas de verdade. Cada cena ganha uma câmera (celular, câmera de segurança, VHS, foto de produto...): o prompt pede a foto daquele jeito e o render imita os defeitos dessa câmera. Também busca vídeos e fotos reais no banco de imagens, mantém os lugares iguais entre as cenas e revisa defeitos típicos de IA.", `<div class="card-body stack">
+        <div class="row wrap" style="gap:24px">
+          ${field(ch, "look.enabled", "Usar câmeras por cena", "switch")}
+          ${field(ch, "look.photo_real", "Pedir foto real", "switch")}
+          ${field(ch, "look.locations", "Lugares fixos entre cenas", "switch")}
+        </div>
+        <p class="small faint" style="margin-top:-4px">Com "Pedir foto real", o Estilo visual dos Prompts vale só como paleta e clima: palavras como "ilustração" ou "3D" deixam de mandar no resultado.</p>
+        <div class="fields">
+          ${select(ch, "look.default", "Câmera padrão", META.looks.map((l) => [l.id, l.label]), "Usada quando o roteiro não escolhe")}
+          ${field(ch, "look.intensity", "Intensidade dos defeitos", "range", "0,1,0.05")}
+          ${field(ch, "look.handheld", "Câmera na mão", "range", "0,2,0.1")}
+        </div>
+        <div class="field"><span>Câmeras que a IA pode escolher</span>
+          <div class="look-picks">${META.looks.map((l) => `<label class="switch" title="${esc(l.hint)}"><input type="checkbox" class="look-pick" value="${esc(l.id)}" ${(ch.look?.allowed || []).includes(l.id) ? "checked" : ""}><span class="track"></span><span>${esc(l.label)}</span></label>`).join("")}</div>
+          <span class="hint">Passe o mouse para ver a descrição. No máximo 3 câmeras por vídeo.</span></div>
+        <div class="sub-head">Material real (banco de imagens)</div>
+        <div class="row wrap" style="gap:24px;align-items:flex-end">
+          ${field(ch, "look.stock.enabled", "Usar vídeos e fotos reais", "switch")}
+          ${field(ch, "look.stock.prefer_video", "Preferir vídeo", "switch")}
+          ${field(ch, "look.stock.max_scenes", "Máx. cenas por vídeo", "number", 'min="0" max="10"')}
+        </div>
+        <p class="small faint" style="margin-top:-4px">A IA marca planos genéricos (rua, céu, chuva, objeto comum) e o pipeline busca no Pexels e no Pixabay (com a API key em Provedores) e na Wikimedia Commons (sem key; o crédito entra na descrição). Se nada servir, a cena usa a imagem gerada.</p>
+        <div class="sub-head">Revisão de defeitos</div>
+        <div class="row wrap" style="gap:24px;align-items:flex-end">
+          ${field(ch, "look.qa.enabled", "Revisar cada imagem (Codex)", "switch")}
+          ${field(ch, "look.qa.retries", "Máx. novas tentativas", "number", 'min="0" max="3"')}
+        </div>
+        <p class="small faint" style="margin-top:-4px">Uma IA de visão procura mãos deformadas, texto embaralhado, objetos derretidos e cara de render; se achar, gera a imagem de novo.</p>
+      </div>`)}
+
       ${section("Direção criativa", "Ritmo, som e narrativa. A IA marca no roteiro onde entram efeitos sonoros, ambiente e momentos de impacto; o render corta a cena em vários planos e a música abaixa quando a voz fala.", `<div class="card-body stack">
         <div class="fields">
           ${field(ch, "creative.cut_every", "Trocar de plano a cada (s)", "number", 'min="0" max="10" step="0.5"', "Shorts. 0 = um plano por cena")}
           ${field(ch, "creative.cut_every_long", "Planos no vídeo longo (s)", "number", 'min="0" max="20" step="0.5"')}
           ${select(ch, "creative.sound_style", "Estilo de som", [["neutro", "Neutro (suave, serve para qualquer nicho)"], ["terror", "Terror (impactos, tensão, flash)"], ["tech", "Tech (swooshes limpos)"]])}
-          ${field(ch, "creative.max_sfx", "Máx. efeitos por vídeo", "number", 'min="0" max="20"', "Cada efeito gasta créditos do ElevenLabs (com cache)")}
+          ${field(ch, "creative.max_sfx", "Máx. efeitos por vídeo", "number", 'min="0" max="20"', "O provedor selecionado gera e guarda os efeitos em cache")}
         </div>
         <div class="fields">
           ${field(ch, "creative.sfx_volume", "Volume dos efeitos", "range", "0,1,0.05")}
@@ -143,7 +190,7 @@ async function pageChannels(tab) {
         </div>
         <div class="row wrap" style="gap:24px;align-items:flex-end">
           ${field(ch, "creative.sonic_logo", "Assinatura sonora no loop", "switch")}
-          <div class="grow sonic-logo-field">${field(ch, "creative.sonic_logo_prompt", "Som da assinatura (inglês)", "text", 'placeholder="Ex.: short bright two-note chime"', "Gerado uma vez no ElevenLabs e reaproveitado")}</div>
+          <div class="grow sonic-logo-field">${field(ch, "creative.sonic_logo_prompt", "Som da assinatura (inglês)", "text", 'placeholder="Ex.: short bright two-note chime"', "Gerado uma vez pelo provedor e reaproveitado")}</div>
         </div>
         <div class="row wrap" style="gap:24px;align-items:flex-end">
           ${field(ch, "creative.rating_meter", "Selo de nota no fim do vídeo", "switch")}
@@ -203,8 +250,8 @@ async function pageChannels(tab) {
           ${field(ch, "clips.cover_from_frame", "Capa com frame do próprio corte", "switch")}
         </div></div>`)}
 
-      ${section("Capa", "Imagem de capa com título curto e chamativo. Ela entra nos primeiros frames do vídeo (o YouTube usa esse frame no feed de Shorts) e vai como thumbnail no upload automático (exige canal verificado por telefone).", `<div class="card-body stack">
-        ${field(ch, "cover.enabled", "Gerar capa", "switch")}
+      ${section("Capa", "Imagem de capa com título curto e chamativo. Todo short abre com ela nos primeiros frames (o YouTube usa esse frame no feed de Shorts) e vai como thumbnail no upload automático (exige canal verificado por telefone).", `<div class="card-body stack">
+        ${field(ch, "cover.enabled", "Gerar capa nos vídeos longos", "switch")}
         <div class="fields">
           ${select(ch, "cover.source", "Fundo", [["ai", "Imagem própria (IA)"], ["scene", "Imagem de uma cena"]])}
           ${field(ch, "cover.scene", "Cena usada", "number", 'min="1" max="15"', "Quando o fundo é uma cena")}
@@ -215,11 +262,10 @@ async function pageChannels(tab) {
           ${select(ch, "cover.font", "Fonte", META.fonts.map((f) => [f, f]))}
           ${field(ch, "cover.font_size", "Tamanho", "number", 'min="0" max="260"', "0 = automático")}
           <div class="row" style="gap:16px">${field(ch, "cover.text_color", "Texto", "color")}${field(ch, "cover.highlight_color", "Destaque", "color")}</div>
-          ${field(ch, "cover.in_video_seconds", "Tempo no vídeo (s)", "number", 'step="0.05" min="0.05" max="2"')}
+          ${field(ch, "cover.in_video_seconds", "Tempo no vídeo (s)", "number", 'step="0.05" min="0.05" max="3"')}
         </div>
         <div class="row wrap" style="gap:24px">
           ${field(ch, "cover.text_enabled", "Texto na capa", "switch")}
-          ${field(ch, "cover.in_video", "Capa no início do vídeo", "switch")}
           ${field(ch, "cover.upload_thumbnail", "Enviar como thumbnail", "switch")}
         </div></div>`)}
 
@@ -264,6 +310,7 @@ async function pageChannels(tab) {
     ${saveBar()}`;
 
   bindFields(app, id, (p) => { if (p.endsWith("provider")) pageChannels(id); });
+  PLUGINS.call("onChannelRendered", { id, ch, app });
   bindSaveBar(() => pageChannels(id));
   $$("[data-tab]").forEach((b) => b.onclick = () => { location.hash = `#canais/${b.dataset.tab}`; });
   $("#addCh").onclick = () => {
@@ -274,6 +321,11 @@ async function pageChannels(tab) {
     await api(`/api/channels/${id}`, { method: "DELETE" }); CFG = await api("/api/config"); channelTab = null; renderSidebar(); location.hash = "#canais";
   }, "Canal removido");
   learnBox(id, $("#learnBox"));
+  $$(".look-pick").forEach((box) => box.onchange = () => {
+    ch.look ??= {};
+    ch.look.allowed = $$(".look-pick").filter((b) => b.checked).map((b) => b.value);
+    markDirty();
+  });
   $("#ytOff") && ($("#ytOff").onclick = () => act(async () => { await api(`/api/youtube/${id}`, { method: "DELETE" }); pageChannels(id); }, "YouTube desconectado"));
   $("#ytTest") && ($("#ytTest").onclick = async () => {
     const b = $("#ytTest");

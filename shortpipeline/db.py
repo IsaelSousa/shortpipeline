@@ -139,7 +139,7 @@ def update_job(job_id: str, **fields) -> dict:
             for name, info in fields.pop("stages").items():
                 row["stages"].setdefault(name, {}).update(info)
         if "data" in fields:
-            row["data"].update(fields.pop("data"))
+            row["data"].update(fields.pop("data") or {})
         row.update(fields)
         row["updated_at"] = time.time()
         c.execute(
@@ -164,7 +164,7 @@ def reset_from(job_id: str, stage: str) -> dict:
     data = {}
     if "render" in order and idx <= order.index("render"):
         data["approved_render"] = False
-    return update_job(job_id, stages=stages, status="queued", stage=None, error=None, data=data if data else None)
+    return update_job(job_id, stages=stages, status="queued", stage=None, error=None, data=data)
 
 
 def delete_job(job_id: str) -> None:

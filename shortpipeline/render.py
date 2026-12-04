@@ -9,10 +9,11 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import config
+from . import config, looks, plugins
 from .providers import ProviderError, resolve_bin, run
 
 W, H, FPS = 1080, 1920, 30
+COVER_SECONDS = 0.3  # a capa abre todo short: o primeiro quadro é o que o feed mostra
 XFADE = 0.35  # duração da transição entre cenas, em segundos
 
 
@@ -241,21 +242,22 @@ def _shot(kind: str, frames: int, seed: int) -> tuple[str, str, str]:
 
 async def scene_clip(image: Path, duration: float, index: int, dest: Path, frame: tuple[int, int] = (W, H),
                      shots: list[float] | None = None, shake: list[tuple[float, float]] | None = None,
-                     *, camera_motion: str = "") -> None:
+                     *, camera_motion: str = "", fps: int = FPS, look: dict | None = None) -> None:
     """Uma cena. Com `shots` (durações), a imagem vira vários planos com corte seco entre eles;
-    `shake` são janelas (início, fim) em segundos relativos à cena com tremor de câmera."""
+    `shake` são janelas (início, fim) em segundos relativos à cena com tremor de câmera;
+    `look` (looks.render_spec) dá câmera na mão e o pós-processamento da câmera escolhida."""
     fw, fh = frame
-    total_frames = int(round(duration * FPS))
+    frame_total = int(round(duration * fps))
     pre = f"scale={fw * 2}:{fh * 2}:force_original_aspect_ratio=increase,crop={fw * 2}:{fh * 2}"
     if not shots or len(shots) < 2:
-        frames = total_frames
+        frames = frame_total
         z, x, y = _camera_preset(camera_motion, frames, index) or _motion(index, frames)
         segs = [(z, x, y, frames, 0)]
     else:
-        frames_list = [max(1, int(round(d * FPS))) for d in shots]
-        frames_list[-1] = max(1, total_frames - sum(frames_list[:-1]))
+        shot_frames = [max(1, int(round(d * fps))) for d in shots]
+        shot_frames[-1] = max(1, frame_total - sum(shot_frames[:-1]))
         segs, start = [], 0
-        for j, fr in enumerate(frames_list):
+        for j, fr in enumerate(shot_frames):
             kind = "push" if j == 0 else SHOT_KINDS[1 + (index + j) % (len(SHOT_KINDS) - 1)]
             z, x, y = _camera_preset(camera_motion, fr, index + j) or _shot(kind, fr, index + j)
             segs.append((z, x, y, fr, start))
@@ -264,18 +266,24 @@ async def scene_clip(image: Path, duration: float, index: int, dest: Path, frame
     for k, (z, x, y, fr, start) in enumerate(segs):
         jx = jy = ""
         for a, b in shake or []:
-            fa, fb = int(a * FPS) - start, int(b * FPS) - start
-            if fb > 0 and fa < fr:
-                jx += f"+if(between(on,{fa},{fb}),34*sin(on*2.9),0)"
-                jy += f"+if(between(on,{fa},{fb}),26*cos(on*3.7),0)"
-        parts.append(f"[s{k}]zoompan=z='{z}':x='{x}{jx}':y='{y}{jy}':d={fr}:s={fw}x{fh}:fps={FPS},setsar=1[v{k}]")
+            f_start, f_end = int(a * fps) - start, int(b * fps) - start
+            if f_end > 0 and f_start < fr:
+                jx += f"+if(between(on,{f_start},{f_end}),34*sin(on*2.9*{FPS}/{fps}),0)"
+                jy += f"+if(between(on,{f_start},{f_end}),26*cos(on*3.7*{FPS}/{fps}),0)"
+        hx, hy = looks.handheld(look["handheld"], look["seed"] + k, fps, frame) if look else ("", "")
+        if hx:  # o tremor precisa de folga em volta do quadro
+            z = f"max({z},1.04)"
+        parts.append(f"[s{k}]zoompan=z='{z}':x='{x}{jx}{hx}':y='{y}{jy}{hy}':d={fr}:s={fw}x{fh}:fps={fps},setsar=1[v{k}]")
         labels.append(f"[v{k}]")
     n = len(segs)
+    fx = looks.ffmpeg_filter(look, frame, fps)
+    tail = f"{fx}," if fx else ""
     graph = f"[0:v]{pre},split={n}" + "".join(f"[s{k}]" for k in range(n)) + ";" + ";".join(parts) + ";" + \
-        "".join(labels) + f"concat=n={n}:v=1:a=0,format=yuv420p[v]" if n > 1 else \
-        f"[0:v]{pre}[s0];{parts[0].replace('[v0]', ',format=yuv420p[v]')}"
-    await ffmpeg(["-i", str(image), "-filter_complex", graph, "-map", "[v]", "-frames:v", str(total_frames),
-                  "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-an", str(dest)])
+        "".join(labels) + f"concat=n={n}:v=1:a=0,{tail}format=yuv420p[v]" if n > 1 else \
+        f"[0:v]{pre}[s0];{parts[0].replace('[v0]', f',{tail}format=yuv420p[v]')}"
+    await ffmpeg(["-i", str(image), "-filter_complex", graph, "-map", "[v]", "-frames:v", str(frame_total),
+                  "-r", str(fps), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+                  "-an", str(dest)])
 
 
 EFFECTS = {
@@ -328,23 +336,51 @@ def scene_media_path(job_dir: Path, name: str | None) -> Path | None:
     return path if path.parent == root and path.is_file() else None
 
 
-async def scene_video_clip(source: Path, duration: float, dest: Path, frame: tuple[int, int]) -> None:
+SCENE_IMAGE_FORMATS = {".jpg": "image2", ".jpeg": "image2", ".png": "image2", ".webp": "image2"}
+SCENE_VIDEO_FORMATS = {".mp4": "mov", ".mov": "mov", ".webm": "matroska", ".mkv": "matroska"}
+
+
+async def prepare_scene_media(source: Path, kind: str, demuxer: str, folder: Path, key: str) -> tuple[Path, Path]:
+    """Normaliza uma mídia externa (enviada ou baixada) para a cena: vídeo vira MP4 H.264 de até 120s
+    e sempre sai um pôster JPG. Os dois ficam em `folder`; devolve (arquivo, pôster)."""
+    args = ["-protocol_whitelist", "file", "-f", demuxer, "-i", str(source), "-map", "0:v:0", "-an"]
+    poster = folder / f"{key}.jpg"
+    asset = poster if kind == "image" else folder / f"{key}.mp4"
+    if kind == "video":
+        await ffmpeg([*args, "-t", "120", "-vf",
+                      "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=30",
+                      "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                      "-movflags", "+faststart", str(asset)], timeout=180)
+        args = ["-i", str(asset), "-map", "0:v:0", "-an"]
+    await ffmpeg([*args, "-frames:v", "1", "-vf",
+                  "scale='min(2048,iw)':'min(2048,ih)':force_original_aspect_ratio=decrease",
+                  "-q:v", "2", str(poster)], timeout=60)
+    if not asset.is_file() or not poster.is_file():
+        raise ProviderError("Arquivo sem imagem")
+    return asset, poster
+
+
+async def scene_video_clip(source: Path, duration: float, dest: Path, frame: tuple[int, int], *, fps: int = FPS,
+                           look: dict | None = None) -> None:
     width, height = frame
+    fx = looks.ffmpeg_filter(look, frame, fps)
+    frame_count = max(1, round(duration * fps))
     await ffmpeg(["-stream_loop", "-1", "-i", str(source), "-map", "0:v:0", "-an",
                   "-vf", f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-                         f"crop={width}:{height},setsar=1,fps={FPS},format=yuv420p",
-                  "-frames:v", str(max(1, round(duration * FPS))), "-c:v", "libx264",
-                  "-preset", "veryfast", "-crf", "18", str(dest)])
+                         f"crop={width}:{height},setsar=1,fps={fps},{fx + ',' if fx else ''}format=yuv420p",
+                  "-frames:v", str(frame_count),
+                  "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", str(dest)])
 
 
-async def motion_clip(image: Path, duration: float, dest: Path, frame: tuple[int, int], settings: dict) -> None:
+async def motion_clip(image: Path, duration: float, dest: Path, frame: tuple[int, int],
+                      settings: dict, *, fps: int = FPS) -> None:
     if not (MOTION_PROJECT / "dist" / "scene.js").is_file():
         raise ProviderError("Motion Canvas indisponível. Execute npm ci e npm run build em motion-canvas.")
     width, height = frame
-    frames = max(1, round(duration * FPS))
+    frame_count = max(1, round(duration * fps))
     with TemporaryDirectory(dir=dest.parent) as directory:
         folder = Path(directory)
-        spec = {**settings, "duration": frames / FPS, "width": width, "height": height, "fps": FPS}
+        spec = {**settings, "duration": frame_count / fps, "width": width, "height": height, "fps": fps}
         if settings["template"] != "comparison":
             background = folder / "background.jpg"
             await ffmpeg(["-i", str(image), "-vf", f"scale={width}:{height}:force_original_aspect_ratio=increase,"
@@ -356,10 +392,11 @@ async def motion_clip(image: Path, duration: float, dest: Path, frame: tuple[int
                                   timeout=max(90, int(duration * 35)))
         if code:
             raise ProviderError(f"Motion Canvas falhou: {err[-600:]}")
-        if len(list(folder.glob("[0-9]*.jpg"))) != frames:
-            raise ProviderError(f"Motion Canvas não exportou os {frames} quadros esperados")
-        await ffmpeg(["-framerate", str(FPS), "-i", str(folder / "%06d.jpg"), "-c:v", "libx264",
-                      "-preset", "veryfast", "-crf", "18", "-vf", "setsar=1,format=yuv420p", "-an", str(dest)])
+        if len(list(folder.glob("[0-9]*.jpg"))) != frame_count:
+            raise ProviderError(f"Motion Canvas não exportou os {frame_count} quadros esperados")
+        await ffmpeg(["-framerate", str(fps), "-i", str(folder / "%06d.jpg"),
+                      "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+                      "-vf", "setsar=1,format=yuv420p", "-an", str(dest)])
 
 
 def audio_filters(f: list[str], na: int, mi: int | None, si: int | None, video: dict, beats: list[float],
@@ -395,14 +432,20 @@ def audio_filters(f: list[str], na: int, mi: int | None, si: int | None, video: 
 
 async def render_video(job_dir: Path, images: list[Path], durations: list[float], narration: Path,
                        ass: Path | None, video: dict, channel_id: str, dest: Path, log=None,
-                       cover: Path | None = None, cover_seconds: float = 0.3,
+                       cover: Path | None = None, cover_seconds: float = COVER_SECONDS,
                        frame: tuple[int, int] = (W, H), shots: list[list[float]] | None = None,
                        beats: list[float] | None = None, sfx: Path | None = None, flash: bool = False,
                        meter: dict | None = None, motions: list[dict | None] | None = None,
-                       scene_videos: list[Path | None] | None = None, music: Path | None | str = "auto") -> None:
+                       scene_videos: list[Path | None] | None = None,
+                       music: Path | None | str = "auto",
+                       stage_overlays: list[dict] | None = None,
+                       looks_spec: list[dict | None] | None = None,
+                       **plugin_extra) -> None:
     """`shots`: durações dos planos de cada cena; `beats`: instantes (s) de susto/revelação, que ganham
     tremor, flash (se `flash`) e um respiro na música; `sfx`: trilha de efeitos já mixada;
     `meter`: selo de nota no fim do vídeo ({"score", "label", "start", "end", "color"})."""
+    overlays = plugins.collect_overlays(stage_overlays, plugin_extra)
+    rate = plugins.overlay_fps(overlays) or FPS
     fw, fh = frame
     clips_dir = job_dir / "clips"
     clips_dir.mkdir(exist_ok=True)
@@ -423,13 +466,14 @@ async def render_video(job_dir: Path, images: list[Path], durations: list[float]
             clip = clips_dir / f"{i:02d}.mp4"
             motion = motions[i] if motions and i < len(motions) else None
             custom_video = scene_videos[i] if scene_videos else None
+            look = looks_spec[i] if looks_spec and i < len(looks_spec) else None
             if custom_video:
-                await scene_video_clip(custom_video, lens[i], clip, frame)
+                await scene_video_clip(custom_video, lens[i], clip, frame, fps=rate, look=look)
             elif motion:
-                await motion_clip(images[i], lens[i], clip, frame, motion)
+                await motion_clip(images[i], lens[i], clip, frame, motion, fps=rate)
             else:
                 await scene_clip(images[i], lens[i], i, clip, frame, sh, shake,
-                                 camera_motion=video.get("camera_motion", ""))
+                                 camera_motion=video.get("camera_motion", ""), fps=rate, look=look)
             if log:
                 log(f"Cena {i + 1}/{n} renderizada")
 
@@ -459,7 +503,8 @@ async def render_video(job_dir: Path, images: list[Path], durations: list[float]
         mc = (meter.get("color") or "#22D3EE").lstrip("#")
         tw, th, d = METER["track_w"], METER["track_h"], float(meter["end"]) + 0.5
         inputs += ["-f", "lavfi", "-i",
-                   f"color=c=0x{mc}:s={tw}x{th}:r={FPS}:d={d:.2f}[l];color=c={METER['track_bg']}:s={tw}x{th}:r={FPS}:d={d:.2f}[r];"
+                   f"color=c=0x{mc}:s={tw}x{th}:r={rate}:d={d:.2f}[l];"
+                   f"color=c={METER['track_bg']}:s={tw}x{th}:r={rate}:d={d:.2f}[r];"
                    "[l][r]hstack"]
 
     f = []
@@ -477,7 +522,14 @@ async def render_video(job_dir: Path, images: list[Path], durations: list[float]
     fx = EFFECTS.get(video.get("effects") or "none", "")
     flashes = ",".join(f"drawbox=x=0:y=0:w=iw:h=ih:color=white@0.6:t=fill:enable='between(t,{b:.3f},{b + 0.07:.3f})'"
                        for b in beats) if flash else ""
-    chain = ",".join(x for x in (fx, flashes, f"ass='{ass}':fontsdir='{config.FONTS_DIR}'" if ass else "") if x) or "null"
+    ass_filter = f"ass='{ass}':fontsdir='{config.FONTS_DIR}'" if ass else ""
+    if overlays:
+        scene_fx_chain = ",".join(filter(None, (fx, flashes))) or "null"
+        f.append(f"{last}{scene_fx_chain}[scene_fx]")
+        last, nxt = plugins.apply_render_overlays(overlays, inputs, f, "[scene_fx]", nxt, frame, rate)
+        chain = ass_filter or "null"
+    else:
+        chain = ",".join(filter(None, (fx, flashes, ass_filter))) or "null"
     if meter_idx is not None:
         f.append(f"{last}{chain}[vpre]")
         f += _meter_filters("[vpre]", meter_idx, meter, job_dir, "[vm]")
@@ -485,15 +537,15 @@ async def render_video(job_dir: Path, images: list[Path], durations: list[float]
     if cover_idx is not None:
         # capa nos primeiros frames: é o frame que o YouTube costuma usar no feed de Shorts
         f.append(f"{last}{chain}[vs]")
-        f.append(f"[{cover_idx}:v]scale={fw}:{fh},setsar=1[cov]")
-        f.append(f"[vs][cov]overlay=0:0:enable='lt(t,{cover_seconds:.2f})',format=yuv420p[v]")
+        f += cover_filters("[vs]", cover_idx, frame, cover_seconds, "[v]")
     else:
         f.append(f"{last}{chain},format=yuv420p[v]")
 
     audio_filters(f, na, mi, si, video, beats, total)
     await ffmpeg([*inputs, "-filter_complex", ";".join(f), "-map", "[v]", "-map", "[a]",
                   "-t", f"{total:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "20",
-                  "-maxrate", "8M", "-bufsize", "16M", "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ac", "2",
+                  "-maxrate", "8M", "-bufsize", "16M", "-r", str(rate),
+                  "-c:a", "aac", "-b:a", "192k", "-ac", "2",
                   "-movflags", "+faststart", str(dest)],
                  timeout=max(1800, int(total * 8)))
 
@@ -501,9 +553,10 @@ async def render_video(job_dir: Path, images: list[Path], durations: list[float]
 
 async def mux_animation(silent: Path, narration: Path, video: dict, channel_id: str, dest: Path, *, total: float,
                         sfx: Path | None = None, beats: list[float] | None = None,
-                        music: Path | None | str = "auto") -> Path | None:
+                        music: Path | None | str = "auto", cover: Path | None = None,
+                        cover_seconds: float = COVER_SECONDS) -> Path | None:
     """Vídeo animado (sem som) + a mesma mixagem do short: voz, música com ducking e trilha de efeitos.
-    Devolve a música usada."""
+    Com `cover`, a capa ocupa os primeiros `cover_seconds` (o vídeo é recodificado). Devolve a música usada."""
     inputs = ["-i", str(silent), "-i", str(narration)]
     nxt, mi, si = 2, None, None
     if music == "auto":
@@ -515,10 +568,23 @@ async def mux_animation(silent: Path, narration: Path, video: dict, channel_id: 
         si, nxt = nxt, nxt + 1
         inputs += ["-i", str(sfx)]
     f: list[str] = []
+    vmap, vcodec = "0:v", ["-c:v", "copy"]
+    if cover and cover.exists():
+        inputs += ["-i", str(cover)]
+        f += cover_filters("[0:v]", nxt, (W, H), cover_seconds, "[v]")
+        vmap = "[v]"
+        vcodec = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "8M", "-bufsize", "16M"]
     audio_filters(f, 1, mi, si, video, beats or [], total)
-    await ffmpeg([*inputs, "-filter_complex", ";".join(f), "-map", "0:v", "-map", "[a]", "-t", f"{total:.3f}",
-                  "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", str(dest)])
+    await ffmpeg([*inputs, "-filter_complex", ";".join(f), "-map", vmap, "-map", "[a]", "-t", f"{total:.3f}",
+                  *vcodec, "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", str(dest)])
     return music if isinstance(music, Path) else None
+
+def cover_filters(src: str, idx: int, frame: tuple[int, int], seconds: float, out: str) -> list[str]:
+    """Capa por cima dos primeiros `seconds` do vídeo (o primeiro quadro do short é a capa no feed)."""
+    fw, fh = frame
+    return [f"[{idx}:v]scale={fw}:{fh},setsar=1[cov]",
+            f"{src}[cov]overlay=0:0:enable='lt(t,{seconds:.3f})',format=yuv420p{out}"]
+
 
 METER = {"x": 110, "y": 300, "w": 860, "h": 230, "track_x": 160, "track_y": 450, "track_w": 760, "track_h": 44,
          "panel": "0x0B0F19", "track_bg": "0x32363E"}  # trilha = branco 16% sobre o painel, já misturado
@@ -553,7 +619,7 @@ def _meter_filters(src: str, idx: int, m: dict, job_dir: Path, out: str) -> list
 
 
 async def render_clip(src: Path, ass: Path | None, dest: Path, cover: Path | None = None,
-                      cover_seconds: float = 0.3) -> None:
+                      cover_seconds: float = COVER_SECONDS) -> None:
     """Corte: vídeo já reenquadrado em 9:16 + legenda + capa nos primeiros frames + áudio normalizado."""
     inputs = ["-i", str(src)]
     chain = f"ass='{ass}':fontsdir='{config.FONTS_DIR}'" if ass else "null"
@@ -561,8 +627,7 @@ async def render_clip(src: Path, ass: Path | None, dest: Path, cover: Path | Non
     if cover and cover.exists():
         inputs += ["-i", str(cover)]
         f.append(f"[0:v]{chain}[vs]")
-        f.append(f"[1:v]scale={W}:{H},setsar=1[cov]")
-        f.append(f"[vs][cov]overlay=0:0:enable='lt(t,{cover_seconds:.2f})',format=yuv420p[v]")
+        f += cover_filters("[vs]", 1, (W, H), cover_seconds, "[v]")
     else:
         f.append(f"[0:v]{chain},format=yuv420p[v]")
     f.append("[0:a]loudnorm=I=-14:TP=-1.5:LRA=11[a]")
@@ -646,7 +711,7 @@ async def build_cover(bg: Path, text: str, opts: dict, dest_png: Path, dest_jpg:
         hi = (opts.get("highlight_color") or "#FFD400").lstrip("#")
         by = 24 if landscape else 130
         vf.append(f"drawtext=fontfile='{font_file(opts.get('badge_font') or opts.get('font') or 'Anton')}':textfile='{bf}':"
-                  f"fontsize={bsize}:fontcolor=white:box=1:boxcolor=0x{hi}@0.92:boxborderw=18|30:"
+                  f"fontsize={bsize}:fontcolor=white:box=1:boxcolor=0x{hi}@0.92:boxborderw=18:"
                   f"x=(w-text_w)/2:y={by}")
     await ffmpeg(["-i", str(bg), "-vf", ",".join(vf), "-frames:v", "1", str(dest_png)])
     # JPG para thumbnail do YouTube (limite de 2 MB)

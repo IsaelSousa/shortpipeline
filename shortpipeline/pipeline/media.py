@@ -6,12 +6,14 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import shutil
 import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
-from .. import render
-from ..providers import ProviderError, image as image_p, tts
+from .. import looks, render
+from ..providers import ProviderError, image as image_p, llm, resolve_bin, stock, tts
 from .core import Ctx, SHORT_FRAME, THUMB_FRAME
 from .writing import series_text
 
@@ -130,12 +132,154 @@ def _cast(script: dict) -> dict[str, str]:
     return out
 
 
+def _places(script: dict) -> dict[str, str]:
+    """{nome normalizado: descrição} dos lugares fixos do roteiro."""
+    out = {}
+    for place in script.get("locations") or []:
+        if isinstance(place, dict) and place.get("name") and place.get("look"):
+            out[_norm(place["name"])] = f"{place['name']}: {place['look']}"
+    return out
+
+
 def _scene_cast(sc: dict, cast: dict) -> list[str]:
     return [k for k in (_norm(n) for n in sc.get("characters") or [] if isinstance(n, str)) if k in cast]
 
 
+def _scene_place(sc: dict, places: dict) -> str | None:
+    key = _norm(sc.get("location") or "") if isinstance(sc.get("location"), str) else ""
+    return key if key in places else None
+
+
+def scene_prompt(c: Ctx, sc: dict, cast: dict, places: dict, style: str) -> str:
+    """Prompt final da imagem: cena + personagens e lugar fixos + câmera (look) e estilo do canal."""
+    opts = looks.settings(c.ch)
+    prompt = sc.get("image_prompt") or sc["narration"]
+    who = _scene_cast(sc, cast)
+    if who:
+        prompt += ". Characters (keep exactly this look): " + "; ".join(cast[k] for k in who)
+    place = _scene_place(sc, places)
+    if place:
+        prompt += ". Place (keep exactly this look): " + places[place]
+    return prompt + looks.prompt_suffix(looks.scene_look(c.ch, sc), style,
+                                        bool(opts.get("enabled") and opts.get("photo_real", True)))
+
+
+def stock_scenes(c: Ctx, scenes: list[dict]) -> list[int]:
+    """Cenas que o roteiro marcou para material real, dentro do limite do canal."""
+    stock_opts = looks.settings(c.ch).get("stock") or {}
+    if not looks.settings(c.ch).get("enabled") or not stock_opts.get("enabled") or c.kind not in ("short", "long"):
+        return []
+    marked = [i for i, sc in enumerate(scenes) if sc.get("source") == "stock" and (sc.get("stock_query") or "").strip()
+              and not (sc.get("media") or {}).get("file")]
+    return marked[:max(0, int(stock_opts.get("max_scenes") or 0))]
+
+
+async def fetch_stock(c: Ctx, i: int, sc: dict, used: set[str], dest: Path) -> Path | None:
+    """Troca a imagem gerada da cena por um vídeo ou foto real do banco. None se nada servir."""
+    opts = looks.settings(c.ch).get("stock") or {}
+    durations = c.data.get("durations") or []
+    query = sc["stock_query"].strip()[:100]
+    try:
+        item = await stock.search(query, c.cfg["providers"], aspect=c.aspect,
+                                  need=float(durations[i]) + render.XFADE if i < len(durations) else 0,
+                                  prefer_video=opts.get("prefer_video", True),
+                                  providers=opts.get("providers") or None, exclude=used)
+    except ProviderError as e:
+        c.log(f"Cena {i + 1}: banco de imagens falhou ({e}); usando imagem gerada", "warn")
+        return None
+    if not item:
+        c.log(f"Cena {i + 1}: nada no banco de imagens para \"{query}\"; usando imagem gerada")
+        return None
+    used.add(item["id"])
+    media_dir = c.dir / "scene-media"
+    media_dir.mkdir(exist_ok=True)
+    key = uuid4().hex
+    try:
+        with TemporaryDirectory(dir=media_dir) as directory:
+            folder = Path(directory)
+            raw = await stock.download(item, folder)
+            formats = render.SCENE_VIDEO_FORMATS if item["kind"] == "video" else render.SCENE_IMAGE_FORMATS
+            asset, poster = await render.prepare_scene_media(raw, item["kind"], formats[raw.suffix], folder, key)
+            asset.replace(media_dir / asset.name)
+            if item["kind"] == "video":
+                poster.replace(media_dir / poster.name)
+    except (ProviderError, TimeoutError, OSError) as e:
+        c.log(f"Cena {i + 1}: download do banco de imagens falhou ({e}); usando imagem gerada", "warn")
+        return None
+    out = dest.with_suffix(".jpg")
+    shutil.copy2(media_dir / poster.name, out)
+    sc["media"] = {"kind": item["kind"], "file": asset.name, "poster": poster.name,
+                   "name": f"{stock.LABELS[item['provider']]}: {query}"[:160], "credit": item["credit"],
+                   "source_url": item["source_url"], "stock": item["provider"], "stock_id": item["id"],
+                   "attribution": item["attribution"]}
+    c.save(script=c.data["script"])
+    c.log(f"Cena {i + 1}: {'vídeo' if item['kind'] == 'video' else 'foto'} real de "
+          f"{stock.LABELS[item['provider']]} ({item['credit']})")
+    return out
+
+
+QA_PROMPT = """You review AI-generated images for a video. Look at the attached image.
+It should show: {prompt}
+
+Check for visible defects that make the image look fake or wrong:
+- deformed hands or fingers, extra or missing limbs, warped or duplicated faces, melted objects;
+- garbled, fake or readable text, logos or watermarks;
+- impossible geometry or perspective, objects merging into each other;
+- the glossy, airbrushed, overly perfect "AI render" look when a real photo was asked for;
+- missing the main subject or action that was asked for.
+Small, natural photo imperfections (grain, blur, noise) are fine and wanted.
+
+Reply ONLY with JSON: {{"ok": true or false, "issues": ["short issue"], "fix": "short English instruction to add to the prompt to avoid the problems, or empty"}}"""
+
+
+async def review_image(c: Ctx, image: Path, prompt: str) -> dict | None:
+    """Revisão por visão (Codex). None quando não dá para revisar (sem Codex ou erro)."""
+    model = c.ch["models"].get("critica") or {}
+    try:
+        resolve_bin(c.cfg["providers"].get("codex", {}).get("bin") or "codex")
+        out = await llm.generate("codex", model.get("model") if model.get("provider") == "codex" else "",
+                                 QA_PROMPT.format(prompt=prompt[:1500]), image=image,
+                                 timeout=int(c.cfg["general"].get("llm_timeout") or 300),
+                                 providers_cfg=c.cfg["providers"])
+        verdict = llm.extract_json(out)
+    except ProviderError as e:
+        c.log(f"Revisão da imagem indisponível: {e}", "warn")
+        return None
+    return {"ok": bool(verdict.get("ok", True)), "issues": [str(x)[:160] for x in verdict.get("issues") or []][:4],
+            "fix": str(verdict.get("fix") or "")[:300]}
+
+
+async def checked_image(c: Ctx, prompt: str, dest: Path, label: str, refs: list[Path]) -> Path:
+    """Gera a imagem e, com a revisão ligada, refaz até `retries` vezes se a IA de visão achar defeitos."""
+    qa = looks.settings(c.ch).get("qa") or {}
+    image = await gen_image(c, prompt, dest, label, refs=refs)
+    if not (looks.settings(c.ch).get("enabled") and qa.get("enabled")) or \
+            c.ch["models"]["imagens"].get("provider") == "placeholder":
+        return image
+    for attempt in range(max(0, int(qa.get("retries") or 0))):
+        verdict = await review_image(c, image, prompt)
+        if verdict is None or verdict["ok"]:
+            if verdict:
+                c.log(f"{label}: revisão sem defeitos")
+            return image
+        c.log(f"{label}: defeitos encontrados ({'; '.join(verdict['issues']) or 'sem detalhe'}), gerando outra",
+              "warn")
+        rejected = image.with_name(f"{image.stem}-rejected{image.suffix}")
+        image.replace(rejected)
+        fix = verdict["fix"] or ("Avoid: " + ", ".join(verdict["issues"]))
+        try:
+            image = await gen_image(c, f"{prompt} {fix}", dest, label, refs=refs)
+        except ProviderError as e:
+            rejected.replace(image)
+            c.log(f"{label}: nova tentativa falhou ({e}); mantendo a primeira", "warn")
+            return image
+        rejected.unlink(missing_ok=True)
+    return image
+
+
 async def stage_imagens(c: Ctx) -> None:
-    scenes = c.data["script"]["scenes"]
+    script = c.data["script"]
+    scenes = script["scenes"]
     style = image_style(c)
     idir = c.dir / "images"
     idir.mkdir(exist_ok=True)
@@ -143,13 +287,26 @@ async def stage_imagens(c: Ctx) -> None:
     done = 0
     images: list[str | None] = [None] * len(scenes)
     cr = c.creative()
-    cast = _cast(c.data["script"]) if cr.get("characters", True) else {}
-    use_refs = bool(cast) and cr.get("character_refs", True)
-    # a primeira imagem de cada personagem vira a referência das outras cenas em que ele aparece
+    lk = looks.settings(c.ch)
+    cast = _cast(script) if cr.get("characters", True) else {}
+    places = _places(script) if lk.get("enabled") and lk.get("locations", True) else {}
+    char_refs = bool(cast) and cr.get("character_refs", True)
+    use_refs = char_refs or bool(places)
+    from_stock = set(stock_scenes(c, scenes))
+    used_stock = {str(sc["media"]["stock_id"]) for sc in scenes if (sc.get("media") or {}).get("stock_id")}
+
+    def keys(sc: dict) -> list[str]:
+        """O que precisa ficar igual entre as cenas: personagens e lugar."""
+        out = ["c:" + k for k in _scene_cast(sc, cast)] if char_refs else []
+        place = _scene_place(sc, places)
+        return out + (["l:" + place] if place else [])
+
+    # a primeira imagem gerada de cada personagem ou lugar vira a referência das outras cenas em que ele aparece
     anchor: dict[str, int] = {}
     for i, sc in enumerate(scenes):
-        for k in _scene_cast(sc, cast):
-            anchor.setdefault(k, i)
+        if i not in from_stock:
+            for k in keys(sc):
+                anchor.setdefault(k, i)
 
     async def one(i: int, sc: dict):
         nonlocal done
@@ -157,27 +314,27 @@ async def stage_imagens(c: Ctx) -> None:
         if existing:  # retomada: não refaz imagem já gerada
             images[i] = str(existing[0])
         else:
-            who = _scene_cast(sc, cast)
-            prompt = sc.get("image_prompt") or sc["narration"]
-            if who:
-                prompt += ". Characters (keep exactly this look): " + "; ".join(cast[k] for k in who)
-            prompt += f". Style: {style}"
-            refs = list(dict.fromkeys(Path(images[anchor[k]]) for k in who
-                                      if anchor[k] != i and images[anchor[k]])) if use_refs else []
             async with sem:
-                images[i] = str(await gen_image(c, prompt, idir / f"{i:02d}", f"Imagem {i + 1}", refs=refs[:2]))
+                real = await fetch_stock(c, i, sc, used_stock, idir / f"{i:02d}") if i in from_stock else None
+                if real:
+                    images[i] = str(real)
+                else:
+                    refs = list(dict.fromkeys(Path(images[anchor[k]]) for k in keys(sc)
+                                              if anchor.get(k, i) != i and images[anchor[k]])) if use_refs else []
+                    images[i] = str(await checked_image(c, scene_prompt(c, sc, cast, places, style),
+                                                        idir / f"{i:02d}", f"Imagem {i + 1}", refs[:3]))
         done += 1
         c.detail(f"{done}/{len(scenes)} imagens")
 
-    # 1º as cenas onde cada personagem aparece pela primeira vez (e as sem personagem), depois o resto com referência
-    first = [i for i, sc in enumerate(scenes) if not use_refs or all(anchor[k] == i for k in _scene_cast(sc, cast))]
+    # 1º as cenas onde cada personagem ou lugar aparece pela primeira vez (e as sem referência), depois o resto
+    first = [i for i, sc in enumerate(scenes) if not use_refs or all(anchor.get(k, i) == i for k in keys(sc))]
     rest = [i for i in range(len(scenes)) if i not in first]
     await asyncio.gather(*(one(i, scenes[i]) for i in first))
     if rest:
-        c.log(f"Personagens fixos: {', '.join(v.split(':')[0] for v in cast.values())} — "
-              f"{len(rest)} imagens com referência")
+        names = [v.split(":")[0] for v in list(cast.values()) + list(places.values())]
+        c.log(f"Personagens e lugares fixos: {', '.join(names)} — {len(rest)} imagens com referência")
     await asyncio.gather(*(one(i, scenes[i]) for i in rest))
-    c.save(images=images)
+    c.save(images=images, script=script)
 
 
 def default_cover_text(script: dict) -> str:
@@ -187,9 +344,26 @@ def default_cover_text(script: dict) -> str:
     return " ".join(words[:5])
 
 
+def cover_seconds(c: Ctx) -> float:
+    return float((c.ch.get("cover") or {}).get("in_video_seconds") or render.COVER_SECONDS)
+
+
+async def ensure_cover(c: Ctx) -> Path:
+    """Capa do short, que vai nos primeiros frames de todo vídeo. Se faltar (etapa pulada ou arquivo apagado),
+    é gerada agora em vez de o vídeo sair sem ela."""
+    png = Path((c.data.get("cover") or {}).get("image") or c.dir / "cover" / "cover.png")
+    if not png.is_file():
+        c.log("Capa ausente; gerando antes do render", "warn")
+        await stage_capa(c)
+        png = Path((c.data.get("cover") or {}).get("image") or "")
+    if not png.is_file():
+        raise ProviderError("Não foi possível gerar a capa do short")
+    return png
+
+
 async def stage_capa(c: Ctx) -> None:
     cov = c.ch.get("cover") or {}
-    if not cov.get("enabled"):
+    if c.is_long and not cov.get("enabled"):  # todo short abre com a capa, então ela só é opcional nos longos
         c.save(cover=None)
         c.log("Capa desligada para este canal")
         return
@@ -216,7 +390,10 @@ async def stage_capa(c: Ctx) -> None:
             base = script.get("cover_prompt") or script["scenes"][0].get("image_prompt") or script.get("title")
             aspect = "16:9" if c.is_long else "9:16"
             kind_txt = "YouTube video thumbnail" if c.is_long else "YouTube Shorts cover"
-            prompt = (f"{base}. Style: {image_style(c, aspect)}. Composition: striking {kind_txt}, one strong "
+            lk = looks.settings(c.ch)
+            suffix = looks.prompt_suffix(lk.get("default") if lk.get("enabled") else None, image_style(c, aspect),
+                                         bool(lk.get("enabled") and lk.get("photo_real", True)))
+            prompt = (f"{base}{suffix}".rstrip(". ") + f". Composition: striking {kind_txt}, one strong "
                       "central subject, dramatic lighting, high contrast, keep the upper area simple for a big title, "
                       "no text.")
             bg = await gen_image(c, prompt, cdir / "bg", "Imagem da capa", aspect)

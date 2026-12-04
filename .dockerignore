@@ -1,0 +1,12 @@
+.git
+.agents
+.venv
+data
+**/__pycache__
+.pytest_cache
+.ruff_cache
+motion-canvas/node_modules
+motion-canvas/dist
+.env*
+assets/music
+provider-home

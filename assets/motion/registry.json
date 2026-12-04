@@ -1,33 +1,2690 @@
 {
   "version": 1,
-  "note": "Catálogo dos componentes da engine de animação (motion-canvas/engine). Tudo aqui é desenhado por código no ShortPipeline (licença MIT do projeto). Assets do usuário ficam em data/motion-assets/registry.json, fora do git.",
+  "note": "Catálogo dos componentes da engine de animação (motion-canvas/engine). Os objetos com `svg` são desenhos vetoriais do ShortPipeline (licença MIT) renderizados em 2.5D pelo Three.js (camadas extrudadas); `tint` lista as cores que seguem `color`. Assets do usuário ficam em data/motion-assets/registry.json (com o SVG ao lado), fora do git.",
   "assets": [
-    {"id": "air_conditioner", "category": "objects/electronics", "tags": ["ar-condicionado", "aparelho", "janela", "eletrodoméstico"], "size_m": [0.8, 0.55], "actions": ["appear", "fall", "wobble", "shake", "move", "rotate", "vanish"], "style": "flat-2.5d", "version": 1, "license": "MIT (ShortPipeline)", "source": "engine/objects.js"},
-    {"id": "bracket", "category": "objects/miscellaneous", "tags": ["suporte", "mão francesa", "fixação"], "size_m": [0.9, 0.18], "actions": ["appear", "shake", "vanish"], "style": "flat-2.5d", "version": 1, "license": "MIT (ShortPipeline)", "source": "engine/objects.js"},
-    {"id": "crate", "category": "objects/miscellaneous", "tags": ["caixa", "carga", "madeira", "pacote"], "size_m": [0.7, 0.7], "actions": ["appear", "fall", "move", "rotate", "shake", "wobble", "vanish"], "style": "flat-2.5d", "version": 1, "license": "MIT (ShortPipeline)", "source": "engine/objects.js"},
-    {"id": "ball", "category": "objects/miscellaneous", "tags": ["bola", "esfera", "projétil"], "size_m": [0.24, 0.24], "actions": ["appear", "fall", "move", "rotate", "vanish"], "style": "flat-2.5d", "version": 1, "license": "MIT (ShortPipeline)", "source": "engine/objects.js"},
-    {"id": "flower_pot", "category": "objects/furniture", "tags": ["vaso", "planta", "varanda"], "size_m": [0.35, 0.5], "actions": ["appear", "fall", "wobble", "shake", "vanish"], "style": "flat-2.5d", "version": 1, "license": "MIT (ShortPipeline)", "source": "engine/objects.js"},
-    {"id": "phone", "category": "objects/electronics", "tags": ["celular", "smartphone", "telefone"], "size_m": [0.075, 0.155], "actions": ["appear", "fall", "move", "rotate", "shake", "vanish"], "style": "flat-2.5d", "version": 1, "license": "MIT (ShortPipeline)", "source": "engine/objects.js"},
-    {"id": "car", "category": "objects/vehicles", "tags": ["carro", "veículo", "automóvel", "trânsito"], "size_m": [4.2, 1.45], "actions": ["appear", "move", "shake", "vanish"], "style": "flat-2.5d", "version": 1, "license": "MIT (ShortPipeline)", "source": "engine/objects.js"},
-    {"id": "rock", "category": "objects/miscellaneous", "tags": ["pedra", "rocha", "meteorito"], "size_m": [0.6, 0.45], "actions": ["appear", "fall", "move", "rotate", "shake", "vanish"], "style": "flat-2.5d", "version": 1, "license": "MIT (ShortPipeline)", "source": "engine/objects.js"},
-    {"id": "coin", "category": "objects/miscellaneous", "tags": ["moeda", "dinheiro", "centavo"], "size_m": [0.03, 0.03], "actions": ["appear", "fall", "move", "rotate", "vanish"], "style": "flat-2.5d", "version": 1, "license": "MIT (ShortPipeline)", "source": "engine/objects.js"}
+    {
+      "id": "air_conditioner",
+      "category": "objects/electronics",
+      "tags": [
+        "ar-condicionado",
+        "aparelho",
+        "janela",
+        "eletrodoméstico"
+      ],
+      "size_m": [
+        0.8,
+        0.55
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "wobble",
+        "shake",
+        "move",
+        "rotate",
+        "vanish"
+      ],
+      "style": "flat-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "source": "engine/objects.js"
+    },
+    {
+      "id": "bracket",
+      "category": "objects/miscellaneous",
+      "tags": [
+        "suporte",
+        "mão francesa",
+        "fixação"
+      ],
+      "size_m": [
+        0.9,
+        0.18
+      ],
+      "actions": [
+        "appear",
+        "shake",
+        "vanish"
+      ],
+      "style": "flat-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "source": "engine/objects.js"
+    },
+    {
+      "id": "crate",
+      "category": "objects/miscellaneous",
+      "tags": [
+        "caixa",
+        "carga",
+        "madeira",
+        "pacote"
+      ],
+      "size_m": [
+        0.7,
+        0.7
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "flat-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "source": "engine/objects.js"
+    },
+    {
+      "id": "ball",
+      "category": "objects/miscellaneous",
+      "tags": [
+        "bola",
+        "esfera",
+        "projétil"
+      ],
+      "size_m": [
+        0.24,
+        0.24
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "vanish"
+      ],
+      "style": "flat-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "source": "engine/objects.js"
+    },
+    {
+      "id": "flower_pot",
+      "category": "objects/furniture",
+      "tags": [
+        "vaso",
+        "planta",
+        "varanda"
+      ],
+      "size_m": [
+        0.35,
+        0.5
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "wobble",
+        "shake",
+        "vanish"
+      ],
+      "style": "flat-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "source": "engine/objects.js"
+    },
+    {
+      "id": "phone",
+      "category": "objects/electronics",
+      "tags": [
+        "celular",
+        "smartphone",
+        "telefone"
+      ],
+      "size_m": [
+        0.075,
+        0.155
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "shake",
+        "vanish"
+      ],
+      "style": "flat-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "source": "engine/objects.js"
+    },
+    {
+      "id": "car",
+      "category": "objects/vehicles",
+      "tags": [
+        "carro",
+        "veículo",
+        "automóvel",
+        "trânsito"
+      ],
+      "size_m": [
+        4.2,
+        1.45
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "vanish"
+      ],
+      "style": "flat-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "source": "engine/objects.js"
+    },
+    {
+      "id": "rock",
+      "category": "objects/miscellaneous",
+      "tags": [
+        "pedra",
+        "rocha",
+        "meteorito"
+      ],
+      "size_m": [
+        0.6,
+        0.45
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "shake",
+        "vanish"
+      ],
+      "style": "flat-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "source": "engine/objects.js"
+    },
+    {
+      "id": "coin",
+      "category": "objects/miscellaneous",
+      "tags": [
+        "moeda",
+        "dinheiro",
+        "centavo"
+      ],
+      "size_m": [
+        0.03,
+        0.03
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "vanish"
+      ],
+      "style": "flat-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "source": "engine/objects.js"
+    },
+    {
+      "id": "laptop",
+      "category": "objects/electronics",
+      "tags": [
+        "notebook",
+        "computador",
+        "trabalho"
+      ],
+      "size_m": [
+        0.34,
+        0.24
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/laptop.svg",
+      "tint": [
+        "#4B5563",
+        "#374151"
+      ]
+    },
+    {
+      "id": "tablet",
+      "category": "objects/electronics",
+      "tags": [
+        "tablet",
+        "tela",
+        "ipad"
+      ],
+      "size_m": [
+        0.18,
+        0.25
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/tablet.svg",
+      "tint": [
+        "#1F2937"
+      ]
+    },
+    {
+      "id": "smartwatch",
+      "category": "objects/electronics",
+      "tags": [
+        "relógio inteligente",
+        "pulso",
+        "fitness"
+      ],
+      "size_m": [
+        0.045,
+        0.075
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/smartwatch.svg",
+      "tint": [
+        "#111827"
+      ]
+    },
+    {
+      "id": "headphones",
+      "category": "objects/electronics",
+      "tags": [
+        "fone de ouvido",
+        "música",
+        "headset"
+      ],
+      "size_m": [
+        0.2,
+        0.2
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/headphones.svg",
+      "tint": [
+        "#111827",
+        "#1F2937"
+      ]
+    },
+    {
+      "id": "game_controller",
+      "category": "objects/electronics",
+      "tags": [
+        "controle",
+        "videogame",
+        "jogo"
+      ],
+      "size_m": [
+        0.16,
+        0.1
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/game_controller.svg",
+      "tint": [
+        "#334155",
+        "#1E293B"
+      ]
+    },
+    {
+      "id": "chip",
+      "category": "objects/electronics",
+      "tags": [
+        "processador",
+        "chip",
+        "cpu",
+        "semicondutor"
+      ],
+      "size_m": [
+        0.05,
+        0.05
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/chip.svg",
+      "tint": [
+        "#1F2937"
+      ]
+    },
+    {
+      "id": "battery",
+      "category": "objects/electronics",
+      "tags": [
+        "bateria",
+        "pilha",
+        "energia",
+        "carga"
+      ],
+      "size_m": [
+        0.07,
+        0.14
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/battery.svg",
+      "tint": [
+        "#22C55E"
+      ]
+    },
+    {
+      "id": "router",
+      "category": "objects/electronics",
+      "tags": [
+        "roteador",
+        "wifi",
+        "internet",
+        "rede"
+      ],
+      "size_m": [
+        0.25,
+        0.17
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/router.svg",
+      "tint": [
+        "#F3F4F6",
+        "#D1D5DB"
+      ]
+    },
+    {
+      "id": "server_rack",
+      "category": "objects/electronics",
+      "tags": [
+        "servidor",
+        "data center",
+        "nuvem",
+        "rack"
+      ],
+      "size_m": [
+        0.6,
+        1.9
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/server_rack.svg",
+      "tint": [
+        "#1F2937",
+        "#111827"
+      ]
+    },
+    {
+      "id": "tv",
+      "category": "objects/electronics",
+      "tags": [
+        "televisão",
+        "tv",
+        "tela",
+        "monitor"
+      ],
+      "size_m": [
+        1.2,
+        0.75
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/tv.svg",
+      "tint": [
+        "#111827"
+      ]
+    },
+    {
+      "id": "camera",
+      "category": "objects/electronics",
+      "tags": [
+        "câmera",
+        "fotografia",
+        "foto",
+        "registro"
+      ],
+      "size_m": [
+        0.13,
+        0.09
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/camera.svg",
+      "tint": [
+        "#1F2937",
+        "#111827"
+      ]
+    },
+    {
+      "id": "lightbulb",
+      "category": "objects/electronics",
+      "tags": [
+        "lâmpada",
+        "ideia",
+        "luz",
+        "eletricidade"
+      ],
+      "size_m": [
+        0.07,
+        0.12
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/lightbulb.svg",
+      "tint": [
+        "#FDE047",
+        "#FACC15"
+      ]
+    },
+    {
+      "id": "drone",
+      "category": "objects/electronics",
+      "tags": [
+        "drone",
+        "voo",
+        "câmera aérea"
+      ],
+      "size_m": [
+        0.35,
+        0.12
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "rotate",
+        "shake",
+        "wobble",
+        "fall",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/drone.svg",
+      "tint": [
+        "#E5E7EB",
+        "#9CA3AF"
+      ]
+    },
+    {
+      "id": "robot",
+      "category": "objects/electronics",
+      "tags": [
+        "robô",
+        "inteligência artificial",
+        "ia",
+        "automação"
+      ],
+      "size_m": [
+        0.5,
+        0.9
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/robot.svg",
+      "tint": [
+        "#CBD5E1",
+        "#94A3B8"
+      ]
+    },
+    {
+      "id": "satellite",
+      "category": "objects/electronics",
+      "tags": [
+        "satélite",
+        "espaço",
+        "órbita",
+        "antena"
+      ],
+      "size_m": [
+        3.2,
+        1.6
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "rotate",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/satellite.svg",
+      "tint": [
+        "#D4A017"
+      ]
+    },
+    {
+      "id": "usb_stick",
+      "category": "objects/electronics",
+      "tags": [
+        "pendrive",
+        "usb",
+        "dados",
+        "arquivo"
+      ],
+      "size_m": [
+        0.06,
+        0.02
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/usb_stick.svg",
+      "tint": [
+        "#EF4444",
+        "#B91C1C"
+      ]
+    },
+    {
+      "id": "skull",
+      "category": "objects/mystery",
+      "tags": [
+        "caveira",
+        "crânio",
+        "morte",
+        "osso"
+      ],
+      "size_m": [
+        0.18,
+        0.2
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/skull.svg",
+      "tint": [
+        "#E7E5E4",
+        "#D6D3D1"
+      ]
+    },
+    {
+      "id": "candle",
+      "category": "objects/mystery",
+      "tags": [
+        "vela",
+        "chama",
+        "ritual",
+        "escuro"
+      ],
+      "size_m": [
+        0.06,
+        0.18
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "fall",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/candle.svg",
+      "tint": [
+        "#F5F5F4",
+        "#D6D3D1"
+      ]
+    },
+    {
+      "id": "ghost",
+      "category": "objects/mystery",
+      "tags": [
+        "fantasma",
+        "assombração",
+        "espírito",
+        "terror"
+      ],
+      "size_m": [
+        0.7,
+        0.9
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "wobble",
+        "shake",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/ghost.svg",
+      "tint": [
+        "#F8FAFC",
+        "#E2E8F0"
+      ]
+    },
+    {
+      "id": "gravestone",
+      "category": "objects/mystery",
+      "tags": [
+        "lápide",
+        "túmulo",
+        "cemitério",
+        "morte"
+      ],
+      "size_m": [
+        0.6,
+        0.9
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/gravestone.svg",
+      "tint": [
+        "#78716C",
+        "#57534E"
+      ]
+    },
+    {
+      "id": "coffin",
+      "category": "objects/mystery",
+      "tags": [
+        "caixão",
+        "funeral",
+        "vampiro",
+        "morte"
+      ],
+      "size_m": [
+        0.65,
+        1.9
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/coffin.svg",
+      "tint": [
+        "#5B3A29",
+        "#3F2A1E"
+      ]
+    },
+    {
+      "id": "lantern",
+      "category": "objects/mystery",
+      "tags": [
+        "lampião",
+        "lanterna",
+        "luz",
+        "noite"
+      ],
+      "size_m": [
+        0.2,
+        0.35
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/lantern.svg",
+      "tint": [
+        "#1F2937",
+        "#111827"
+      ]
+    },
+    {
+      "id": "old_key",
+      "category": "objects/mystery",
+      "tags": [
+        "chave",
+        "chave antiga",
+        "segredo",
+        "porta"
+      ],
+      "size_m": [
+        0.12,
+        0.05
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/old_key.svg",
+      "tint": [
+        "#D4A017",
+        "#A16207"
+      ]
+    },
+    {
+      "id": "old_book",
+      "category": "objects/mystery",
+      "tags": [
+        "livro",
+        "grimório",
+        "diário",
+        "história"
+      ],
+      "size_m": [
+        0.17,
+        0.24
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/old_book.svg",
+      "tint": [
+        "#7F1D1D",
+        "#5F1414"
+      ]
+    },
+    {
+      "id": "bat",
+      "category": "objects/mystery",
+      "tags": [
+        "morcego",
+        "noite",
+        "caverna",
+        "vampiro"
+      ],
+      "size_m": [
+        0.3,
+        0.15
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "wobble",
+        "shake",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/bat.svg",
+      "tint": [
+        "#1F2937",
+        "#111827"
+      ]
+    },
+    {
+      "id": "crow",
+      "category": "objects/nature",
+      "tags": [
+        "corvo",
+        "pássaro",
+        "ave",
+        "mau presságio"
+      ],
+      "size_m": [
+        0.4,
+        0.3
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "wobble",
+        "shake",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/crow.svg",
+      "tint": [
+        "#1F2937",
+        "#111827"
+      ]
+    },
+    {
+      "id": "door",
+      "category": "objects/furniture",
+      "tags": [
+        "porta",
+        "entrada",
+        "passagem",
+        "casa"
+      ],
+      "size_m": [
+        0.9,
+        2.1
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/door.svg",
+      "tint": [
+        "#7C4A2D",
+        "#5B3520"
+      ]
+    },
+    {
+      "id": "treasure_chest",
+      "category": "objects/mystery",
+      "tags": [
+        "baú",
+        "tesouro",
+        "pirata",
+        "segredo"
+      ],
+      "size_m": [
+        0.8,
+        0.6
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/treasure_chest.svg",
+      "tint": [
+        "#8B5A2B",
+        "#6B4220"
+      ]
+    },
+    {
+      "id": "hourglass",
+      "category": "objects/mystery",
+      "tags": [
+        "ampulheta",
+        "tempo",
+        "prazo",
+        "espera"
+      ],
+      "size_m": [
+        0.12,
+        0.22
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/hourglass.svg",
+      "tint": [
+        "#7C4A2D",
+        "#5B3520"
+      ]
+    },
+    {
+      "id": "magnifier",
+      "category": "objects/mystery",
+      "tags": [
+        "lupa",
+        "investigação",
+        "detalhe",
+        "pesquisa"
+      ],
+      "size_m": [
+        0.2,
+        0.28
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/magnifier.svg",
+      "tint": [
+        "#1F2937",
+        "#111827"
+      ]
+    },
+    {
+      "id": "money_bag",
+      "category": "objects/money",
+      "tags": [
+        "saco de dinheiro",
+        "riqueza",
+        "lucro",
+        "prêmio"
+      ],
+      "size_m": [
+        0.35,
+        0.4
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/money_bag.svg",
+      "tint": [
+        "#C8A36A",
+        "#A8834A"
+      ]
+    },
+    {
+      "id": "banknote",
+      "category": "objects/money",
+      "tags": [
+        "dinheiro",
+        "nota",
+        "cédula",
+        "pagamento"
+      ],
+      "size_m": [
+        0.16,
+        0.07
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/banknote.svg",
+      "tint": [
+        "#4ADE80",
+        "#16A34A"
+      ]
+    },
+    {
+      "id": "gold_bars",
+      "category": "objects/money",
+      "tags": [
+        "barras de ouro",
+        "ouro",
+        "tesouro",
+        "investimento"
+      ],
+      "size_m": [
+        0.5,
+        0.25
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/gold_bars.svg",
+      "tint": [
+        "#FACC15",
+        "#CA8A04",
+        "#FDE68A"
+      ]
+    },
+    {
+      "id": "credit_card",
+      "category": "objects/money",
+      "tags": [
+        "cartão de crédito",
+        "pagamento",
+        "banco",
+        "compra"
+      ],
+      "size_m": [
+        0.086,
+        0.054
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/credit_card.svg",
+      "tint": [
+        "#1D4ED8",
+        "#1E3A8A"
+      ]
+    },
+    {
+      "id": "trophy",
+      "category": "objects/money",
+      "tags": [
+        "troféu",
+        "vitória",
+        "campeão",
+        "prêmio"
+      ],
+      "size_m": [
+        0.25,
+        0.35
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/trophy.svg",
+      "tint": [
+        "#FACC15",
+        "#CA8A04",
+        "#FDE68A"
+      ]
+    },
+    {
+      "id": "medal",
+      "category": "objects/money",
+      "tags": [
+        "medalha",
+        "primeiro lugar",
+        "conquista"
+      ],
+      "size_m": [
+        0.1,
+        0.17
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/medal.svg",
+      "tint": [
+        "#FACC15",
+        "#CA8A04"
+      ]
+    },
+    {
+      "id": "clock",
+      "category": "objects/furniture",
+      "tags": [
+        "relógio de parede",
+        "hora",
+        "tempo",
+        "atraso"
+      ],
+      "size_m": [
+        0.35,
+        0.35
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/clock.svg",
+      "tint": [
+        "#F97316",
+        "#C2410C"
+      ]
+    },
+    {
+      "id": "alarm_clock",
+      "category": "objects/furniture",
+      "tags": [
+        "despertador",
+        "acordar",
+        "manhã",
+        "alarme"
+      ],
+      "size_m": [
+        0.15,
+        0.16
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/alarm_clock.svg",
+      "tint": [
+        "#EF4444",
+        "#B91C1C"
+      ]
+    },
+    {
+      "id": "envelope",
+      "category": "objects/miscellaneous",
+      "tags": [
+        "carta",
+        "e-mail",
+        "mensagem",
+        "correio"
+      ],
+      "size_m": [
+        0.22,
+        0.14
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/envelope.svg",
+      "tint": [
+        "#F5F5F4",
+        "#E7E5E4",
+        "#FFFFFF"
+      ]
+    },
+    {
+      "id": "gift",
+      "category": "objects/miscellaneous",
+      "tags": [
+        "presente",
+        "caixa",
+        "surpresa",
+        "aniversário"
+      ],
+      "size_m": [
+        0.35,
+        0.38
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/gift.svg",
+      "tint": [
+        "#EC4899",
+        "#BE185D"
+      ]
+    },
+    {
+      "id": "suitcase",
+      "category": "objects/miscellaneous",
+      "tags": [
+        "mala",
+        "viagem",
+        "bagagem",
+        "mudança"
+      ],
+      "size_m": [
+        0.45,
+        0.65
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/suitcase.svg",
+      "tint": [
+        "#0EA5E9",
+        "#0369A1"
+      ]
+    },
+    {
+      "id": "chair",
+      "category": "objects/furniture",
+      "tags": [
+        "cadeira",
+        "sala",
+        "assento"
+      ],
+      "size_m": [
+        0.5,
+        0.9
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/chair.svg",
+      "tint": [
+        "#B45309",
+        "#92400E"
+      ]
+    },
+    {
+      "id": "table",
+      "category": "objects/furniture",
+      "tags": [
+        "mesa",
+        "escritório",
+        "cozinha"
+      ],
+      "size_m": [
+        1.2,
+        0.75
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/table.svg",
+      "tint": [
+        "#B45309",
+        "#92400E"
+      ]
+    },
+    {
+      "id": "coffee_cup",
+      "category": "objects/food",
+      "tags": [
+        "café",
+        "xícara",
+        "caneca",
+        "manhã"
+      ],
+      "size_m": [
+        0.09,
+        0.11
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/coffee_cup.svg",
+      "tint": [
+        "#F97316",
+        "#C2410C"
+      ]
+    },
+    {
+      "id": "burger",
+      "category": "objects/food",
+      "tags": [
+        "hambúrguer",
+        "lanche",
+        "comida",
+        "fast food"
+      ],
+      "size_m": [
+        0.13,
+        0.11
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/burger.svg",
+      "tint": [
+        "#F59E0B",
+        "#D97706"
+      ]
+    },
+    {
+      "id": "pizza_slice",
+      "category": "objects/food",
+      "tags": [
+        "pizza",
+        "fatia",
+        "comida"
+      ],
+      "size_m": [
+        0.2,
+        0.22
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/pizza_slice.svg",
+      "tint": [
+        "#FACC15"
+      ]
+    },
+    {
+      "id": "pill_bottle",
+      "category": "objects/health",
+      "tags": [
+        "remédio",
+        "frasco",
+        "saúde",
+        "farmácia"
+      ],
+      "size_m": [
+        0.07,
+        0.12
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/pill_bottle.svg",
+      "tint": [
+        "#F97316",
+        "#C2410C"
+      ]
+    },
+    {
+      "id": "traffic_cone",
+      "category": "objects/street",
+      "tags": [
+        "cone",
+        "obra",
+        "trânsito",
+        "aviso"
+      ],
+      "size_m": [
+        0.35,
+        0.5
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/traffic_cone.svg",
+      "tint": [
+        "#F97316",
+        "#C2410C"
+      ]
+    },
+    {
+      "id": "warning_sign",
+      "category": "objects/street",
+      "tags": [
+        "placa de aviso",
+        "perigo",
+        "atenção",
+        "alerta"
+      ],
+      "size_m": [
+        0.7,
+        0.62
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/warning_sign.svg",
+      "tint": [
+        "#FACC15"
+      ]
+    },
+    {
+      "id": "bicycle",
+      "category": "objects/vehicles",
+      "tags": [
+        "bicicleta",
+        "bike",
+        "pedal",
+        "exercício"
+      ],
+      "size_m": [
+        1.7,
+        1.0
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/bicycle.svg",
+      "tint": [
+        "#EF4444"
+      ]
+    },
+    {
+      "id": "rocket",
+      "category": "objects/vehicles",
+      "tags": [
+        "foguete",
+        "lançamento",
+        "espaço",
+        "crescimento"
+      ],
+      "size_m": [
+        0.4,
+        1.0
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "rotate",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/rocket.svg",
+      "tint": [
+        "#F8FAFC",
+        "#CBD5E1"
+      ]
+    },
+    {
+      "id": "tree",
+      "category": "objects/nature",
+      "tags": [
+        "árvore",
+        "natureza",
+        "floresta"
+      ],
+      "size_m": [
+        3.0,
+        5.0
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/tree.svg",
+      "tint": [
+        "#22C55E",
+        "#15803D",
+        "#4ADE80"
+      ]
+    },
+    {
+      "id": "pine_tree",
+      "category": "objects/nature",
+      "tags": [
+        "pinheiro",
+        "floresta",
+        "mata",
+        "inverno"
+      ],
+      "size_m": [
+        2.4,
+        5.0
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/pine_tree.svg",
+      "tint": [
+        "#166534",
+        "#14532D"
+      ]
+    },
+    {
+      "id": "cactus",
+      "category": "objects/nature",
+      "tags": [
+        "cacto",
+        "deserto",
+        "seca",
+        "calor"
+      ],
+      "size_m": [
+        0.6,
+        1.2
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/cactus.svg",
+      "tint": [
+        "#16A34A",
+        "#15803D"
+      ]
+    },
+    {
+      "id": "flower",
+      "category": "objects/nature",
+      "tags": [
+        "flor",
+        "jardim",
+        "primavera"
+      ],
+      "size_m": [
+        0.25,
+        0.5
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/flower.svg",
+      "tint": [
+        "#EC4899",
+        "#BE185D"
+      ]
+    },
+    {
+      "id": "campfire",
+      "category": "objects/nature",
+      "tags": [
+        "fogueira",
+        "fogo",
+        "acampamento",
+        "chama"
+      ],
+      "size_m": [
+        0.6,
+        0.7
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/campfire.svg",
+      "tint": [
+        "#F97316"
+      ]
+    },
+    {
+      "id": "cloud",
+      "category": "objects/nature",
+      "tags": [
+        "nuvem",
+        "céu",
+        "tempo",
+        "chuva"
+      ],
+      "size_m": [
+        3.0,
+        1.6
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/cloud.svg",
+      "tint": [
+        "#F8FAFC",
+        "#E2E8F0"
+      ]
+    },
+    {
+      "id": "sun",
+      "category": "objects/nature",
+      "tags": [
+        "sol",
+        "calor",
+        "verão",
+        "dia"
+      ],
+      "size_m": [
+        1.5,
+        1.5
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "rotate",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/sun.svg",
+      "tint": [
+        "#FACC15",
+        "#F59E0B"
+      ]
+    },
+    {
+      "id": "moon",
+      "category": "objects/nature",
+      "tags": [
+        "lua",
+        "noite",
+        "lua cheia",
+        "céu"
+      ],
+      "size_m": [
+        1.2,
+        1.2
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/moon.svg",
+      "tint": [
+        "#E5E7EB",
+        "#9CA3AF"
+      ]
+    },
+    {
+      "id": "dog",
+      "category": "objects/animals",
+      "tags": [
+        "cachorro",
+        "cão",
+        "pet",
+        "animal"
+      ],
+      "size_m": [
+        0.8,
+        0.6
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/dog.svg",
+      "tint": [
+        "#D97706",
+        "#B45309"
+      ]
+    },
+    {
+      "id": "cat",
+      "category": "objects/animals",
+      "tags": [
+        "gato",
+        "felino",
+        "pet",
+        "animal"
+      ],
+      "size_m": [
+        0.45,
+        0.45
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/cat.svg",
+      "tint": [
+        "#6B7280",
+        "#4B5563"
+      ]
+    },
+    {
+      "id": "heart",
+      "category": "objects/icons",
+      "tags": [
+        "coração",
+        "amor",
+        "curtida",
+        "saúde"
+      ],
+      "size_m": [
+        0.3,
+        0.27
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/heart.svg",
+      "tint": [
+        "#EF4444",
+        "#B91C1C"
+      ]
+    },
+    {
+      "id": "star",
+      "category": "objects/icons",
+      "tags": [
+        "estrela",
+        "favorito",
+        "destaque",
+        "avaliação"
+      ],
+      "size_m": [
+        0.3,
+        0.29
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/star.svg",
+      "tint": [
+        "#FACC15",
+        "#EAB308"
+      ]
+    },
+    {
+      "id": "map_pin",
+      "category": "objects/icons",
+      "tags": [
+        "localização",
+        "mapa",
+        "lugar",
+        "gps"
+      ],
+      "size_m": [
+        0.3,
+        0.42
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/map_pin.svg",
+      "tint": [
+        "#EF4444",
+        "#B91C1C"
+      ]
+    },
+    {
+      "id": "padlock",
+      "category": "objects/icons",
+      "tags": [
+        "cadeado",
+        "segurança",
+        "senha",
+        "bloqueado"
+      ],
+      "size_m": [
+        0.08,
+        0.1
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/padlock.svg",
+      "tint": [
+        "#F59E0B",
+        "#D97706"
+      ]
+    },
+    {
+      "id": "check_badge",
+      "category": "objects/icons",
+      "tags": [
+        "certo",
+        "verdade",
+        "aprovado",
+        "confirmado"
+      ],
+      "size_m": [
+        0.3,
+        0.3
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/check_badge.svg",
+      "tint": [
+        "#22C55E",
+        "#15803D"
+      ]
+    },
+    {
+      "id": "cross_badge",
+      "category": "objects/icons",
+      "tags": [
+        "errado",
+        "mentira",
+        "falso",
+        "proibido"
+      ],
+      "size_m": [
+        0.3,
+        0.3
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/cross_badge.svg",
+      "tint": [
+        "#EF4444",
+        "#B91C1C"
+      ]
+    },
+    {
+      "id": "question_mark",
+      "category": "objects/icons",
+      "tags": [
+        "pergunta",
+        "dúvida",
+        "mistério",
+        "curiosidade"
+      ],
+      "size_m": [
+        0.24,
+        0.4
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/question_mark.svg",
+      "tint": [
+        "#8B5CF6",
+        "#6D28D9"
+      ]
+    },
+    {
+      "id": "exclamation",
+      "category": "objects/icons",
+      "tags": [
+        "exclamação",
+        "atenção",
+        "importante",
+        "alerta"
+      ],
+      "size_m": [
+        0.12,
+        0.4
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/exclamation.svg",
+      "tint": [
+        "#F97316",
+        "#C2410C"
+      ]
+    },
+    {
+      "id": "globe",
+      "category": "objects/icons",
+      "tags": [
+        "globo",
+        "mundo",
+        "terra",
+        "planeta"
+      ],
+      "size_m": [
+        0.4,
+        0.4
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/globe.svg",
+      "tint": [
+        "#3B82F6"
+      ]
+    },
+    {
+      "id": "bomb",
+      "category": "objects/icons",
+      "tags": [
+        "bomba",
+        "explosão",
+        "perigo",
+        "notícia bombástica"
+      ],
+      "size_m": [
+        0.3,
+        0.34
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/bomb.svg",
+      "tint": [
+        "#1F2937",
+        "#111827"
+      ]
+    },
+    {
+      "id": "fire",
+      "category": "objects/icons",
+      "tags": [
+        "fogo",
+        "chama",
+        "em alta",
+        "viral"
+      ],
+      "size_m": [
+        0.3,
+        0.42
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/fire.svg",
+      "tint": [
+        "#F97316"
+      ]
+    },
+    {
+      "id": "lightning",
+      "category": "objects/icons",
+      "tags": [
+        "raio",
+        "energia",
+        "rápido",
+        "tempestade"
+      ],
+      "size_m": [
+        0.24,
+        0.4
+      ],
+      "actions": [
+        "appear",
+        "fall",
+        "move",
+        "rotate",
+        "turn",
+        "shake",
+        "wobble",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/lightning.svg",
+      "tint": [
+        "#FACC15",
+        "#EAB308"
+      ]
+    },
+    {
+      "id": "speech_bubble",
+      "category": "objects/icons",
+      "tags": [
+        "balão de fala",
+        "conversa",
+        "comentário",
+        "mensagem"
+      ],
+      "size_m": [
+        0.5,
+        0.42
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/speech_bubble.svg",
+      "tint": [
+        "#F8FAFC",
+        "#E2E8F0"
+      ]
+    },
+    {
+      "id": "house",
+      "category": "objects/buildings",
+      "tags": [
+        "casa",
+        "lar",
+        "imóvel",
+        "moradia"
+      ],
+      "size_m": [
+        6.0,
+        5.2
+      ],
+      "actions": [
+        "appear",
+        "move",
+        "shake",
+        "wobble",
+        "turn",
+        "vanish"
+      ],
+      "style": "svg-2.5d",
+      "version": 1,
+      "license": "MIT (ShortPipeline)",
+      "svg": "svg/house.svg",
+      "tint": [
+        "#F5E1C8",
+        "#E2C9A8"
+      ]
+    }
   ],
   "characters": {
-    "rig": "person", "pivots": ["neck", "shoulder", "elbow", "hip", "knee"],
-    "actions": ["walk", "run", "idle", "reaction", "look_up", "use_phone", "point", "talk", "shrug", "expression"],
-    "reaction_styles": ["surprised", "jump_back", "cover"],
-    "expressions": ["neutral", "smile", "surprised", "scared", "worried"],
-    "hair_styles": ["short", "long", "curly", "bun", "bald", "cap"],
-    "accessories": ["glasses", "cap", "headphones", "backpack"], "builds": ["slim", "regular", "broad"]
+    "rig": "person",
+    "pivots": [
+      "neck",
+      "shoulder",
+      "elbow",
+      "hip",
+      "knee"
+    ],
+    "actions": [
+      "walk",
+      "run",
+      "idle",
+      "reaction",
+      "look_up",
+      "use_phone",
+      "point",
+      "talk",
+      "shrug",
+      "expression"
+    ],
+    "reaction_styles": [
+      "surprised",
+      "jump_back",
+      "cover"
+    ],
+    "expressions": [
+      "neutral",
+      "smile",
+      "surprised",
+      "scared",
+      "worried"
+    ],
+    "hair_styles": [
+      "short",
+      "long",
+      "curly",
+      "bun",
+      "bald",
+      "cap"
+    ],
+    "accessories": [
+      "glasses",
+      "cap",
+      "headphones",
+      "backpack"
+    ],
+    "builds": [
+      "slim",
+      "regular",
+      "broad"
+    ]
   },
   "environments": [
-    {"id": "city", "tags": ["rua", "prédios", "calçada", "cidade"], "params": ["time_of_day", "hero_building", "lamps", "trees", "foreground"]},
-    {"id": "nature", "tags": ["campo", "colinas", "árvores", "parque"], "params": ["time_of_day", "trees", "foreground"]},
-    {"id": "room", "tags": ["casa", "sala", "interior", "escritório"], "params": ["wall", "floor", "window_x"]},
-    {"id": "studio", "tags": ["fundo neutro", "explicação", "números"], "params": ["color"]}
+    {
+      "id": "city",
+      "tags": [
+        "rua",
+        "prédios",
+        "calçada",
+        "cidade"
+      ],
+      "params": [
+        "time_of_day",
+        "hero_building",
+        "lamps",
+        "trees",
+        "foreground"
+      ]
+    },
+    {
+      "id": "nature",
+      "tags": [
+        "campo",
+        "colinas",
+        "árvores",
+        "parque"
+      ],
+      "params": [
+        "time_of_day",
+        "trees",
+        "foreground"
+      ]
+    },
+    {
+      "id": "room",
+      "tags": [
+        "casa",
+        "sala",
+        "interior",
+        "escritório"
+      ],
+      "params": [
+        "wall",
+        "floor",
+        "window_x"
+      ]
+    },
+    {
+      "id": "studio",
+      "tags": [
+        "fundo neutro",
+        "explicação",
+        "números"
+      ],
+      "params": [
+        "color"
+      ]
+    }
   ],
-  "camera": ["cut", "pan", "zoom", "focus", "follow", "shake", "roll"],
-  "overlays": ["speed", "distance", "timer", "counter", "callout", "highlight", "arrow", "title", "bars"],
-  "effects": ["impact", "dust", "smoke", "speed_lines", "light", "flash", "wind", "rain"],
-  "transitions": ["cut", "fade", "whip", "zoom", "slide"]
+  "camera": [
+    "cut",
+    "pan",
+    "zoom",
+    "focus",
+    "follow",
+    "shake",
+    "roll"
+  ],
+  "overlays": [
+    "speed",
+    "distance",
+    "timer",
+    "counter",
+    "callout",
+    "highlight",
+    "arrow",
+    "title",
+    "bars"
+  ],
+  "effects": [
+    "impact",
+    "dust",
+    "smoke",
+    "speed_lines",
+    "light",
+    "flash",
+    "wind",
+    "rain"
+  ],
+  "transitions": [
+    "cut",
+    "fade",
+    "whip",
+    "zoom",
+    "slide"
+  ]
 }

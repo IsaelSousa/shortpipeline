@@ -3,7 +3,7 @@
 // cena selecionada na timeline; volta a 0 ao abrir outro job (pageJob)
 let timelineScene = 0;
 
-async function renderTimeline(body, job, load, initialScene = timelineScene) {
+async function renderTimeline(body, job, load, initialScene = timelineScene, seekTime = null) {
   stopTimelineAudio?.();
   body.innerHTML = `<div class="card-body"><div class="skeleton" style="height:260px"></div></div>`;
   const loading = body.firstElementChild;
@@ -35,6 +35,16 @@ async function renderTimeline(body, job, load, initialScene = timelineScene) {
   let soloAudio = null;
   let soloUrl = null;
   let videoEl = $("#mainVideo");
+  const tlPlugins = PLUGINS.call("createTimelinePlugin", {
+    tl,
+    job,
+    body,
+    getTime: () => currentTime,
+    isPlaying: () => isPlaying,
+    pause: () => pausePlayback(),
+    seekTo: (t) => seekTo(t),
+    rerender: (idx, t = null) => renderTimeline(body, job, load, idx, t),
+  }).filter(Boolean);
 
   // se o player não carregar o arquivo (proxy, pedido parcial), baixa inteiro e toca da memória
   function trackAudio(url) {
@@ -57,6 +67,7 @@ async function renderTimeline(body, job, load, initialScene = timelineScene) {
     if (audioNarration) { audioNarration.pause(); audioNarration = null; }
     if (audioSfx) { audioSfx.pause(); audioSfx = null; }
     if (playTimer) { cancelAnimationFrame(playTimer); playTimer = null; }
+    for (const plugin of tlPlugins) plugin.cleanup?.();
     if (stopTimelineAudio === cleanupAudio) stopTimelineAudio = null;
   }
   stopTimelineAudio = cleanupAudio;
@@ -673,6 +684,8 @@ async function renderTimeline(body, job, load, initialScene = timelineScene) {
           </div>
         </div>
 
+        ${tlPlugins.map((plugin) => plugin.inspectorHtml?.(sc) || "").join("")}
+
         ${direction.length ? `
           <dl class="kv" aria-label="Direção da cena">
             ${direction.map(([label, value]) => `<dt>${label}</dt><dd>${esc(value)}</dd>`).join("")}
@@ -730,6 +743,20 @@ async function renderTimeline(body, job, load, initialScene = timelineScene) {
             </div>
           </details>` : ""}
 
+        ${tl.looks?.enabled && sc.look ? `<div class="fields two">
+          <label class="field"><span>Câmera da cena</span>
+            <select id="tlInspLook">${[...new Set([...(tl.looks.allowed || []), sc.look])].map((id) => {
+              const info = (META.looks || []).find((l) => l.id === id);
+              return `<option value="${esc(id)}" ${id === sc.look ? "selected" : ""}>${esc(info?.label || id)}</option>`;
+            }).join("")}</select>
+            <span class="hint">${esc((META.looks || []).find((l) => l.id === sc.look)?.hint || "")} O render aplica na hora; regere a imagem para o prompt seguir a nova câmera.</span>
+          </label>
+          ${sc.location || sc.media?.stock ? `<div class="row wrap" style="gap:8px;align-self:center">
+            ${sc.location ? `<span class="tag">${icon("image", "sm")}Lugar fixo: ${esc(sc.location)}</span>` : ""}
+            ${sc.media?.stock ? `<span class="tag">${icon("image", "sm")}Material real</span>` : ""}
+          </div>` : ""}
+        </div>` : ""}
+
         <div class="fields two">
           <label class="field">
             <span>Prompt da Imagem</span>
@@ -756,6 +783,12 @@ async function renderTimeline(body, job, load, initialScene = timelineScene) {
         ` : ""}
       </div>
     `;
+
+    const lookSelect = $("#tlInspLook");
+    if (lookSelect) lookSelect.onchange = () => act(async () => {
+      await api(`/api/jobs/${job.id}/scenes/${sc.index}/visuals`, {method: "PUT", body: {look: lookSelect.value}});
+      await renderTimeline(body, job, load, sc.index);
+    }, "Câmera aplicada no próximo render");
 
     $("#tlRegenImg").onclick = () => {
       const prompt = $("#tlInspPrompt").value;
@@ -799,6 +832,8 @@ async function renderTimeline(body, job, load, initialScene = timelineScene) {
     if ($("#tlPlaySolo") && sc.audio_url) {
       $("#tlPlaySolo").onclick = () => playSolo(sc.audio_url);
     }
+
+    for (const plugin of tlPlugins) plugin.bindInspector?.(sc);
 
     const motionForm = $("#tlMotionForm");
     if (motionForm) {
@@ -899,7 +934,7 @@ async function renderTimeline(body, job, load, initialScene = timelineScene) {
     if (covSec > 0 && currentTime < covSec && tl.cover?.image_url) {
       if (plpImg) plpImg.src = tl.cover.image_url;
     } else {
-      const activeSc = tl.scenes.find((s) => currentTime >= s.start + covSec && currentTime <= s.end + covSec) || tl.scenes[selectedIdx];
+      const activeSc = tl.scenes.find((sc) => currentTime >= sc.start && currentTime < sc.end) || tl.scenes[selectedIdx];
       if (activeSc && plpImg && activeSc.image_url) {
         plpImg.src = activeSc.image_url;
       }
@@ -907,6 +942,7 @@ async function renderTimeline(body, job, load, initialScene = timelineScene) {
 
     const activeCap = (tl.captions || []).find((c) => currentTime >= c.start && currentTime <= c.end);
     if (plpCaption) plpCaption.textContent = activeCap ? activeCap.text : "";
+    for (const plugin of tlPlugins) plugin.onTimeUpdate?.(currentTime, isPlaying);
 
     if (plpMeter && tl.meter) {
       plpMeter.style.display = currentTime >= tl.meter.start ? "flex" : "none";
@@ -976,10 +1012,13 @@ async function renderTimeline(body, job, load, initialScene = timelineScene) {
     if (audioNarration) audioNarration.pause();
     if (audioSfx) audioSfx.pause();
     if (videoEl) videoEl.pause();
+    for (const plugin of tlPlugins) plugin.onPause?.();
   }
 
   updateScale();
   selectScene(Math.min(initialScene, tl.scenes.length - 1));
+  if (seekTime != null) seekTo(seekTime);
+  else for (const plugin of tlPlugins) plugin.onTimeUpdate?.(currentTime, isPlaying);
 
   $("#tlPlayBtn").onclick = togglePlay;
   $("#tlStopBtn").onclick = () => { pausePlayback(); seekTo(0); };

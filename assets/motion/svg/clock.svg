@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="400" height="400">
+<circle cx="100" cy="100" r="96" fill="#F97316"/>
+<circle cx="100" cy="100" r="96" fill="#C2410C" opacity=".35" transform="translate(4 4)"/>
+<circle cx="100" cy="100" r="80" fill="#FFFBF5"/>
+<g fill="#1F2937"><rect x="96" y="26" width="8" height="18" rx="3" transform="rotate(0 100 100)"/><rect x="96" y="26" width="8" height="18" rx="3" transform="rotate(30 100 100)"/><rect x="96" y="26" width="8" height="18" rx="3" transform="rotate(60 100 100)"/><rect x="96" y="26" width="8" height="18" rx="3" transform="rotate(90 100 100)"/><rect x="96" y="26" width="8" height="18" rx="3" transform="rotate(120 100 100)"/><rect x="96" y="26" width="8" height="18" rx="3" transform="rotate(150 100 100)"/><rect x="96" y="26" width="8" height="18" rx="3" transform="rotate(180 100 100)"/><rect x="96" y="26" width="8" height="18" rx="3" transform="rotate(210 100 100)"/><rect x="96" y="26" width="8" height="18" rx="3" transform="rotate(240 100 100)"/><rect x="96" y="26" width="8" height="18" rx="3" transform="rotate(270 100 100)"/><rect x="96" y="26" width="8" height="18" rx="3" transform="rotate(300 100 100)"/><rect x="96" y="26" width="8" height="18" rx="3" transform="rotate(330 100 100)"/></g>
+<path d="M100 100V52" stroke="#1F2937" stroke-width="9" stroke-linecap="round"/>
+<path d="M100 100l38 22" stroke="#1F2937" stroke-width="7" stroke-linecap="round"/>
+<path d="M100 100 70 150" stroke="#EF4444" stroke-width="3" stroke-linecap="round"/>
+<circle cx="100" cy="100" r="8" fill="#1F2937"/>
+</svg>

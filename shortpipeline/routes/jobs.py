@@ -319,10 +319,14 @@ async def regenerate_image(job_id: str, index: int, body: dict = Body(default={}
     idir = config.JOBS_DIR / job_id / "images"
     for p in idir.glob(f"{index:02d}.*"):
         p.unlink()
+    script = job["data"]["script"]
+    scene = script["scenes"][index]
     if body.get("image_prompt"):
-        script = job["data"]["script"]
-        script["scenes"][index]["image_prompt"] = body["image_prompt"]
-        db.update_job(job_id, data={"script": script})
+        scene["image_prompt"] = body["image_prompt"]
+    if (scene.get("media") or {}).get("stock"):  # pediu imagem nova: sai o material do banco
+        scene.pop("media")
+        scene["source"] = "ai"
+    db.update_job(job_id, data={"script": script})
     db.update_job(job_id, data={"approved": False})
     db.reset_from(job_id, "imagens")
     db.log(job_id, f"Regerando imagem {index + 1}")

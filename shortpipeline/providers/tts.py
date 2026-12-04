@@ -8,7 +8,7 @@ from pathlib import Path
 
 import httpx
 
-from . import ProviderError
+from . import ProviderError, ai33
 
 Word = dict  # {"text": str, "start": float, "end": float}
 
@@ -170,7 +170,7 @@ async def _elevenlabs(text: str, dest: Path, opts: dict, providers_cfg: dict) ->
     return words
 
 
-PROVIDERS = {"edge": _edge, "elevenlabs": _elevenlabs}
+PROVIDERS = {"edge": _edge, "elevenlabs": _elevenlabs, "ai33": ai33.narrate}
 
 
 TAG_RE = re.compile(r"\[[^\]\n]{1,40}\]")
@@ -182,7 +182,8 @@ def strip_tags(text: str) -> str:
 
 
 def supports_tags(opts: dict) -> bool:
-    return opts.get("provider") == "elevenlabs" and (opts.get("model") or "").startswith("eleven_v3")
+    # a AI33.PRO repassa ao ElevenLabs: com eleven_v3 as marcações de emoção também funcionam
+    return opts.get("provider") in ("elevenlabs", "ai33") and (opts.get("model") or "").startswith("eleven_v3")
 
 
 def _drop_tag_words(words: list[Word]) -> list[Word]:

@@ -25,6 +25,20 @@ async function renderAnimation(body, job, load) {
   const btn = $("#animRender", body);
   if (btn) btn.onclick = () => act(async () => { await api(`/api/jobs/${job.id}/start-render`, { method: "POST" }); load(true); }, "Renderizando a animação");
   const box = $("#animScenes", body);
+  if (d.scene3d && !d.storyboard) {
+    let proj;
+    try { proj = await (await fetch(fileUrl(job, "scene3d/project.json") + `?v=${d.scene3d.saved_at || ""}`)).json(); }
+    catch (e) { box.innerHTML = `<p class="small muted">${esc(e.message)}</p>`; return; }
+    if (!box.isConnected) return;
+    box.innerHTML = `<div class="stack" style="gap:8px">${(proj.cenas || []).map((s, i) => `<div class="card" style="padding:10px 12px">
+      <div class="row" style="gap:8px;align-items:center"><b>${i + 1}. ${esc(s.id)}</b><span class="small muted">${Number(s.duracao || 0).toFixed(1)} s · set ${esc(s.set || "-")} · luz ${esc(s.luz || "-")}</span></div>
+      <div class="small muted" style="margin-top:4px">
+        ${(s.personagens || []).length ? `Personagens: ${s.personagens.map((p) => `${esc(p.id)} (${esc(p.marca || "pos")})`).join(" · ")}<br>` : ""}
+        ${(s.objetos || []).length ? `Objetos: ${s.objetos.map((o) => esc(o.modelo || o.id)).join(" · ")}<br>` : ""}
+        Câmeras: ${(s.cameras || []).map((c) => esc(`${c.preset || "livre"}:${c.movimento || "fixa"}`)).join(", ") || "fixa"}
+      </div></div>`).join("")}</div>`;
+    return;
+  }
   if (!d.storyboard) { box.innerHTML = `<p class="small faint">O storyboard aparece depois da narração.</p>`; return; }
   let sb;
   try { sb = await (await fetch(fileUrl(job, "storyboard.json") + `?v=${d.storyboard.saved_at || ""}`)).json(); }

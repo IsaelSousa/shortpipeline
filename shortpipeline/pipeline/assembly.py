@@ -6,11 +6,11 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from .. import render, sound, upload
-from ..providers import ProviderError, tts
+from .. import looks, plugins, render, sound, upload
+from ..providers import ProviderError
 from .core import Ctx, WaitingApproval
 from .writing import rating_on
-from .media import find_word_time, plan_shots, scene_words
+from .media import cover_seconds, ensure_cover, find_word_time, plan_shots, scene_words
 
 
 async def stage_som(c: Ctx) -> None:
@@ -28,9 +28,9 @@ async def stage_som(c: Ctx) -> None:
     sfx_vol = float(cr.get("sfx_volume") or 0.55)
     amb_setting = cr.get("ambience_volume")
     amb_vol = float(amb_setting if amb_setting is not None else 0.15)
-    have_key = bool(tts.elevenlabs_key(c.cfg["providers"]))
+    have_key = sound.generator_available(c.cfg["providers"])
     if not have_key:
-        c.log("Sem API key do ElevenLabs: usando cache e sons disponíveis localmente", "warn")
+        c.log("Provedor de efeitos sem API key: usando cache e sons locais", "warn")
     offset = 0.0
     budget = int(cr.get("max_sfx") or 8)
     failed = 0
@@ -65,7 +65,7 @@ async def stage_som(c: Ctx) -> None:
             rel = find_word_time(words, x.get("word") or "")
             if rel is None:
                 continue
-            # a sua biblioteca vem antes do ElevenLabs (ex.: "woman screaming" usa um scream-N.mp3 seu)
+            # A biblioteca do usuário tem prioridade sobre a geração de efeitos.
             f = sound.match_sound(x["sound"], style)
             if f:
                 from_library += 1
@@ -90,7 +90,7 @@ async def stage_som(c: Ctx) -> None:
                         f = await sound.generate(ambience, c.cfg["providers"], duration=10.0, loop=True)
                     except ProviderError as e:
                         if have_key:
-                            c.log(f"Ambiente da cena {i + 1}: ElevenLabs indisponível, usando reserva local ({e})",
+                            c.log(f"Ambiente da cena {i + 1}: usando reserva local ({e})",
                                   "warn")
                         f = await sound.fallback_ambience(style, ambience)
                         fallback_beds += 1
@@ -152,11 +152,11 @@ async def stage_render(c: Ctx) -> None:
             c.log("Pausado antes do render para conferência da timeline")
             raise WaitingApproval()
     out = c.dir / "final.mp4"
-    cover = c.data.get("cover")
-    cov = c.ch.get("cover") or {}
     caps = c.data.get("captions", str(c.dir / "captions.ass"))
     ass = Path(caps) if caps and Path(caps).exists() else None
-    cover_png = Path(cover["image"]) if cover and cov.get("in_video") and not c.is_long else None
+    cover_png = None
+    if not c.is_long and c.kind != "animado":  # o animado monta a própria capa em render_final
+        cover_png = await ensure_cover(c)
     log = lambda m: (c.log(m), c.detail(m))
     if c.kind == "animado":
         from .animated import render_final
@@ -167,7 +167,7 @@ async def stage_render(c: Ctx) -> None:
     if c.kind == "corte":
         c.detail("renderizando")
         await render.render_clip(Path(c.data["reframed"]), ass, out, cover_png,
-                                 float(cov.get("in_video_seconds") or 0.3))
+                                 cover_seconds(c))
     else:
         cr = c.creative()
         every = float(cr.get("cut_every_long" if c.is_long else "cut_every") or 0)
@@ -204,13 +204,19 @@ async def stage_render(c: Ctx) -> None:
                            else scene_image(Path(path), c.dir, scene))
         music = render.pick_music(c.channel_id, c.data["script"].get("music"))
         log(f"Música: {music.name}" if music else "Sem música de fundo")
+        stage_overlays = plugins.prepare_render(c, scenes, c.data["durations"], timings)
         await render.render_video(c.dir, visuals, c.data["durations"],
                                   c.dir / "narration.wav", ass, c.ch["video"], c.channel_id, out, log=log,
-                                  cover=cover_png, cover_seconds=float(cov.get("in_video_seconds") or 0.3),
+                                  cover=cover_png, cover_seconds=cover_seconds(c),
                                   frame=c.frame, shots=shots, beats=snd.get("beats") or [], sfx=sfx,
                                   flash=style == "terror" and cr.get("beat_fx", True), meter=meter,
                                   motions=[scene.get("motion") for scene in scenes], scene_videos=videos,
-                                  music=music)
+                                  music=music, stage_overlays=stage_overlays,
+                                  # mídia importada à mão fica como veio; imagem gerada e banco de imagens ganham a câmera
+                                  looks_spec=[None if (scene.get("media") or {}).get("file")
+                                              and not scene["media"].get("stock")
+                                              else looks.render_spec(c.ch, scene, f"{c.job['id']}-{i}")
+                                              for i, scene in enumerate(scenes)])
     size = out.stat().st_size / 1e6
     c.save(video=str(out))
     c.log(f"Vídeo pronto: {size:.1f} MB")
@@ -231,6 +237,13 @@ async def stage_revisao(c: Ctx) -> None:
         except Exception as e:
             c.log(f"Aviso de revisão não enviado: {e}", "warn")
     raise WaitingApproval()
+
+
+def media_credits(script: dict) -> str:
+    """Créditos obrigatórios das mídias reais (licenças CC BY / BY-SA) para a descrição."""
+    lines = list(dict.fromkeys(m["credit"] for m in ((sc.get("media") or {}) for sc in script.get("scenes") or [])
+                               if m.get("attribution") and m.get("credit")))
+    return ("Créditos de imagem:\n" + "\n".join(f"- {line}" for line in lines)) if lines else ""
 
 
 def chapters_text(chapters: list[dict]) -> str:
@@ -265,6 +278,9 @@ async def stage_upload(c: Ctx) -> None:
     cov_path = cover.get("jpg") or cover.get("image")
     thumb = Path(cov_path) if cov_path and Path(cov_path).exists() and (c.ch.get("cover") or {}).get("upload_thumbnail", True) else None
     meta = dict(c.data["script"])
+    credits = media_credits(meta)
+    if credits:
+        meta["description"] = (meta.get("description") or "") + "\n\n" + credits
     if c.is_long and c.data.get("chapters") and c.long_opts().get("chapters", True):
         meta["description"] = (meta.get("description") or "") + "\n\n" + chapters_text(c.data["chapters"])
     opts["is_short"] = not c.is_long

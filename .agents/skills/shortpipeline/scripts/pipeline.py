@@ -1,10 +1,13 @@
 """Cliente local para operar a fila do ShortPipeline."""
 import argparse
+from email.message import Message
 import json
+from pathlib import Path
+import shutil
 import sys
 import time
 from urllib.error import HTTPError
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 
@@ -45,6 +48,22 @@ def summarize(job):
     return out
 
 
+def download(url, directory):
+    with urlopen(url, timeout=60) as response:
+        headers = Message()
+        headers["Content-Disposition"] = response.headers.get("Content-Disposition", "")
+        name = Path(headers.get_filename() or "final.mp4").name
+        path = Path(directory).expanduser().resolve() / name
+        with path.open("xb") as output:
+            try:
+                shutil.copyfileobj(response, output)
+            except BaseException:
+                output.close()
+                path.unlink()
+                raise
+    return {"file": str(path)}
+
+
 def run(args):
     if args.command == "channels":
         return [{"id": key, "name": ch["name"], "review_script": bool(ch["review"].get("after", {}).get("roteiro")),
@@ -71,6 +90,11 @@ def run(args):
     job = api(path)["job"]
     if args.command == "status":
         return summarize(job)
+    if args.command == "download":
+        url = summarize(job).get("download")
+        if not url:
+            raise ValueError("O vídeo final ainda não está disponível.")
+        return download(url, args.directory)
     data = job["data"]
     channel_settings(job["channel"], data.get("upload_mode_override"))
     stage = job["stage"]
@@ -101,6 +125,7 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--url", help="URL interna do ShortPipeline, por exemplo http://shortpipeline:8765")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("channels")
     create = sub.add_parser("create")
@@ -111,6 +136,9 @@ def main():
     create.add_argument("--review-script", action="store_true")
     status = sub.add_parser("status")
     status.add_argument("job")
+    export = sub.add_parser("download")
+    export.add_argument("job")
+    export.add_argument("--directory", default=".")
     wait = sub.add_parser("wait")
     wait.add_argument("jobs", nargs="+")
     wait.add_argument("--seconds", type=int, default=45)
@@ -125,7 +153,10 @@ def main():
     hook.add_argument("text")
     args = parser.parse_args()
     global BASE
-    BASE = f"http://127.0.0.1:{args.port}"
+    BASE = (args.url or f"http://127.0.0.1:{args.port}").rstrip("/")
+    endpoint = urlsplit(BASE)
+    if endpoint.scheme not in ("http", "https") or not endpoint.hostname or endpoint.username or endpoint.path or endpoint.query or endpoint.fragment:
+        parser.error("--url deve ser a origem HTTP(S) do ShortPipeline, sem credenciais ou caminho.")
     try:
         print(json.dumps(run(args), ensure_ascii=False, indent=2))
     except HTTPError as exc:

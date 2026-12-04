@@ -35,13 +35,14 @@ def _prompt(description: str, aspect: str = "9:16", refs: list[Path] | None = No
     ]
     if refs:
         if attached:
-            lines.append(f"The attached images ({', '.join(r.name for r in refs)}) are character references: "
+            lines.append(f"The attached images ({', '.join(r.name for r in refs)}) are references for recurring characters and places: "
                          "pass them to the image generation tool.")
         else:
-            lines.append("Pass these files to the image generation tool as character reference images:")
+            lines.append("Pass these files to the image generation tool as reference images of recurring characters and places:")
             lines += [f"- {r}" for r in refs]
-        lines.append("Keep the same people (face, hair, body, clothing) and the same art style as the references, "
-                     "but create a NEW scene and composition as described below. Do not copy the reference framing.")
+        lines.append("Keep the same people (face, hair, body, clothing), the same places (architecture, materials, "
+                     "landmark objects) and the same visual style as the references, but create a NEW scene and "
+                     "composition as described below. Do not copy the reference framing.")
     return "\n".join(lines + [
         f"Generate exactly one image in {ASPECT_TEXT.get(aspect, ASPECT_TEXT['9:16'])} aspect ratio.",
         "Image request:\n" + description.strip(),

@@ -13,6 +13,8 @@ import os
 import threading
 from pathlib import Path
 
+from . import plugins
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("SHORTPIPELINE_DATA", ROOT / "data"))
 JOBS_DIR = DATA_DIR / "jobs"
@@ -28,7 +30,8 @@ STAGES = ["ideia", "roteiro", "narracao", "imagens", "capa", "legendas", "som", 
 #   short: short gerado do zero (9:16)        long: vídeo longo gerado do zero (16:9)
 #   fonte: vídeo longo que vira cortes        corte: um short recortado de uma fonte
 #   animado: short em motion graphics 2D/2.5D montado por código a partir de um JSON (docs/motion)
-ANIMATED_STAGES = ["ideia", "pesquisa", "roteiro", "narracao", "storyboard", "assets", "som", "preview", "qualidade",
+# "assets" logo depois do roteiro: confere o catálogo de SVGs 2.5D e cria o que faltar antes do storyboard
+ANIMATED_STAGES = ["ideia", "pesquisa", "roteiro", "assets", "narracao", "storyboard", "som", "preview", "qualidade",
                    "render", "revisao", "upload"]
 KIND_STAGES = {
     "short": STAGES,
@@ -39,9 +42,14 @@ KIND_STAGES = {
 }
 KIND_LABELS = {"short": "Short", "long": "Vídeo longo", "fonte": "Fonte de cortes", "corte": "Corte",
                "animado": "Short animado"}
+ANIMATED_ENGINES = {
+    "motion": "Motion Canvas (2D/2.5D)",
+    "engine25d": "2.5DEngine",
+    "cena3d": "Cena 3D (Blender + 2.5D)",
+}
 ALL_STAGES = list(dict.fromkeys(s for stages in KIND_STAGES.values() for s in stages))
 REVIEW_AFTER_STAGES = ("roteiro", "narracao", "imagens", "capa", "legendas", "som",
-                       "render", "download", "transcricao", "recorte", "storyboard", "preview")
+                       "render", "download", "transcricao", "recorte", "storyboard", "preview", "qualidade")
 
 STAGE_LABELS = {
     "ideia": "Ideia",
@@ -61,7 +69,7 @@ STAGE_LABELS = {
     "recorte": "Recorte",
     "pesquisa": "Pesquisa",
     "storyboard": "Storyboard",
-    "assets": "Assets",
+    "assets": "Objetos 2.5D",
     "preview": "Preview",
     "qualidade": "Qualidade",
 }
@@ -78,7 +86,7 @@ MODEL_STAGES = {
     "critica": ["claude", "codex", "agy"],
     "selecao": ["claude", "codex", "agy"],
     "imagens": ["agy", "codex", "placeholder"],
-    "narracao": ["elevenlabs", "edge"],
+    "narracao": ["elevenlabs", "ai33", "edge"],
 }
 
 PROVIDER_LABELS = {
@@ -89,6 +97,7 @@ PROVIDER_LABELS = {
     "edge": "Edge TTS (grátis)",
     "whisper": "Whisper local (grátis)",
     "elevenlabs": "ElevenLabs (API)",
+    "ai33": "AI33.PRO (API)",
 }
 
 # Sugestões exibidas no painel; qualquer nome de modelo aceito pela CLI funciona.
@@ -100,6 +109,7 @@ MODEL_SUGGESTIONS = {
     "edge": ["pt-BR-AntonioNeural", "pt-BR-FranciscaNeural", "pt-BR-ThalitaMultilingualNeural"],
     "whisper": ["small", "medium", "large-v3", "base", "turbo"],
     "elevenlabs": ["eleven_multilingual_v2", "eleven_v3", "eleven_turbo_v2_5", "eleven_flash_v2_5"],
+    "ai33": ["eleven_multilingual_v2", "eleven_v3", "eleven_turbo_v2_5", "eleven_flash_v2_5"],  # vozes ElevenLabs
 }
 
 TERROR_SCRIPT_PROMPT = """Você escreve roteiros para o canal de YouTube Shorts "{channel}".
@@ -321,6 +331,22 @@ Responda SOMENTE com JSON válido, sem markdown:
   "score": 87,
   "reason": "por que esse trecho funciona como short"}}]}}"""
 
+def look_defaults(allowed: list[str], default: str) -> dict:
+    """Autenticidade visual do canal (veja looks.py)."""
+    return {
+        "enabled": True,          # a IA escolhe a "câmera" de cada cena e o render imita os defeitos dela
+        "default": default,
+        "allowed": allowed,
+        "intensity": 0.6,         # 0 a 1: força do grão, compressão e aberração
+        "handheld": 1.0,          # 0 a 2: tremor de câmera na mão (0 = desliga)
+        "photo_real": True,       # pede foto real; o estilo visual do canal vira só paleta e clima
+        "locations": True,        # lugares fixos: a 1ª imagem de cada lugar vira referência das outras
+        "stock": {"enabled": True, "max_scenes": 2, "prefer_video": True,
+                  "providers": ["pexels", "pixabay", "wikimedia"]},
+        "qa": {"enabled": True, "retries": 1},  # revisão por visão (Codex) de defeitos típicos de IA
+    }
+
+
 DEFAULT_CONFIG: dict = {
     "general": {
         "max_parallel_jobs": 1,
@@ -335,11 +361,15 @@ DEFAULT_CONFIG: dict = {
         "language": "pt",
     },
     "providers": {
-        "engine25d": {"path": ""},  # pasta do 2.5DEngine (com .venv); ou ENGINE25D_PATH
         "claude": {"bin": "claude"},
         "codex": {"bin": "codex"},
         "agy": {"bin": "agy"},
         "elevenlabs": {"api_key": ""},  # ou variável de ambiente ELEVENLABS_API_KEY
+        "ai33": {"api_key": ""},  # ou variável de ambiente AI33_API_KEY
+        "engine25d": {"path": ""},  # vazio = motor embutido (engine25d/); ou pasta externa com .venv / ENGINE25D_PATH
+        "pexels": {"api_key": ""},  # banco de vídeos e fotos reais; ou PEXELS_API_KEY
+        "pixabay": {"api_key": ""},  # ou PIXABAY_API_KEY
+        "sfx": {"provider": "elevenlabs"},
     },
     "youtube": {
         "client_secret_path": str(YOUTUBE_DIR / "client_secret.json"),
@@ -415,6 +445,7 @@ DEFAULT_CONFIG: dict = {
                 "rating_meter": False, "rating_label": "NOTA", "rating_seconds": 2.4,
                 "rating_criteria": "o quanto o tema é surpreendente ou relevante de verdade para o público do canal",
             },
+            "look": look_defaults(["cinema", "phone", "cctv", "vhs", "archive", "trailcam"], "cinema"),
             "cover": {
                 "enabled": True, "source": "ai", "scene": 1, "text_enabled": True,
                 "font": "Anton", "font_size": 0, "text_color": "#FFFFFF", "highlight_color": "#E11D2A",
@@ -423,7 +454,7 @@ DEFAULT_CONFIG: dict = {
             },
             "animated": {
                 "ai_review": True, "min_score": 7, "accent": "", "accent2": "#FDE047", "captions": True,
-                "caption_words": 3,
+                "caption_words": 3, "svg_create": True, "svg_max_new": 4, "locale": "", "engine": "motion",
             },
             "long": {
                 "target_minutes": 8, "seconds_per_image": 15, "captions": False, "caption_size": 72,
@@ -504,6 +535,7 @@ DEFAULT_CONFIG: dict = {
                 "rating_meter": False, "rating_label": "NOTA", "rating_seconds": 2.4,
                 "rating_criteria": "o quanto o tema é surpreendente ou relevante de verdade para o público do canal",
             },
+            "look": look_defaults(["product", "screen", "documentary", "news", "phone"], "product"),
             "cover": {
                 "enabled": True, "source": "ai", "scene": 1, "text_enabled": True,
                 "font": "Anton", "font_size": 0, "text_color": "#FFFFFF", "highlight_color": "#22D3EE",
@@ -512,7 +544,7 @@ DEFAULT_CONFIG: dict = {
             },
             "animated": {
                 "ai_review": True, "min_score": 7, "accent": "", "accent2": "#FDE047", "captions": True,
-                "caption_words": 3,
+                "caption_words": 3, "svg_create": True, "svg_max_new": 4, "locale": "", "engine": "motion",
             },
             "long": {
                 "target_minutes": 8, "seconds_per_image": 15, "captions": False, "caption_size": 72,
@@ -566,6 +598,7 @@ def _generic_channel() -> dict:
                     "sharp focus on the subject, vertical 9:16 composition, no text, no logos")
     ch["video"].update(target_seconds=40, highlight_color="#FACC15", effects="none", music_volume=0.08)
     ch["cover"]["highlight_color"] = "#FACC15"
+    ch["look"] = look_defaults(["documentary", "cinema", "phone", "product", "archive", "news"], "documentary")
     ch["creative"].update(sound_style="neutro", ambience_volume=0.14, formats=[
         "dica prática: o problema, a solução e o resultado",
         "você sabia? (um fato surpreendente e por que ele importa)",
@@ -591,7 +624,8 @@ def _channel_template(ch: dict | None = None) -> dict:
 
 
 def channel_defaults(cid: str, ch: dict | None = None) -> dict:
-    return DEFAULT_CONFIG["channels"].get(cid) or _channel_template(ch)
+    base = DEFAULT_CONFIG["channels"].get(cid) or _channel_template(ch)
+    return plugins.apply_channel_defaults(cid, base, ch)
 
 
 def _remove_legacy_tiktok(cfg: dict) -> None:
@@ -601,6 +635,7 @@ def _remove_legacy_tiktok(cfg: dict) -> None:
         if isinstance(opts, dict):
             opts.pop("tiktok_privacy", None)
             opts.pop("publish_to_tiktok", None)
+    plugins.clean_config(cfg)
 
 
 def load() -> dict:

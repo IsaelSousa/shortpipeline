@@ -17,9 +17,10 @@ from uuid import uuid4
 from fastapi import APIRouter, Body, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
-from .. import config, db
+from .. import config, db, looks, plugins
 from .. import sound as sound_mod
 from ..providers import ProviderError
+from ..render import SCENE_IMAGE_FORMATS as _SCENE_IMAGE_FORMATS, SCENE_VIDEO_FORMATS as _SCENE_VIDEO_FORMATS
 from ..worker import worker
 from .common import _job_or_404
 
@@ -82,6 +83,7 @@ def build_timeline(job: dict) -> dict:
 
     scenes = []
     all_captions = []
+    word_timings = []
 
     if is_corte:
         clip = d.get("clip") or {}
@@ -124,7 +126,8 @@ def build_timeline(job: dict) -> dict:
         })
     else:
         timings_path = job_dir / "timings.json"
-        timings = json.loads(timings_path.read_text()) if timings_path.exists() else []
+        word_timings = json.loads(timings_path.read_text()) if timings_path.exists() else []
+        timings = word_timings
         t_offset = 0.0
         for i, sc in enumerate(scenes_raw):
             dur = durations[i] if i < len(durations) else 0.0
@@ -198,6 +201,8 @@ def build_timeline(job: dict) -> dict:
                 "original_image_url": f"/api/jobs/{job_id}/file/{source_name}" if source_name else None,
                 "upscale_active": upscale_active,
                 "media": media_info,
+                "look": looks.scene_look(ch, sc),
+                "location": sc.get("location") or "",
                 "motion": sc.get("motion"),
                 "audio_url": f"/api/jobs/{job_id}/file/{audio_name}?v={audio_file.stat().st_mtime_ns}" if audio_name else None,
                 "beat": sc.get("beat") or "",
@@ -258,7 +263,7 @@ def build_timeline(job: dict) -> dict:
     elif cov.get("image"):
         cov_image_url = f"/api/jobs/{job_id}/file/cover/cover.png"
 
-    in_video_seconds = float(cov_cfg.get("in_video_seconds") or 0.3) if cov_cfg.get("in_video") and not is_long else 0.0
+    in_video_seconds = float(cov_cfg.get("in_video_seconds") or 0.3) if not is_long else 0.0
 
     meter = None
     if script.get("rating") is not None and cr.get("rating_meter") and not is_long:
@@ -282,7 +287,7 @@ def build_timeline(job: dict) -> dict:
     elif is_corte and has_reframed:
         video_url = f"/api/jobs/{job_id}/file/reframed.mp4"
 
-    return {
+    payload = {
         "job_id": job_id,
         "kind": job["kind"],
         "channel": job["channel"],
@@ -304,6 +309,7 @@ def build_timeline(job: dict) -> dict:
             "in_video_seconds": in_video_seconds,
         },
         "meter": meter,
+        "looks": {"enabled": bool(looks.settings(ch).get("enabled")), "allowed": looks.allowed(ch)},
         "audio": {
             "narration_url": f"/api/jobs/{job_id}/file/narration.wav" if has_narration_wav else None,
             "sfx_url": f"/api/jobs/{job_id}/file/{mix_path.name}" if has_sfx_wav else None,
@@ -319,6 +325,15 @@ def build_timeline(job: dict) -> dict:
             "approved_render": bool(d.get("approved_render")),
         }
     }
+    plugins.extend_timeline(
+        payload,
+        job=job,
+        channel=ch,
+        scenes=scenes_raw,
+        durations=durations,
+        timings=word_timings,
+    )
+    return payload
 
 
 @router.get("/api/jobs/{job_id}/timeline")
@@ -407,10 +422,6 @@ def _motion_settings(value: dict) -> dict:
     return {"template": value["template"], **text, **focus}
 
 
-_SCENE_IMAGE_FORMATS = {".jpg": "image2", ".jpeg": "image2", ".png": "image2", ".webp": "image2"}
-_SCENE_VIDEO_FORMATS = {".mp4": "mov", ".mov": "mov", ".webm": "matroska", ".mkv": "matroska"}
-
-
 @router.post("/api/jobs/{job_id}/scenes/{index}/media")
 async def import_scene_media(job_id: str, index: int, file: UploadFile = File(...),
                              credit: str = Form(""), source_url: str = Form("")):
@@ -449,21 +460,8 @@ async def import_scene_media(job_id: str, index: int, file: UploadFile = File(..
                 if size > limit:
                     raise HTTPException(413, "O arquivo deve ter até 100 MiB")
                 stream.write(chunk)
-        args = ["-protocol_whitelist", "file", "-f", demuxer, "-i", str(uploaded), "-map", "0:v:0", "-an"]
-        poster = temp / f"{key}.jpg"
-        asset = poster if kind == "image" else temp / f"{key}.mp4"
         try:
-            if kind == "video":
-                await render.ffmpeg([*args, "-t", "120", "-vf",
-                                     "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=30",
-                                     "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-                                     "-movflags", "+faststart", str(asset)], timeout=180)
-                args = ["-i", str(asset), "-map", "0:v:0", "-an"]
-            await render.ffmpeg([*args, "-frames:v", "1", "-vf",
-                                 "scale='min(2048,iw)':'min(2048,ih)':force_original_aspect_ratio=decrease",
-                                 "-q:v", "2", str(poster)], timeout=60)
-            if not asset.is_file() or not poster.is_file():
-                raise ProviderError("Arquivo sem imagem")
+            asset, poster = await render.prepare_scene_media(uploaded, kind, demuxer, temp, key)
         except (ProviderError, TimeoutError) as exc:
             raise HTTPException(422, "Não foi possível preparar esta mídia") from exc
 
@@ -543,6 +541,13 @@ def set_scene_visuals(job_id: str, index: int, body: dict = Body(...)):
 
     _, script, source, folder = _scene_visuals(job_id, index)
     scene = script["scenes"][index]
+    if "look" in body:
+        if body["look"] in looks.LOOKS:
+            scene["look"] = body["look"]
+        elif body["look"] is None:
+            scene.pop("look", None)
+        else:
+            raise HTTPException(400, "Look desconhecido")
     if "motion" in body:
         if body["motion"] is None:
             scene.pop("motion", None)

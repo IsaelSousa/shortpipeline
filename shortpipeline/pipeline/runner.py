@@ -76,10 +76,20 @@ async def run_job(job_id: str) -> None:
             except Exception as ne:
                 c.log(f"Aviso de falha não enviado: {ne}", "warn")
             return
-        if stage in config.REVIEW_AFTER_STAGES and review_after.get(stage):
+        quality_reason = None
+        if c.kind == "animado" and stage == "qualidade":
+            qa = c.data.get("qa") or {}
+            minimum = int((c.ch.get("animated") or {}).get("min_score") or 7)
+            score = qa.get("score")
+            if not qa.get("visual_reviewed") or score is None:
+                quality_reason = "Prévia sem avaliação visual automática. Revise a qualidade no painel."
+            elif score < minimum:
+                quality_reason = f"Qualidade {score}/10 abaixo do mínimo {minimum}/10. Revise a prévia no painel."
+        if quality_reason or (stage in config.REVIEW_AFTER_STAGES and review_after.get(stage)):
             db.update_job(job_id, status="waiting_approval",
-                          stages={stage: {"status": "review_pending", "ended": time.time()}})
-            c.log(f"{config.STAGE_LABELS[stage]} concluído. Aguardando revisão antes de continuar.")
+                          stages={stage: {"status": "review_pending", "ended": time.time(),
+                                          **({"detail": quality_reason} if quality_reason else {})}})
+            c.log(quality_reason or f"{config.STAGE_LABELS[stage]} concluído. Aguardando revisão antes de continuar.")
             return
         c.job = db.update_job(job_id, stages={stage: {"status": "done", "ended": time.time()}})
     db.update_job(job_id, status="done", stage=None)

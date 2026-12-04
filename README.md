@@ -46,6 +46,18 @@ Cada etapa com IA tem um provedor principal e um de reserva, usado quando o prin
 
 Por canal: ritmo de cortes, desenho de som, emoção na voz, final em loop (a última frase emenda na primeira) e uma lista de **formatos** que o pipeline alterna (ex.: "POV em segunda pessoa", "mito ou verdade").
 
+### Autenticidade visual
+
+Por canal, em **Canais → Autenticidade visual**, para as imagens parecerem capturadas de verdade:
+
+- **Câmera por cena**: o roteiro escolhe como cada imagem teria sido registrada: cinema, documentário, celular, câmera de segurança, VHS, foto antiga, câmera de trilha, foto de produto, tela fotografada ou foto de imprensa. O canal define quais câmeras a IA pode usar. O prompt pede uma foto daquele tipo, e o render imita os defeitos da câmera: grão, perda de resolução, aberração, lente grande-angular, fps baixo e data e hora no canto. Câmeras de mão ganham um tremor leve.
+- **Pedir foto real**: o Estilo visual do canal passa a valer só como paleta e clima, e o prompt evita a aparência de render de IA.
+- **Material real**: até N cenas por vídeo usam vídeos e fotos reais do Pexels e do Pixabay (com chave grátis em **Provedores → Banco de imagens**) ou da Wikimedia Commons (sem chave). Da Wikimedia só entram arquivos CC0, de domínio público ou CC BY / BY-SA. Os créditos obrigatórios entram na descrição no upload. Se nada servir, a cena usa a imagem gerada.
+- **Lugares fixos**: o roteiro descreve os lugares que se repetem, e a primeira imagem de cada lugar serve de referência para as outras cenas, como já acontece com os personagens.
+- **Revisão de defeitos**: o Codex olha cada imagem gerada em busca de mãos deformadas, texto embaralhado, objetos derretidos e aparência de render. Se achar algum problema, gera a imagem de novo com a correção.
+
+Na timeline, dá para trocar a câmera de cada cena antes do render.
+
 ### Marca do canal
 
 Elementos que se repetem em todo vídeo, para o público reconhecer o canal em um segundo, sem atrasar o gancho:
@@ -94,10 +106,13 @@ Ideia → Pesquisa → Roteiro → Narração → Storyboard → Assets → Som 
 
 - **Pesquisa**: separa fato verificado, cálculo, estimativa e ilustração; os números do vídeo saem daí.
 - **Storyboard**: a IA escolhe componentes do catálogo (`assets/motion/registry.json`) e sincroniza as ações com as palavras da narração. O JSON é validado ([schema](docs/motion/schema.v1.json)); erro volta para a IA corrigir.
-- **Preview e qualidade**: preview em baixa resolução por cena, checagem de trechos parados e de números que não aparecem na tela, e uma revisão da IA que refaz só a cena fraca.
+- **Câmera e profundidade 2.5D** — movimentos `follow` aceitam `frame_x`/`frame_y`, `damping` em segundos e `dead_zone` como margens fracionárias da tela. Em uma cena com `perspective`, use `distance` em personagens e objetos para definir a distância atrás do plano principal. `focal_length`, `focus_distance` e as distâncias de `fog` (`near` e `far`) usam metros. `fog.color`, `fog.strength` e `defocus` são opcionais. Com desfoque ativo, `autofocus` leva o foco à distância do alvo. Prévia e exportação usam a mesma projeção, inclusive nos informativos ligados aos objetos.
+- **Preview e qualidade**: preview em baixa resolução por cena, checagem de trechos parados e de números que não aparecem na tela, e uma revisão da IA que refaz só a cena fraca. Se a avaliação com quadros ficar abaixo da nota mínima do canal ou não estiver disponível, o job aguarda aprovação da prévia no painel antes do render final.
 - **Render**: só as cenas que mudaram são renderizadas de novo; voz, música e efeitos usam a mesma mixagem dos shorts.
 
-Crie em **Novo vídeo → Animado**. A aba **Animação** do job mostra o preview, a qualidade, a pesquisa e as cenas. Precisa da engine construída (veja [Motion Canvas](#motion-canvas-e-real-esrgan-opcionais)). Plano, decisões e limitações: [docs/motion/PLANO.md](docs/motion/PLANO.md).
+Com `animated.engine: "engine25d"` no canal, as cenas são desenhadas pelo **2.5DEngine**, motor Python embutido em [`engine25d/`](engine25d/README.md): planos com profundidade, luz, névoa e personagens articulados configuráveis (corpo, rosto, cabelo, traje, acessórios). Ele roda no mesmo ambiente do projeto (`uv run engine25d frame cena.json -o quadro.png`), sem instalação extra.
+
+Crie em **Novo vídeo → Animado**. A aba **Animação** do job mostra o preview, a qualidade, a pesquisa e as cenas. A engine Motion Canvas precisa estar construída (veja [Motion Canvas](#motion-canvas-e-real-esrgan-opcionais)). Plano, decisões e limitações: [docs/motion/PLANO.md](docs/motion/PLANO.md).
 
 ### Cortes
 
@@ -230,7 +245,9 @@ O painel **não tem login**: quem acessar vê a configuração, incluindo a API 
 
 Tudo o que é seu fica em `data/`, que está fora do git: `config.json` (editado pelo painel, inclui as chaves e tokens), `pipeline.db` (fila e logs), `jobs/<id>/` (roteiro, áudios, imagens, legendas e `final.mp4`), `youtube/` (tokens OAuth), `learn/` (aprendizados), `sound-packs/` (seus sons), `sfx_cache/`, `previews/` e `tools/`.
 
-Variáveis opcionais: `SHORTPIPELINE_PORT`, `SHORTPIPELINE_HOST`, `SHORTPIPELINE_DATA`, `ELEVENLABS_API_KEY`.
+Variáveis opcionais: `SHORTPIPELINE_PORT`, `SHORTPIPELINE_HOST`, `SHORTPIPELINE_DATA`, `ELEVENLABS_API_KEY`, `AI33_API_KEY`, `PEXELS_API_KEY`, `PIXABAY_API_KEY`.
+
+**AI33.PRO.** Cadastre a chave em **Provedores** ou use `AI33_API_KEY`. Em **Canais → Modelos por etapa**, escolha AI33.PRO como provedor principal ou reserva de **Narração** e informe o ID completo da voz com prefixo (por exemplo, `elevenlabs_…`). Em **Provedores**, a seleção de efeitos sonoros também aceita AI33.PRO. [Documentação da AI33.PRO](https://ai33.pro/app/api-document)
 
 ## Desenvolvimento
 

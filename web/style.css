@@ -697,6 +697,8 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14p
   #nKind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   #nKind button { min-height: 44px; justify-content: center; }
 }
+.look-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; padding: 4px 0; }
+.look-picks .switch { font-size: 13px; }
 
 /* Character studio */
 .character-editor h1 { margin-bottom: 18px; }

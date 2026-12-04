@@ -8,13 +8,15 @@ narração da cena em que a ação começa (resolvida pelos tempos da narração
 
 from __future__ import annotations
 
-from typing import Literal
+import re
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, ValidationError, field_validator, model_validator
+
+from . import catalog
 
 SCHEMA_VERSION = 1
 
-ASSETS = ("air_conditioner", "bracket", "crate", "ball", "flower_pot", "phone", "car", "rock", "coin")
 ENVIRONMENTS = ("city", "street", "nature", "room", "studio")
 
 
@@ -72,12 +74,13 @@ class SceneCharacter(_M):
     scale: float = Field(1, gt=0, le=4)
     facing: Literal[-1, 1] = 1
     z: int = 0
+    distance: float | None = Field(None, ge=0, le=200)
     expression: Literal["neutral", "smile", "surprised", "scared", "worried"] | None = None
     actions: list[CharAction] = []
 
 
 class ObjAction(Timed):
-    type: Literal["appear", "vanish", "fall", "move", "rotate", "wobble", "shake"]
+    type: Literal["appear", "vanish", "fall", "move", "rotate", "wobble", "shake", "turn"]
     dur: float | None = Field(None, gt=0)
     style: Literal["pop", "fade", "drop"] | None = None
     to_x: float | None = None
@@ -96,18 +99,31 @@ class ObjAction(Timed):
 
 class SceneObject(_M):
     id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")
-    asset: Literal[ASSETS]  # type: ignore[valid-type]
+    # objetos desenhados por código + SVGs 2.5D do catálogo (assets/motion/svg e os criados em data/motion-assets);
+    # conferido na hora, porque a etapa de assets pode criar SVGs novos durante a produção
+    asset: str = Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")
     x: float = 0
     height: float = Field(0, ge=-1)
     scale: float = Field(1, gt=0, le=10)
     size: tuple[float, float] | None = None
     color: str | None = None
+    yaw: float | None = Field(None, ge=-80, le=80)  # assets SVG: ângulo 2.5D (graus)
+    pitch: float | None = Field(None, ge=-40, le=40)
+    depth: float | None = Field(None, ge=0.05, le=1)  # assets SVG: espessura relativa
     pivot: Literal["center", "top"] = "center"
     z: int = 0
+    distance: float | None = Field(None, ge=0, le=200)
     shadow: bool = True
     important: bool = False
     visible: bool = True
     actions: list[ObjAction] = []
+
+    @field_validator("asset")
+    @classmethod
+    def _known_asset(cls, value: str) -> str:
+        if value not in catalog.asset_ids():
+            raise ValueError(f"asset desconhecido: {value} (use um id do catálogo)")
+        return value
 
 
 class CameraPoint(_M):
@@ -123,7 +139,11 @@ class CameraMove(Timed):
     height: float | None = None
     zoom: float | None = Field(None, gt=0.2, le=6)
     target: str | None = None
+    frame_x: float | None = Field(None, ge=0.1, le=0.9)
     frame_y: float | None = Field(None, ge=0.1, le=0.9)
+    damping: float | None = Field(None, ge=0, le=3)
+    dead_zone: tuple[Annotated[float, Field(ge=0, le=0.4)], Annotated[float, Field(ge=0, le=0.4)]] | None = None
+    autofocus: bool = False
     offset_x: float | None = None
     offset_y: float | None = None
     intensity: float | None = Field(None, ge=0, le=80)
@@ -134,6 +154,8 @@ class CameraMove(Timed):
     def _target(self):
         if self.type in ("follow", "focus") and not self.target:
             raise ValueError(f"câmera {self.type} precisa de target")
+        if self.autofocus and (self.type not in ("follow", "focus", "cut") or not self.target):
+            raise ValueError("autofocus precisa de um target em follow, focus ou cut")
         return self
 
 
@@ -240,19 +262,51 @@ class Reveal3D(_M):
 
 
 class Shape3D(_M):
-    shape: Literal["box", "sphere", "cylinder", "cone", "torus"]
-    color: str = Field("#38BDF8", pattern=r"^#[0-9a-fA-F]{6}$")
+    shape: Literal["box", "sphere", "cylinder", "cone", "torus"] | None = None
+    asset: str | None = None  # um SVG do catálogo, extrudado em 2.5D
+    depth: float = Field(0.5, ge=0.05, le=1)
+    color: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
     position: tuple[FiniteFloat, FiniteFloat, FiniteFloat] = (0, 0, 0)
     scale: float = Field(1, ge=0.1, le=4)
     rotation: tuple[FiniteFloat, FiniteFloat, FiniteFloat] = (0, 0, 0)
     spin: tuple[FiniteFloat, FiniteFloat, FiniteFloat] = (0, 0, 0)
     reveal: Reveal3D | None = None
 
+    @model_validator(mode="after")
+    def _one_kind(self):
+        if (self.shape is None) == (self.asset is None):
+            raise ValueError("use shape ou asset (um dos dois)")
+        if self.asset is not None and self.asset not in catalog.svg_ids():
+            raise ValueError(f"asset 3D desconhecido: {self.asset} (use um asset SVG do catálogo)")
+        if self.shape is not None and self.color is None:
+            self.color = "#38BDF8"
+        return self
+
 
 class Layer3D(_M):
     objects: list[Shape3D] = Field(min_length=1, max_length=8)
     orbit: float = Field(0, ge=-120, le=120)
     view_height: float = Field(7, ge=3, le=16)
+
+
+class DepthFog(_M):
+    color: str = Field("#78909C", pattern=r"^#[0-9a-fA-F]{6}$")
+    near: float = Field(0, ge=0, le=200)
+    far: float = Field(12, gt=0, le=400)
+    strength: float = Field(0.5, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _range(self):
+        if self.far <= self.near:
+            raise ValueError("fog.far precisa ser maior que fog.near")
+        return self
+
+
+class Perspective(_M):
+    focal_length: float = Field(8, ge=0.1, le=200)
+    fog: DepthFog | None = None
+    focus_distance: float = Field(0, ge=0, le=200)
+    defocus: float = Field(0, ge=0, le=24)
 
 
 class Scene(_M):
@@ -266,6 +320,7 @@ class Scene(_M):
     objects: list[SceneObject] = []
     layer_3d: Layer3D | None = None
     camera: Camera = Camera()
+    perspective: Perspective | None = None
     overlays: list[Overlay] = Field([], max_length=6)
     effects: list[Effect] = Field([], max_length=8)
     time_warp: list[TimeWarp] = []
@@ -382,6 +437,101 @@ def validate(data: dict) -> Video:
     return Video.model_validate(clean(data))
 
 
+_DROP_TYPES = ("extra_forbidden", "int_parsing", "float_parsing", "bool_parsing", "string_type", "int_type",
+               "float_type", "bool_type", "list_type", "dict_type", "tuple_type", "model_type")
+# o que a IA costuma escrever no lugar da opção válida (só vale se o resultado estiver entre as opções do campo)
+_SYNONYMS = {"right": 1, "left": -1, "forward": 1, "backward": -1, "heavy": "broad", "muscular": "broad",
+             "stocky": "broad", "large": "broad", "big": "broad", "strong": "broad", "average": "regular",
+             "normal": "regular", "medium": "regular", "thin": "slim", "skinny": "slim", "lean": "slim",
+             "small": "slim", "happy": "smile", "afraid": "scared", "fear": "scared", "shocked": "surprised",
+             "sad": "worried", "concerned": "worried", "calm": "neutral"}
+_BOUNDS = {"greater_than_equal": "ge", "greater_than": "gt", "less_than_equal": "le", "less_than": "lt"}
+
+
+def _parent(data, loc):
+    node = data
+    for key in loc[:-1]:
+        try:
+            node = node[key]
+        except (KeyError, IndexError, TypeError):
+            return None, None
+    key = loc[-1] if loc else None
+    try:
+        node[key]
+    except (KeyError, IndexError, TypeError):
+        return None, None
+    return node, key
+
+
+def _literals(expected: str) -> list:
+    out = []
+    for text, num in re.findall(r"'([^']*)'|(-?\d+(?:\.\d+)?)", expected or ""):
+        out.append(text if text else (float(num) if "." in num else int(num)))
+    return out
+
+
+def repair(data: dict, rounds: int = 6) -> tuple[dict, list[str]]:
+    """Conserta sozinho os erros mecânicos que a IA comete (número fora da faixa, decimal onde vai inteiro, valor
+    fora da lista, tipo errado em campo opcional, campo a mais). Erros de conteúdo (ids, alvos, ordem) ficam para a
+    IA. Devolve o JSON consertado e a lista do que mudou."""
+    data = clean(data)
+    fixes: list[str] = []
+    dropped: dict[tuple, object] = {}  # campo de lista removido -> valor válido, se ele for obrigatório
+    for _ in range(rounds):
+        try:
+            Video.model_validate(data)
+            break
+        except ValidationError as exc:
+            changed = False
+            for err in exc.errors():
+                loc, kind, ctx = tuple(err["loc"]), err["type"], err.get("ctx") or {}
+                path = ".".join(str(p) for p in loc)
+                if kind == "missing" and loc in dropped and dropped[loc] is not None:
+                    node = data
+                    for key in loc[:-1]:
+                        node = node[key]
+                    node[loc[-1]] = dropped.pop(loc)
+                    fixes.append(f"{path}: valor padrão {node[loc[-1]]!r}")
+                    changed = True
+                    continue
+                parent, key = _parent(data, loc)
+                if parent is None:
+                    continue
+                value = parent[key]
+                number = isinstance(value, (int, float)) and not isinstance(value, bool)
+                if kind in _BOUNDS and number:
+                    bound = ctx.get(_BOUNDS[kind])
+                    if bound is None:
+                        continue
+                    step = 1 if isinstance(bound, int) and isinstance(value, int) else 0.01
+                    new = bound + step if kind == "greater_than" else bound - step if kind == "less_than" else bound
+                    parent[key] = new
+                elif kind == "int_from_float" and number:
+                    parent[key] = round(value)
+                elif kind == "literal_error":
+                    options = _literals(ctx.get("expected", ""))
+                    alias = _SYNONYMS.get(value.strip().lower()) if isinstance(value, str) else None
+                    if alias is not None and alias in options:
+                        parent[key] = alias
+                    elif number and options and all(isinstance(o, (int, float)) for o in options):
+                        parent[key] = min(options, key=lambda o: abs(o - value))  # ex.: dir 2 -> 1, -0.5 -> -1
+                    else:
+                        dropped[loc] = options[0] if options else None
+                        del parent[key]  # opcional: volta ao padrão; obrigatório: recebe a 1ª opção na rodada seguinte
+                elif kind == "too_long" and isinstance(value, list) and ctx.get("max_length"):
+                    parent[key] = value[: ctx["max_length"]]
+                elif kind in _DROP_TYPES and isinstance(parent, dict):
+                    dropped[loc] = None
+                    del parent[key]
+                else:
+                    continue
+                fixes.append(f"{path}: {value!r} -> {parent.get(key, 'padrão') if isinstance(parent, dict) else parent[key]!r}")
+                changed = True
+            if not changed:
+                break
+    return data, fixes
+
+
 def errors_text(exc: ValidationError, limit: int = 12) -> str:
     """Erros de validação curtos, com o caminho do campo, para devolver à IA."""
     lines = []
@@ -400,7 +550,8 @@ def field_guide() -> str:
               "scene.objects[]": SceneObject, "object action": ObjAction, "camera.start": CameraPoint,
               "camera move": CameraMove, "overlay": Overlay, "bars item": BarItem, "effect": Effect,
               "time_warp": TimeWarp, "scene.layer_3d": Layer3D, "layer_3d.objects[]": Shape3D,
-              "layer_3d.objects[].reveal": Reveal3D}
+              "layer_3d.objects[].reveal": Reveal3D, "scene.perspective": Perspective,
+              "perspective.fog": DepthFog}
     lines = []
     for name, model in models.items():
         fields = [(f.alias or k) for k, f in model.model_fields.items()]

@@ -1,0 +1,227 @@
+"""Short animado renderizado pelo motor Cena 3D (canal com animated.engine = "cena3d").
+
+A IA dirige o roteiro para um JSON Cena 3D (sets, elenco, blocking, ações, objetos e câmeras),
+validado pelo schema do motor. A narração define a duração exata de cada cena e dirige o lip-sync
+dos personagens falantes; o Blender Eevee renderiza cada cena com cache, e o vídeo passa pelas
+etapas normais de som, legenda, capa e montagem final.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from dataclasses import replace
+from pathlib import Path
+
+from .. import render
+from ..providers import ProviderError, llm
+from ..scene3d import ProjectSpec, Scene3DError, load_project_spec, render_project
+from ..scene3d.director import direct_scene3d, format_sets_catalog, format_valid_options
+from ..scene3d.prompts import QA_PROMPT, REPAIR_PROMPT
+from ..scene3d.schema import load_project_data
+from . import animated_e25d as e25_pipe
+from .core import Ctx
+from .media import cover_seconds, default_cover_text
+
+LLM_TIMEOUT = 900
+
+
+def enabled(c: Ctx) -> bool:
+    return (c.ch.get("animated") or {}).get("engine") == "cena3d"
+
+
+def _dir(c: Ctx) -> Path:
+    d = c.dir / "scene3d"
+    d.mkdir(exist_ok=True)
+    return d
+
+
+def _project_file(c: Ctx) -> Path:
+    return _dir(c) / "project.json"
+
+
+def _timings(c: Ctx) -> list[list[dict]]:
+    path = c.dir / "timings.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+
+
+def _load_spec_with_audio(c: Ctx) -> ProjectSpec:
+    spec = load_project_spec(_project_file(c))
+    scenes_with_audio = []
+    for i, sc in enumerate(spec.cenas):
+        audio_file = c.dir / "audio" / f"{i:02d}.mp3"
+        if audio_file.is_file():
+            scenes_with_audio.append(replace(sc, audio=audio_file))
+        else:
+            scenes_with_audio.append(sc)
+    return replace(spec, cenas=tuple(scenes_with_audio))
+
+
+async def stage_storyboard(c: Ctx) -> None:
+    proj_path = _project_file(c)
+    durations = c.data["durations"]
+    if proj_path.is_file():
+        try:
+            existing = load_project_spec(proj_path)
+            if len(existing.cenas) == len(durations):
+                c.save(scene3d={"file": str(proj_path), "scenes": len(existing.cenas), "saved_at": time.time()})
+                c.log(f"Cena 3D reaproveitada ({len(existing.cenas)} cenas)")
+                return
+        except Scene3DError:
+            pass
+
+    c.detail("dirigindo cenas 3D")
+    try:
+        payload, spec = await direct_scene3d(
+            lambda prompt: c.text("roteiro", prompt, timeout=LLM_TIMEOUT),
+            c.data["script"],
+            durations,
+            repair_fn=lambda prompt: c.text("critica", prompt, timeout=LLM_TIMEOUT),
+            timings=_timings(c),
+            channel_name=c.ch.get("name") or c.channel_id,
+            niche=c.ch.get("niche") or "",
+            language=c.ch.get("language") or "português do Brasil",
+            width=render.W,
+            height=render.H,
+            fps=render.FPS,
+        )
+    except (Scene3DError, ProviderError) as exc:
+        raise ProviderError(f"Direção Cena 3D falhou: {exc}") from exc
+
+    proj_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    c.save(scene3d={"file": str(proj_path), "scenes": len(spec.cenas), "saved_at": time.time()})
+    sets_used = ", ".join(dict.fromkeys(sc.set_name for sc in spec.cenas))
+    chars_used = len({ch.id for sc in spec.cenas for ch in sc.personagens})
+    c.log(f"Cena 3D: {len(spec.cenas)} cenas (sets: {sets_used}), {chars_used} personagem(ns)")
+
+
+async def render_preview(c: Ctx) -> Path:
+    t0 = time.time()
+    folder = _dir(c) / "preview"
+    folder.mkdir(parents=True, exist_ok=True)
+    silent = folder / "silent.mp4"
+    spec = _load_spec_with_audio(c)
+    c.detail("renderizando preview Cena 3D")
+    await asyncio.to_thread(
+        render_project,
+        spec,
+        silent,
+        preview=True,
+        cache_dir=_dir(c) / "cache",
+    )
+    shown = await e25_pipe._captioned(c, silent, folder / "captioned.mp4", (540, 960))
+    out = c.dir / "preview.mp4"
+    await e25_pipe._mux(c, shown, out, music=None)
+    c.save(preview=str(out))
+    c.log(f"Preview Cena 3D pronto em {time.time() - t0:.0f} s")
+    return out
+
+
+async def stage_preview(c: Ctx) -> None:
+    await render_preview(c)
+
+
+async def stage_qualidade(c: Ctx) -> None:
+    opts = c.ch.get("animated") or {}
+    report = {"score": None, "visual_reviewed": False, "ai": [], "fixed": []}
+    preview = Path(c.data.get("preview") or c.dir / "preview.mp4")
+    model = c.ch["models"]["critica"]
+    if not opts.get("ai_review", True) or not preview.is_file() \
+            or "codex" not in (model.get("provider"), model.get("fallback_provider")):
+        c.log("Revisão por imagem desligada (precisa do codex como revisor)")
+        c.save(qa=report)
+        return
+
+    sheet = _dir(c) / "review.jpg"
+    try:
+        order = await e25_pipe._sheet(c, preview, sheet)
+    except ProviderError as exc:
+        c.log(f"Quadros para revisão indisponíveis: {exc}", "warn")
+        c.save(qa=report)
+        return
+
+    summary = "\n".join(
+        f"Cena {i + 1}: {sc.get('narration', '')} | visual: {sc.get('visual', '')}"
+        for i, sc in enumerate(c.data["script"]["scenes"])
+    )
+    try:
+        out = llm.extract_json(
+            await c.text("critica", QA_PROMPT.format(order=order, summary=summary), image=sheet)
+        )
+    except ProviderError as exc:
+        c.log(f"Revisão de qualidade falhou, seguindo: {exc}", "warn")
+        c.save(qa=report)
+        return
+
+    score = out.get("score")
+    report["score"] = int(score) if type(score) in (int, float) and 0 <= score <= 10 else None
+    report["visual_reviewed"] = True
+    report["ai"] = [x for x in out.get("issues") or [] if isinstance(x, dict) and x.get("scene")][:3]
+    c.log(
+        f"Qualidade Cena 3D: nota {report['score']}/10"
+        + (f" — {'; '.join(str(x.get('problem', '')) for x in report['ai'])}" if report["ai"] else "")
+    )
+    if report["score"] is not None and report["score"] < int(opts.get("min_score") or 7) and report["ai"]:
+        proj_path = _project_file(c)
+        raw_proj = proj_path.read_text(encoding="utf-8")
+        issues_txt = "\n".join(
+            f"- Cena {x.get('scene')}: {x.get('problem', '')} | Ajuste: {x.get('fix', '')}"
+            for x in report["ai"]
+        )
+        try:
+            fixed_raw = await c.text(
+                "roteiro",
+                REPAIR_PROMPT.format(
+                    error=issues_txt,
+                    sets_catalog=format_sets_catalog(),
+                    valid_options=format_valid_options(),
+                    json=raw_proj[:24000],
+                ),
+                timeout=LLM_TIMEOUT,
+            )
+            fixed_data = llm.extract_json(fixed_raw)
+            load_project_data(fixed_data)
+            proj_path.with_suffix(".prev.json").write_text(raw_proj, encoding="utf-8")
+            proj_path.write_text(json.dumps(fixed_data, ensure_ascii=False, indent=2), encoding="utf-8")
+            report["fixed"] = sorted({int(x["scene"]) for x in report["ai"] if str(x.get("scene", "")).isdigit()})
+            await render_preview(c)
+        except (ProviderError, Scene3DError, ValueError) as exc:
+            c.log(f"Ajuste da qualidade Cena 3D descartado: {str(exc)[:200]}", "warn")
+    c.save(qa=report)
+
+
+async def render_final(c: Ctx, log) -> None:
+    t0 = time.time()
+    folder = _dir(c) / "final"
+    folder.mkdir(parents=True, exist_ok=True)
+    silent = folder / "silent.mp4"
+    spec = _load_spec_with_audio(c)
+    await asyncio.to_thread(
+        render_project,
+        spec,
+        silent,
+        preview=False,
+        cache_dir=_dir(c) / "cache",
+    )
+    log(f"Animação Cena 3D renderizada em {time.time() - t0:.0f} s")
+
+    total = sum(c.data["durations"])
+    cov = c.ch.get("cover") or {}
+    cdir = c.dir / "cover"
+    cdir.mkdir(exist_ok=True)
+    bg = cdir / "frame.jpg"
+    t = min(total - 0.1, c.data["durations"][0] * 0.6)
+    await render.ffmpeg(["-ss", f"{t:.3f}", "-i", str(silent), "-frames:v", "1", "-q:v", "2", str(bg)], timeout=60)
+    shown = await e25_pipe._captioned(c, silent, folder / "captioned.mp4", (render.W, render.H))
+    music = render.pick_music(c.channel_id, c.data["script"].get("music"))
+    log(f"Música: {music.name}" if music else "Sem música de fundo")
+    script = c.data["script"]
+    text = (
+        (c.data.get("cover_text_override") or script.get("cover_text") or default_cover_text(script)).strip()
+        if cov.get("text_enabled", True)
+        else ""
+    )
+    png, jpg = cdir / "cover.png", cdir / "cover.jpg"
+    await render.build_cover(bg, text, dict(cov), png, jpg, c.frame)
+    c.save(cover={"image": str(png), "jpg": str(jpg), "bg": str(bg), "text": text})
+    await e25_pipe._mux(c, shown, c.dir / "final.mp4", music=music, cover=png)

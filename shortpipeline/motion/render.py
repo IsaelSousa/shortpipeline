@@ -13,6 +13,7 @@ from pathlib import Path
 from .. import config
 from ..providers import ProviderError, resolve_bin, run
 from ..render import ffmpeg
+from . import catalog
 
 PROJECT = config.ROOT / "motion-canvas"
 ENGINE = PROJECT / "dist" / "engine.js"
@@ -74,6 +75,9 @@ def prepare(data: dict, scene_words: list[list[dict]], durations: list[float]) -
         offset += dur
     spec.setdefault("captions", {})["words"] = words_all
     spec["fonts"] = {k: str(v) for k, v in FONTS.items() if v.is_file()}
+    used = {o.get("asset") for sc in scenes for o in sc.get("objects") or []}
+    used |= {o.get("asset") for sc in scenes for o in (sc.get("layer_3d") or {}).get("objects") or []}
+    spec["svg_assets"] = catalog.svg_assets(used)
     return spec, warnings
 
 
@@ -96,7 +100,7 @@ def _resolve(item: dict, words: list[dict], scene_id: str, warnings: list[str], 
 def _scene_key(spec: dict, i: int, width: int, height: int, fps: int, quality: float) -> str:
     sc = spec["scenes"][i]
     words = [w for w in spec["captions"]["words"] if sc["start"] - 0.5 <= w["start"] < sc["end"] + 0.5]
-    shared = {k: spec.get(k) for k in ("upm", "theme", "characters", "fonts")}
+    shared = {k: spec.get(k) for k in ("upm", "theme", "characters", "fonts", "svg_assets")}
     shared["captions"] = {k: v for k, v in spec["captions"].items() if k != "words"}
     engine = hashlib.sha256(ENGINE.read_bytes()).hexdigest()[:12] if ENGINE.is_file() else "-"
     raw = json.dumps([sc, words, shared, engine, width, height, fps, quality], sort_keys=True, ensure_ascii=False)

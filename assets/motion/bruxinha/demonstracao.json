@@ -1,0 +1,315 @@
+{
+  "width": 1080,
+  "height": 1440,
+  "fps": 30,
+  "duration": 9.4,
+  "background": "#d4b6a6",
+  "camera": {
+    "x": [
+      {
+        "time": 0,
+        "value": -8
+      },
+      {
+        "time": 9.4,
+        "value": 8
+      }
+    ],
+    "vignette": 0.13
+  },
+  "layers": [
+    {
+      "type": "shapes",
+      "id": "ceu",
+      "width": 1080,
+      "height": 1440,
+      "z": 650,
+      "shapes": [
+        {"type": "ellipse", "box": [-115, -85, 1205, 1235], "fill": "#ffe7c30d"},
+        {"type": "ellipse", "box": [-60, -30, 1150, 1180], "fill": "#ffe7c30d"},
+        {"type": "ellipse", "box": [-5, 25, 1095, 1125], "fill": "#ffe7c30d"},
+        {"type": "ellipse", "box": [50, 80, 1040, 1070], "fill": "#ffe7c30d"},
+        {"type": "ellipse", "box": [105, 135, 985, 1015], "fill": "#ffe7c30d"},
+        {"type": "ellipse", "box": [160, 190, 930, 960], "fill": "#ffe7c30d"},
+        {"type": "ellipse", "box": [215, 245, 875, 905], "fill": "#ffe7c30d"},
+        {"type": "ellipse", "box": [270, 300, 820, 850], "fill": "#ffe7c30d"},
+        {"type": "ellipse", "box": [325, 355, 765, 795], "fill": "#ffe7c30d"},
+        {"type": "ellipse", "box": [380, 410, 710, 740], "fill": "#ffe7c30d"},
+        {"type": "ellipse", "box": [435, 465, 655, 685], "fill": "#ffe7c30d"},
+        {"type": "ellipse", "box": [490, 520, 600, 630], "fill": "#ffe7c30d"},
+        {"type": "ellipse", "box": [401, 314, 405, 318], "fill": "#ebd0bc"},
+        {"type": "ellipse", "box": [736, 209, 740, 213], "fill": "#f9e0bd"},
+        {"type": "ellipse", "box": [910, 708, 914, 712], "fill": "#f9e0bd"},
+        {"type": "ellipse", "box": [444, 756, 448, 760], "fill": "#f9e0bd"},
+        {"type": "ellipse", "box": [1001, 679, 1005, 683], "fill": "#f9e0bd"},
+        {"type": "ellipse", "box": [108, 248, 112, 252], "fill": "#ebd0bc"},
+        {"type": "ellipse", "box": [498, 231, 502, 235], "fill": "#f9e0bd"},
+        {"type": "ellipse", "box": [162, 724, 166, 728], "fill": "#ebd0bc"},
+        {"type": "ellipse", "box": [130, 739, 134, 743], "fill": "#f9e0bd"},
+        {"type": "ellipse", "box": [298, 805, 302, 809], "fill": "#fbe7cd"},
+        {"type": "ellipse", "box": [666, 223, 670, 227], "fill": "#fbe7cd"},
+        {"type": "ellipse", "box": [669, 566, 673, 570], "fill": "#f9e0bd"},
+        {"type": "ellipse", "box": [296, 207, 300, 211], "fill": "#fbe7cd"},
+        {"type": "ellipse", "box": [949, 296, 953, 300], "fill": "#ebd0bc"},
+        {"type": "ellipse", "box": [499, 307, 503, 311], "fill": "#fbe7cd"},
+        {"type": "ellipse", "box": [190, 744, 194, 748], "fill": "#ebd0bc"},
+        {"type": "ellipse", "box": [643, 858, 647, 862], "fill": "#f9e0bd"},
+        {"type": "ellipse", "box": [175, 755, 179, 759], "fill": "#fbe7cd"},
+        {"type": "ellipse", "box": [724, 352, 728, 356], "fill": "#ebd0bc"},
+        {"type": "ellipse", "box": [169, 720, 173, 724], "fill": "#fbe7cd"},
+        {"type": "ellipse", "box": [134, 737, 138, 741], "fill": "#f9e0bd"},
+        {"type": "ellipse", "box": [703, 370, 707, 374], "fill": "#ebd0bc"},
+        {"type": "ellipse", "box": [766, 704, 770, 708], "fill": "#ebd0bc"},
+        {"type": "ellipse", "box": [865, 481, 869, 485], "fill": "#ebd0bc"},
+        {"type": "ellipse", "box": [669, 624, 673, 628], "fill": "#ebd0bc"},
+        {"type": "ellipse", "box": [376, 414, 380, 418], "fill": "#f9e0bd"}
+      ],
+      "scale": 1.7
+    },
+    {
+      "type": "shapes",
+      "id": "colinas",
+      "width": 1080,
+      "height": 1440,
+      "z": 260,
+      "shapes": [
+        {"type": "polygon", "points": [[0, 922], [110, 892], [237, 911], [406, 976], [603, 991], [754, 929], [883, 913], [1080, 967], [1080, 1440], [0, 1440]], "fill": "#a8999d"},
+        {"type": "polygon", "points": [[0, 978], [124, 980], [259, 1038], [418, 1039], [590, 1000], [745, 984], [903, 1011], [1080, 975], [1080, 1440], [0, 1440]], "fill": "#b7a29c"}
+      ],
+      "scale": 1.3,
+      "y": -70
+    },
+    {
+      "type": "shapes",
+      "id": "prado",
+      "width": 1080,
+      "height": 1440,
+      "z": 0,
+      "shapes": [
+        {"type": "ellipse", "box": [-250, 1038, 1370, 1720], "fill": "#c3ac9d"},
+        {"type": "ellipse", "box": [-210, 1068, 1370, 1730], "fill": "#dec4a7"},
+        {"type": "ellipse", "box": [278, 1103, 796, 1151], "fill": "#382d4022"},
+        {"type": "polygon", "points": [[634, 1343], [663, 1341], [665, 1343], [639, 1345]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[939, 1222], [951, 1220], [953, 1222], [944, 1224]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[876, 1159], [894, 1157], [896, 1159], [881, 1161]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[1021, 1290], [1034, 1288], [1036, 1290], [1026, 1292]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[178, 1360], [203, 1358], [205, 1360], [183, 1362]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[737, 1379], [767, 1377], [769, 1379], [742, 1381]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[954, 1110], [962, 1108], [964, 1110], [959, 1112]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[990, 1431], [1009, 1429], [1011, 1431], [995, 1433]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[654, 1406], [684, 1404], [686, 1406], [659, 1408]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[810, 1417], [838, 1415], [840, 1417], [815, 1419]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[965, 1256], [981, 1254], [983, 1256], [970, 1258]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[259, 1327], [274, 1325], [276, 1327], [264, 1329]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[608, 1141], [622, 1139], [624, 1141], [613, 1143]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[820, 1329], [836, 1327], [838, 1329], [825, 1331]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[939, 1280], [968, 1278], [970, 1280], [944, 1282]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[300, 1295], [329, 1293], [331, 1295], [305, 1297]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[870, 1258], [893, 1256], [895, 1258], [875, 1260]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[380, 1152], [394, 1150], [396, 1152], [385, 1154]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[1013, 1376], [1033, 1374], [1035, 1376], [1018, 1378]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[318, 1289], [347, 1287], [349, 1289], [323, 1291]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[672, 1139], [695, 1137], [697, 1139], [677, 1141]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[130, 1308], [160, 1306], [162, 1308], [135, 1310]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[835, 1279], [859, 1277], [861, 1279], [840, 1281]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[1006, 1399], [1034, 1397], [1036, 1399], [1011, 1401]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[447, 1300], [465, 1298], [467, 1300], [452, 1302]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[716, 1382], [732, 1380], [734, 1382], [721, 1384]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[20, 1365], [39, 1363], [41, 1365], [25, 1367]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[227, 1261], [238, 1259], [240, 1261], [232, 1263]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[445, 1389], [473, 1387], [475, 1389], [450, 1391]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[536, 1252], [558, 1250], [560, 1252], [541, 1254]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[271, 1134], [293, 1132], [295, 1134], [276, 1136]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[1003, 1322], [1025, 1320], [1027, 1322], [1008, 1324]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[315, 1127], [331, 1125], [333, 1127], [320, 1129]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[562, 1320], [580, 1318], [582, 1320], [567, 1322]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[67, 1180], [91, 1178], [93, 1180], [72, 1182]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[320, 1428], [354, 1426], [356, 1428], [325, 1430]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[630, 1404], [648, 1402], [650, 1404], [635, 1406]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[554, 1340], [579, 1338], [581, 1340], [559, 1342]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[748, 1189], [774, 1187], [776, 1189], [753, 1191]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[1049, 1243], [1067, 1241], [1069, 1243], [1054, 1245]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[419, 1197], [440, 1195], [442, 1197], [424, 1199]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[484, 1177], [508, 1175], [510, 1177], [489, 1179]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[77, 1218], [102, 1216], [104, 1218], [82, 1220]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[416, 1429], [444, 1427], [446, 1429], [421, 1431]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[735, 1261], [748, 1259], [750, 1261], [740, 1263]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[229, 1191], [253, 1189], [255, 1191], [234, 1193]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[711, 1179], [734, 1177], [736, 1179], [716, 1181]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[23, 1320], [47, 1318], [49, 1320], [28, 1322]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[193, 1413], [213, 1411], [215, 1413], [198, 1415]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[428, 1319], [446, 1317], [448, 1319], [433, 1321]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[830, 1312], [855, 1310], [857, 1312], [835, 1314]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[193, 1156], [205, 1154], [207, 1156], [198, 1158]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[76, 1152], [97, 1150], [99, 1152], [81, 1154]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[319, 1388], [350, 1386], [352, 1388], [324, 1390]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[737, 1154], [761, 1152], [763, 1154], [742, 1156]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[49, 1407], [68, 1405], [70, 1407], [54, 1409]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[305, 1297], [323, 1295], [325, 1297], [310, 1299]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[77, 1203], [92, 1201], [94, 1203], [82, 1205]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[1046, 1198], [1065, 1196], [1067, 1198], [1051, 1200]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[878, 1142], [886, 1140], [888, 1142], [883, 1144]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[744, 1309], [773, 1307], [775, 1309], [749, 1311]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[1047, 1141], [1071, 1139], [1073, 1141], [1052, 1143]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[58, 1300], [76, 1298], [78, 1300], [63, 1302]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[28, 1151], [40, 1149], [42, 1151], [33, 1153]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[989, 1391], [1008, 1389], [1010, 1391], [994, 1393]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[146, 1241], [172, 1239], [174, 1241], [151, 1243]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[1008, 1129], [1031, 1127], [1033, 1129], [1013, 1131]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[528, 1172], [544, 1170], [546, 1172], [533, 1174]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[220, 1334], [248, 1332], [250, 1334], [225, 1336]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[77, 1107], [97, 1105], [99, 1107], [82, 1109]], "fill": "#ebd1ad"},
+        {"type": "polygon", "points": [[1055, 1385], [1087, 1383], [1089, 1385], [1060, 1387]], "fill": "#bd9f90"},
+        {"type": "polygon", "points": [[587, 1306], [616, 1304], [618, 1306], [592, 1308]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[999, 1334], [1020, 1332], [1022, 1334], [1004, 1336]], "fill": "#cfb098"},
+        {"type": "polygon", "points": [[551, 1361], [572, 1359], [574, 1361], [556, 1363]], "fill": "#ebd1ad"}
+      ]
+    },
+    {
+      "type": "rig",
+      "src": "costas.json",
+      "id": "bruxinha-costas",
+      "x": 0,
+      "y": 420,
+      "scale": 0.59,
+      "opacity": [
+        {
+          "time": 0,
+          "value": 1,
+          "ease": "hold"
+        },
+        {
+          "time": 2.1,
+          "value": 0,
+          "ease": "hold"
+        }
+      ]
+    },
+    {
+      "type": "rig",
+      "src": "tres-quartos.json",
+      "id": "bruxinha",
+      "x": 0,
+      "y": 420,
+      "scale": 0.59,
+      "opacity": [
+        {
+          "time": 0,
+          "value": 0,
+          "ease": "hold"
+        },
+        {
+          "time": 2.1,
+          "value": 1,
+          "ease": "hold"
+        },
+        {
+          "time": 5.5,
+          "value": 0,
+          "ease": "hold"
+        }
+      ]
+    },
+    {
+      "type": "rig",
+      "src": "perfil.json",
+      "id": "bruxinha-perfil",
+      "x": 0,
+      "y": 420,
+      "scale": 0.59,
+      "opacity": [
+        {
+          "time": 0,
+          "value": 0,
+          "ease": "hold"
+        },
+        {
+          "time": 5.5,
+          "value": 1,
+          "ease": "hold"
+        },
+        {"time": 6.9, "value": 0, "ease": "hold"}
+      ]
+    },
+    {
+      "type": "rig",
+      "src": "frente.json",
+      "id": "bruxinha-frente",
+      "x": 0,
+      "y": 420,
+      "scale": 0.59,
+      "opacity": [
+        {"time": 0, "value": 0, "ease": "hold"},
+        {"time": 6.9, "value": 1, "ease": "hold"}
+      ]
+    },
+    {
+      "type": "shapes",
+      "id": "ervas",
+      "width": 1080,
+      "height": 1440,
+      "z": -85,
+      "shapes": [
+        {"type": "polygon", "points": [[98, 1391], [101, 1283], [125, 1240], [109, 1289], [110, 1391]], "fill": "#665268"},
+        {"type": "ellipse", "box": [104, 1233, 142, 1277], "fill": "#967575"},
+        {"type": "ellipse", "box": [76, 1263, 113, 1304], "fill": "#ad8980"},
+        {"type": "ellipse", "box": [87, 1302, 140, 1331], "fill": "#816773"},
+        {"type": "polygon", "points": [[968, 1422], [971, 1314], [955, 1271], [979, 1320], [980, 1422]], "fill": "#665268"},
+        {"type": "ellipse", "box": [938, 1264, 976, 1308], "fill": "#967575"},
+        {"type": "ellipse", "box": [946, 1294, 983, 1335], "fill": "#ad8980"},
+        {"type": "ellipse", "box": [957, 1333, 1010, 1362], "fill": "#816773"}
+      ]
+    }
+  ],
+  "events": [
+    {
+      "time": 0,
+      "play": {
+        "clip": "bruxinha-costas/parada"
+      }
+    },
+    {
+      "time": 2.35,
+      "play": {
+        "clip": "bruxinha/levantar-frasco"
+      }
+    },
+    {
+      "time": 3.05,
+      "set": [
+        {
+          "target": "bruxinha/expressao-neutro",
+          "opacity": 0
+        },
+        {
+          "target": "bruxinha/expressao-surpresa",
+          "opacity": 1
+        }
+      ]
+    },
+    {
+      "time": 4.3,
+      "set": [
+        {
+          "target": "bruxinha/expressao-surpresa",
+          "opacity": 0
+        },
+        {
+          "target": "bruxinha/expressao-feliz",
+          "opacity": 1
+        }
+      ]
+    },
+    {
+      "time": 5.5,
+      "play": {
+        "clip": "bruxinha-perfil/parada"
+      }
+    },
+    {"time": 6.9, "play": {"clip": "bruxinha-frente/levantar-frasco"}},
+    {"time": 7.58, "set": [
+      {"target": "bruxinha-frente/expressao-neutro", "opacity": 0},
+      {"target": "bruxinha-frente/expressao-feliz", "opacity": 1}
+    ]}
+  ]
+}

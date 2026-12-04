@@ -88,13 +88,18 @@ class Ctx:
         values.update(extra)
         return template.format(**values)
 
-    async def text(self, stage_key: str, prompt: str, *, image: Path | None = None) -> str:
+    async def text(self, stage_key: str, prompt: str, *, image: Path | None = None, timeout: int | None = None) -> str:
         """Chama o modelo da etapa; se falhar, tenta o fallback configurado."""
         m = self.ch["models"][stage_key]
         attempts = [(m["provider"], m.get("model") or "")]
         if m.get("fallback_provider"):
             attempts.append((m["fallback_provider"], m.get("fallback_model") or ""))
-        timeout = int(self.cfg["general"].get("llm_timeout") or 300)
+        if image is not None:
+            # Only the Codex adapter accepts an image. A text-only response cannot review these frames.
+            attempts = [(provider, model) for provider, model in attempts if provider == "codex"]
+            if not attempts:
+                raise ProviderError("A avaliação com imagem precisa do Codex configurado nesta etapa.")
+        timeout = timeout or int(self.cfg["general"].get("llm_timeout") or 300)
         last: Exception | None = None
         for prov, model in attempts:
             self.log(f"Chamando {prov}{' / ' + model if model else ''}")

@@ -99,7 +99,9 @@ Idea → Research → Script → Narration → Storyboard → Assets → Sound �
 - **Preview and quality**: a low-resolution preview per scene, checks for static stretches and numbers that never show on screen, and an AI review that redoes only the weak scene.
 - **Render**: only scenes that changed are rendered again; voice, music and effects use the same mix as regular Shorts.
 
-Create one under **Novo vídeo → Animado** (New video → Animated). The job's **Animação** tab shows the preview, quality report, research and scenes. It needs the engine built (see Motion Canvas below). Plan, decisions and limitations: [docs/motion/PLANO.md](docs/motion/PLANO.md) (Portuguese).
+With `animated.engine: "engine25d"` on a channel, scenes are drawn by the **2.5DEngine**, a Python engine bundled in [`engine25d/`](engine25d/README.md) (Portuguese docs): depth planes, lighting, fog and configurable articulated characters (body, face, hair, outfit, accessories). It runs in the project's own environment (`uv run engine25d frame scene.json -o frame.png`), with no extra install.
+
+Create one under **Novo vídeo → Animado** (New video → Animated). The job's **Animação** tab shows the preview, quality report, research and scenes. The Motion Canvas engine needs to be built (see Motion Canvas below). Plan, decisions and limitations: [docs/motion/PLANO.md](docs/motion/PLANO.md) (Portuguese).
 
 ### Clips
 

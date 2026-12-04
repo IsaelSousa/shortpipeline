@@ -67,11 +67,13 @@ function pose(state, t, ch, upm) {
     p.elF = run ? 1.45 : 0.3 + 0.15 * Math.max(0, s); p.elB = run ? 1.45 : 0.3 + 0.15 * Math.max(0, -s);
     p.lean = run ? 0.2 : 0.04;
     p.bob = -Math.abs(Math.cos(ph)) * (run ? 6 : 3);
+    p.headTilt += Math.sin(ph * 2) * (run ? 0.04 : 0.02);
     p.expression = a.expression || (run ? 'scared' : p.expression);
     return p;
   }
   const k = a.local;
-  const into = window01(k, 0, 0.35, 'back');
+  const out = a.hold ? 1 : 1 - window01(a.local - ((a.end - a.start) - 0.25), 0, 0.25, 'in');
+  const into = window01(k, 0, 0.35, 'back') * out;
   if (a.type === 'reaction') {
     const kind = a.style || 'surprised';
     const startle = window01(k, 0, 0.18, 'out') * (1 - window01(k, 0.5, 0.6));
@@ -100,11 +102,15 @@ function pose(state, t, ch, upm) {
     p.elF = lerp(p.elF, 1.25, into);
     p.phone = true;
   } else if (a.type === 'point') {
+    p.lean = lerp(p.lean, 0.06, into);
     p.shF = lerp(p.shF, a.up ? 2.4 : 1.6, into); p.elF = lerp(p.elF, 0.05, into);
+    p.headTilt = lerp(p.headTilt, a.up ? -0.12 : 0.04, into);
     p.expression = a.expression || 'neutral';
   } else if (a.type === 'talk') {
     p.mouth = 0.5 + 0.5 * Math.sin(k * 17) * Math.sin(k * 5.3);
     p.shF = lerp(p.shF, 0.7 + Math.sin(k * 3) * 0.2, into); p.elF = lerp(p.elF, 1.1, into);
+    p.shB = lerp(p.shB, -0.15 - Math.sin(k * 2.4) * 0.08, into);
+    p.headTilt += Math.sin(k * 6.5) * 0.04 * into;
     p.expression = a.expression || 'smile';
   } else if (a.type === 'shrug') {
     p.shF = lerp(p.shF, 0.7, into); p.shB = lerp(p.shB, -0.7, into); p.elF = p.elB = lerp(0.2, 1.7, into);
@@ -135,9 +141,11 @@ function drawHead(ctx, look, p, t, seed) {
   const r = P.headR;
   const blinkPhase = (t + (seed % 997) / 331) % 3.7;
   const blink = blinkPhase < 0.12 ? 0.15 : 1;
-  // pescoço
+  // pescoço + sombra sob o queixo
   ctx.fillStyle = shade(look.skin, -0.08);
   ctx.fillRect(-3.5, -P.neck - 4, 7, 8);
+  ctx.fillStyle = shade(look.skin, -0.2);
+  ctx.fillRect(-3.5, -P.neck - 4, 7, 2.5);
   ctx.save();
   ctx.translate(0, -P.head);
   ctx.rotate(p.headTilt);
@@ -172,6 +180,12 @@ function drawHead(ctx, look, p, t, seed) {
   ctx.fillStyle = '#1B1B1F';
   for (const dx of [0, 7.5]) {
     ctx.beginPath(); ctx.ellipse(dx + ex - 4.2, ey, 1.6, 1.9 * blink, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  if (blink > 0.5) {
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (const dx of [0, 7.5]) {
+      ctx.beginPath(); ctx.arc(dx + ex - 4.7, ey - 0.7, 0.65, 0, Math.PI * 2); ctx.fill();
+    }
   }
   // sobrancelhas
   ctx.strokeStyle = shade(look.hair, -0.2);

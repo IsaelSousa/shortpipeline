@@ -1,6 +1,7 @@
 // Objetos desenhados por código (vetor flat com volume simples). Cada asset tem medidas reais em metros;
 // o estado (posição, ângulo, escala, opacidade, velocidade) é função do tempo da cena.
 import { fall, pendulum } from './physics.js';
+import { drawSvgObject, registerSvgDefs, tintedSvg } from './svg3d.js';
 import { clamp, ease, invLerp, lerp, noise1, rng, roundRect, shade, window01 } from './util.js';
 
 function box3d(ctx, w, h, d, color) {
@@ -122,13 +123,43 @@ export const ASSETS = {
 };
 
 /** Estado do objeto no tempo t. `upm`: unidades do mundo por metro. */
+// Assets SVG (assets/motion/svg e os do usuário): chegam inline no JSON e são desenhados em 2.5D pelo Three.js
+// (svg3d.js). Sem WebGL, caem para a imagem plana do SVG.
+const SVG_IMAGES = new Map();
+const svgKey = (id, color) => id + '|' + (color || '');
+
+export async function loadSvgAssets(defs, scenes) {
+  registerSvgDefs(defs);
+  for (const [id, def] of Object.entries(defs || {})) {
+    ASSETS[id] = {
+      size: def.size,
+      draw(ctx, w, h, o, s) {
+        if (drawSvgObject(ctx, id, w, h, { color: o.color, yaw: o.yaw ?? -22, pitch: o.pitch ?? 8,
+                                            depth: o.depth ?? 0.5, turn: s?.turn || 0 })) return;
+        const img = SVG_IMAGES.get(svgKey(id, o.color)) || SVG_IMAGES.get(svgKey(id));
+        if (img) ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      },
+    };
+  }
+  const wanted = new Set();
+  for (const sc of scenes || []) {
+    for (const o of sc.objects || []) if (defs?.[o.asset]) { wanted.add(svgKey(o.asset)); wanted.add(svgKey(o.asset, o.color)); }
+  }
+  await Promise.all([...wanted].map(async (key) => {
+    const [id, color] = key.split('|');
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(tintedSvg(id, color));
+    try { await img.decode(); SVG_IMAGES.set(key, img); } catch (e) { console.warn('SVG não carregou', id, e); }
+  }));
+}
+
 export function objectState(o, t, upm) {
   const asset = ASSETS[o.asset] || ASSETS.crate;
   const [wm, hm] = o.size || asset.size;
   const w = wm * upm * (o.scale || 1);
   const h = hm * upm * (o.scale || 1);
   const s = { x: o.x, y: o.y, angle: o.angle || 0, scale: 1, opacity: o.visible === false ? 0 : 1, vx: 0, vy: 0,
-              w, h, landedAt: null, broken: false };
+              w, h, landedAt: null, broken: false, turn: 0 };
   for (const a of [...(o.actions || [])].sort((p, q) => p.start - q.start)) {
     if (t < a.start) {
       if (a.type === 'appear') s.opacity = 0;
@@ -156,6 +187,9 @@ export function objectState(o, t, upm) {
       const ny = lerp(s.y, a.to_y ?? s.y, p);
       if (k < dur) { s.vx = ((a.to_x ?? s.x) - s.x) / dur; s.vy = ((a.to_y ?? s.y) - s.y) / dur; }
       s.x = nx; s.y = ny;
+    } else if (a.type === 'turn') {
+      // giro em torno do eixo vertical (2.5D): mostra a espessura do objeto
+      s.turn += (a.turns ?? 1) * 360 * ease(a.ease || 'inOut', k / dur);
     } else if (a.type === 'rotate') {
       s.angle += (a.turns ?? 1) * Math.PI * 2 * ease(a.ease || 'inOut', k / dur);
     } else if (a.type === 'wobble') {
@@ -194,7 +228,7 @@ export function drawObject(ctx, o, t, upm) {
     ctx.translate(s.x, s.y); ctx.rotate(s.angle);
   }
   ctx.scale(s.scale, s.scale);
-  asset.draw(ctx, s.w, s.h, o);
+  asset.draw(ctx, s.w, s.h, o, s);
   if (s.broken) {
     // amassado e rachaduras depois do impacto
     ctx.strokeStyle = 'rgba(17,24,39,0.7)'; ctx.lineWidth = s.w * 0.015;

@@ -2,6 +2,7 @@ import {
   BoxGeometry, ConeGeometry, CylinderGeometry, DirectionalLight, HemisphereLight,
   Mesh, MeshStandardMaterial, OrthographicCamera, Scene, SphereGeometry, TorusGeometry, WebGLRenderer,
 } from 'three';
+import { hasSvg, meshFor } from './svg3d.js';
 import { window01 } from './util.js';
 
 const RAD = Math.PI / 180;
@@ -36,6 +37,13 @@ export function createThreeLayer(width, height) {
     rim.position.set(4, 2, -5);
     scene.add(rim);
     const meshes = layer.objects.map((object) => {
+      if (object.asset && hasSvg(object.asset)) {
+        // SVG do catálogo extrudado em camadas (2.5D), com ~2 unidades no lado maior, como as formas
+        const group = meshFor(object.asset, object.color, object.depth ?? 0.5, 2.2);
+        group.position.set(...(object.position ?? [0, 0, 0]));
+        scene.add(group);
+        return group;
+      }
       if (!shapes.has(object.shape)) shapes.set(object.shape, geometries[object.shape]());
       const mesh = new Mesh(shapes.get(object.shape), new MeshStandardMaterial({
         color: object.color ?? '#38BDF8', metalness: 0.15, roughness: 0.42,

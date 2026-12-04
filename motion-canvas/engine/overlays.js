@@ -5,9 +5,12 @@ import { clamp, ease, lerp, roundRect, window01 } from './util.js';
 
 export const FONT = { display: 'SPDisplay, Anton, Impact, sans-serif', body: 'SPBody, Montserrat, Arial, sans-serif' };
 
-export function project(cam, x, y) {
-  return { x: DESIGN.W / 2 + cam.shakeX / cam.base + (x - cam.x) * cam.zoom,
-           y: DESIGN.H / 2 + cam.shakeY / cam.base + (y - cam.y) * cam.zoom };
+export function project(cam, x, y, perspective = 1) {
+  const dx = x - cam.x, dy = y - cam.y;
+  const c = Math.cos(cam.roll || 0), s = Math.sin(cam.roll || 0);
+  const zoom = cam.zoom * perspective;
+  return { x: DESIGN.W / 2 + cam.shakeX / cam.base + (c * dx - s * dy) * zoom,
+           y: DESIGN.H / 2 + cam.shakeY / cam.base + (s * dx + c * dy) * zoom };
 }
 
 const fmt = (v, decimals, locale) => v.toLocaleString(locale || 'pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
@@ -42,9 +45,10 @@ export function drawOverlay(ctx, o, t, cam, resolve, upm, theme, boxes) {
   ctx.save();
   ctx.globalAlpha = alpha;
   const target = o.target ? resolve(o.target, t) : null;
-  const anchor = target ? project(cam, target.x, target.y) : { x: o.x ?? DESIGN.W / 2, y: o.y ?? DESIGN.H * 0.3 };
+  const scale = cam.zoom * (target?.perspective ?? 1);
+  const anchor = target ? project(cam, target.x, target.y, target.perspective) : { x: o.x ?? DESIGN.W / 2, y: o.y ?? DESIGN.H * 0.3 };
   const side = o.side || (anchor.x > DESIGN.W * 0.6 ? 'left' : 'right');
-  const off = (target ? (target.w || 0.5 * upm) * cam.zoom * 0.6 : 0) + 40;
+  const off = (target ? (target.w || 0.5 * upm) * scale * 0.6 : 0) + 40;
   const bx = clamp(side === 'right' ? anchor.x + off : anchor.x - off - 330, 60, DESIGN.W - 420);
   const by = clamp(anchor.y + (o.dy || 0), 260, DESIGN.H * 0.78);
 
@@ -60,9 +64,9 @@ export function drawOverlay(ctx, o, t, cam, resolve, upm, theme, boxes) {
     }
   } else if (o.type === 'distance' && target) {
     // régua vertical do alvo até o chão, com a distância restante em metros
-    const ground = project(cam, target.x, o.ground_y ?? 0);
-    const top = project(cam, target.x, target.y + (target.h || 0) / 2);
-    const lx = clamp(top.x + (side === 'right' ? -1 : 1) * ((target.w || upm) * cam.zoom * 0.7 + 30), 40, DESIGN.W - 40);
+    const ground = project(cam, target.x, o.ground_y ?? 0, target.perspective);
+    const top = project(cam, target.x, target.y + (target.h || 0) / 2, target.perspective);
+    const lx = clamp(top.x + (side === 'right' ? -1 : 1) * ((target.w || upm) * scale * 0.7 + 30), 40, DESIGN.W - 40);
     ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5; ctx.setLineDash([16, 12]);
     ctx.beginPath(); ctx.moveTo(lx, top.y); ctx.lineTo(lx, Math.min(ground.y, DESIGN.H + 50)); ctx.stroke();
     ctx.setLineDash([]);
@@ -108,15 +112,16 @@ export function drawOverlay(ctx, o, t, cam, resolve, upm, theme, boxes) {
     ctx.restore();
     boxes.push({ x, y, w, h });
   } else if (o.type === 'highlight' && target) {
-    const r = (o.radius || Math.max(target.w || 0, target.h || 0, 0.6 * upm) * 0.75) * cam.zoom;
+    const r = (o.radius || Math.max(target.w || 0, target.h || 0, 0.6 * upm) * 0.75) * scale;
     const pulse = 1 + Math.sin((t - o.start) * 6) * 0.05;
     ctx.strokeStyle = accent; ctx.lineWidth = 8;
     ctx.beginPath(); ctx.arc(anchor.x, anchor.y, r * pulse * pop, 0, Math.PI * 2); ctx.stroke();
     boxes.push({ x: anchor.x - r * 1.1, y: anchor.y - r * 1.1, w: r * 2.2, h: r * 2.2 });
   } else if (o.type === 'arrow') {
-    const from = o.from?.target ? project(cam, resolve(o.from.target, t).x, resolve(o.from.target, t).y) : (o.from || anchor);
+    const fromT = o.from?.target ? resolve(o.from.target, t) : null;
+    const from = fromT ? project(cam, fromT.x, fromT.y, fromT.perspective) : (o.from || anchor);
     const toT = o.to?.target ? resolve(o.to.target, t) : null;
-    const to = toT ? project(cam, toT.x, toT.y) : (o.to || { x: anchor.x, y: anchor.y + 200 });
+    const to = toT ? project(cam, toT.x, toT.y, toT.perspective) : (o.to || { x: anchor.x, y: anchor.y + 200 });
     const p = window01(t, o.start, o.dur ?? 0.5, 'out');
     const ex = lerp(from.x, to.x, p), ey = lerp(from.y, to.y, p);
     ctx.strokeStyle = accent; ctx.fillStyle = accent; ctx.lineWidth = 12; ctx.lineCap = 'round';

@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config
+from . import config, looks, plugins
 from .providers import resolve_bin, ProviderError
 from .routes import channels, characters, integrations, jobs, timeline
 from .routes.common import PORT
@@ -32,13 +32,18 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="ShortPipeline", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
-for _r in (channels, characters, jobs, timeline, integrations):
-    app.include_router(_r.router)
+for _r in (channels.router, characters.router, jobs.router, timeline.router, integrations.router, *plugins.routers()):
+    app.include_router(_r)
 
 
 @app.get("/", response_class=HTMLResponse)
 def index():
     return (WEB_DIR / "index.html").read_text()
+
+
+@app.get("/api/plugins")
+def list_plugins():
+    return plugins.web_assets(WEB_DIR)
 
 
 # ------------------------------------------------------------------ meta
@@ -54,6 +59,7 @@ def meta():
         "stages": config.STAGES,
         "kind_stages": config.KIND_STAGES,
         "kind_labels": config.KIND_LABELS,
+        "animated_engines": config.ANIMATED_ENGINES,
         "stage_labels": config.STAGE_LABELS,
         "review_after_stages": config.REVIEW_AFTER_STAGES,
         "model_stages": config.MODEL_STAGES,
@@ -61,6 +67,7 @@ def meta():
         "model_suggestions": config.MODEL_SUGGESTIONS,
         "fonts": sorted({p.stem.split("-")[0] for p in config.FONTS_DIR.glob("*.ttf")}),
         "effects": ["none", "terror", "vibrante"],
+        "looks": looks.catalog(),
         "cli": cli,
         "paused": worker.paused,
     }

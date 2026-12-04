@@ -16,6 +16,16 @@ let timer = null;
 let stopTimelineAudio = null;
 let channelTab = null;
 
+const PLUGINS = {
+  _list: [],
+  register(plugin) {
+    if (plugin) this._list.push(plugin);
+  },
+  call(hook, ...args) {
+    return this._list.flatMap((p) => (typeof p[hook] === "function" ? [p[hook](...args)] : []));
+  },
+};
+
 // ------------------------------------------------------------------ utilidades
 async function api(path, opts = {}) {
   const init = { ...opts };

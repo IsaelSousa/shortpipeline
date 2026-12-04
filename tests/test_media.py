@@ -5,6 +5,7 @@ import json
 import math
 import subprocess
 
+import pytest
 from conftest import needs_ffmpeg
 
 from shortpipeline import render, sound
@@ -61,14 +62,16 @@ def test_wrap_cover_text_marks_highlight():
 
 
 @needs_ffmpeg
-def test_build_cover_outputs_frame_sized_images(tmp_path):
+@pytest.mark.parametrize("badge, frame", [("", (render.W, render.H)), ("Caso #047", (render.W, render.H)),
+                                         ("Caso #047", (1280, 720))])
+def test_build_cover_outputs_frame_sized_images(tmp_path, badge, frame):
     bg = tmp_path / "bg.png"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0x334455:s=800x600", "-frames:v", "1",
                     str(bg)], check=True)
     png, jpg = tmp_path / "cover.png", tmp_path / "cover.jpg"
-    asyncio.run(render.build_cover(bg, "teste de [capa]", {}, png, jpg))
+    asyncio.run(render.build_cover(bg, "teste de [capa]", {"badge": badge}, png, jpg, frame=frame))
     v = next(s for s in probe(png)["streams"] if s["codec_type"] == "video")
-    assert (v["width"], v["height"]) == (render.W, render.H)
+    assert (v["width"], v["height"]) == frame
     assert jpg.stat().st_size > 0
 
 

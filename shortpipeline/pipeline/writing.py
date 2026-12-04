@@ -8,7 +8,7 @@ import re
 import time
 import unicodedata
 
-from .. import config, db, learn, render, sound
+from .. import config, db, learn, looks, plugins, render, sound
 from ..providers import ProviderError, llm
 from .core import Ctx, WaitingApproval
 
@@ -255,8 +255,12 @@ def brand_rules(c: Ctx) -> str:
         rules.append(f"tom editorial: {tone}")
     if cr.get("persona"):
         rules.append(f"narrador fixo: {cr['persona']}")
-    if cr.get("signoff"):
-        rules.append(f'a narração termina com o bordão "{cr["signoff"]}"')
+    rules.extend(plugins.brand_rules(c))
+    closing = plugins.signoff_override(c)
+    if closing is None:
+        closing = cr.get("signoff")
+    if closing:
+        rules.append(f'a narração termina com o bordão "{closing}"')
     if rating_on(c):
         rules.append('o JSON tem "rating" (0 a 10)')
     return ("\nRegras fixas do canal (mantenha no roteiro, não são problema): " + "; ".join(rules) + "\n") if rules else ""
@@ -317,14 +321,19 @@ def creative_hint(c: Ctx, fmt: str) -> str:
             "- Na narração, use tags de emoção do ElevenLabs entre colchetes, em inglês, antes das frases que pedem "
             "(com moderação, 3 a 6 no vídeo): [whispers], [scared], [nervous], [sighs], [gasps], [laughs], [excited], "
             "[sarcastic], [shouting]. Nunca coloque tags no título, descrição ou cover_text.")
-    if cr.get("loop_ending", True) and not c.is_long:
+    if cr.get("loop_ending", True) and not c.is_long and not plugins.suppress_loop_ending(c):
         lines.append("- A última frase deve emendar naturalmente na primeira, para o vídeo funcionar em loop "
                      "(sem pedir like, inscrição ou comentário no final).")
     if cr.get("persona"):
         lines.append(f"- Narrador fixo do canal (mantenha a voz e o jeito dele, sem atrasar o gancho): {cr['persona']}")
-    if cr.get("signoff"):
-        lines.append(f'- Termine a narração com o bordão do canal, exatamente assim: "{cr["signoff"]}". '
-                     "Ele é a última frase da última cena.")
+    lines.extend(plugins.creative_hints(c))
+    closing = plugins.signoff_override(c)
+    if closing is None:
+        closing = cr.get("signoff")
+    if closing:
+        lines.append(
+            f'- Termine a narração com o bordão do canal, exatamente assim: "{closing}". '
+            "Ele é a última frase da última cena.")
     if rating_on(c):
         lines.append('- Inclua no JSON "rating": inteiro de 0 a 10, uma nota honesta para '
                      f"{cr.get('rating_criteria') or 'o tema do vídeo'} (ela aparece num selo no fim do vídeo).")
@@ -333,9 +342,43 @@ def creative_hint(c: Ctx, fmt: str) -> str:
             '- Inclua no JSON "characters": [{"name": "nome curto", "look": "aparência FIXA EM INGLÊS: idade, gênero, '
             'rosto, cabelo, roupa"}] com os personagens que aparecem nas imagens (no máximo 3; [] se não houver), '
             'e em cada cena "characters": ["nomes que aparecem NA IMAGEM dessa cena"].')
+    if c.kind in ("short", "long"):
+        lines += look_hint(c)
     if c.insights():
         lines.append("- O que já funcionou no canal (aplique):\n" + c.insights())
     return "\n".join(lines) if len(lines) > 1 else ""
+
+
+def look_hint(c: Ctx) -> list[str]:
+    """Autenticidade visual: a "câmera" de cada cena, material real do banco de imagens e lugares fixos."""
+    opts = looks.settings(c.ch)
+    if not opts.get("enabled"):
+        return []
+    ids = looks.allowed(c.ch)
+    lines = []
+    if ids:
+        options = "; ".join(f'"{k}" = {looks.LOOKS[k]["hint"]}' for k in ids)
+        lines.append(
+            '- Em cada cena, inclua "look": como aquela imagem teria sido capturada se fosse real. Opções: '
+            f"{options}. Escolha pela lógica da cena (quem estaria filmando ou fotografando aquilo?) e use no "
+            "máximo 3 looks diferentes no vídeo. Um fio condutor ajuda (ex.: um caso contado por câmeras de "
+            "segurança e fotos de celular). Escreva o image_prompt como a descrição dessa foto, com o ponto de "
+            "vista e o enquadramento da câmera escolhida.")
+    stock = opts.get("stock") or {}
+    budget = int(stock.get("max_scenes") or 0)
+    if stock.get("enabled") and budget > 0:
+        lines.append(
+            f'- Até {budget} cena(s) podem usar material REAL de banco de imagens em vez de imagem gerada: '
+            'inclua "source": "stock" e "stock_query": "2 a 4 palavras EM INGLÊS para a busca" '
+            '(ex.: "rain window night", "server room", "empty highway fog"). Use só para planos genéricos '
+            "do mundo real (paisagem, cidade, clima, lugar, objeto comum, multidão), nunca para personagens, "
+            'objetos ou acontecimentos específicos da história. Nas outras cenas, "source": "ai".')
+    if opts.get("locations", True):
+        lines.append(
+            '- Inclua no JSON "locations": [{"name": "nome curto", "look": "descrição FIXA EM INGLÊS do lugar: '
+            'arquitetura, materiais, luz, objetos marcantes"}] com os lugares que aparecem em mais de uma cena '
+            '(no máximo 3; [] se não houver), e em cada cena "location": "nome do lugar" ou "".')
+    return lines
 
 
 async def stage_roteiro(c: Ctx) -> None:

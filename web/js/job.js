@@ -82,7 +82,7 @@ async function pageJob(id) {
     const stageReview = job.status === "waiting_approval" && job.stages[job.stage]?.status === "review_pending";
     const stageReviewTab = {roteiro:"roteiro", imagens:"cenas", capa:"capa", transcricao:"transcricao", recorte:"corte",
       narracao:"timeline", som:"timeline", legendas:"timeline", render:"timeline", storyboard:"animacao",
-      preview:"animacao"}[job.stage];
+      preview:"animacao", qualidade:"animacao"}[job.stage];
     const videoPath = isFonte ? relPath(job, d.source?.path)
       : stageReview && job.stage === "recorte" && d.reframed ? "reframed.mp4"
       : (d.video ? "final.mp4" : kind === "animado" && d.preview ? "preview.mp4" : null);
@@ -128,6 +128,7 @@ async function pageJob(id) {
       ${publishedBanner(job)}
       ${stageReview ? `<section class="card stack" style="margin-top:16px;padding:16px">
         <h2>Revisar ${esc(META.stage_labels[job.stage])}</h2>
+        ${job.stage === "qualidade" && job.stages.qualidade.detail ? `<p>${esc(job.stages.qualidade.detail)}</p>` : ""}
         <div class="row wrap" style="gap:8px">
           ${tabs.some(([key]) => key === stageReviewTab) ? '<button class="btn" id="viewStageReview">Ver resultado</button>' : ""}
           <button class="btn primary" id="approveStage">Aprovar e continuar</button>
@@ -349,7 +350,7 @@ async function pageJob(id) {
           </div>
           <dl class="kv small">
             <dt>Fundo</dt><dd>${bgDesc}</dd>
-            ${isLong ? `<dt>Formato</dt><dd>Thumbnail 1280×720</dd>` : `<dt>No vídeo</dt><dd>${chCov.in_video ? `Primeiros ${chCov.in_video_seconds || 0.3}s (frame usado no feed de Shorts)` : "Não"}</dd>`}
+            ${isLong ? `<dt>Formato</dt><dd>Thumbnail 1280×720</dd>` : `<dt>No vídeo</dt><dd>Primeiros ${chCov.in_video_seconds || 0.3}s (frame usado no feed de Shorts)</dd>`}
             <dt>Thumbnail</dt><dd>${chCov.upload_thumbnail ? "Enviada junto no upload automático" : "Não enviada"}</dd>
             ${script.cover_prompt && job.kind !== "corte" ? `<dt>Prompt</dt><dd class="faint">${esc(script.cover_prompt)}</dd>` : ""}
           </dl>

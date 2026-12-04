@@ -26,7 +26,8 @@ for (const [name, path] of Object.entries(spec.fonts || {})) {
 
 const browser = await chromium.launch({
   executablePath: process.env.SHORTPIPELINE_CHROMIUM || undefined,
-  args: spec.scenes.some((scene) => scene.layer_3d?.objects.length)
+  // WebGL por software: camada 3D e objetos SVG 2.5D (renderizados pelo Three.js)
+  args: spec.scenes.some((scene) => scene.layer_3d?.objects.length) || Object.keys(spec.svg_assets || {}).length
     ? ['--use-gl=angle', '--use-angle=swiftshader']
     : [],
 });

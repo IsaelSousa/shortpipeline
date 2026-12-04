@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="400" height="400">
+<g fill="#F59E0B"><path d="M94 4h12l-6 30z" transform="rotate(0 100 100)"/><path d="M94 4h12l-6 30z" transform="rotate(30 100 100)"/><path d="M94 4h12l-6 30z" transform="rotate(60 100 100)"/><path d="M94 4h12l-6 30z" transform="rotate(90 100 100)"/><path d="M94 4h12l-6 30z" transform="rotate(120 100 100)"/><path d="M94 4h12l-6 30z" transform="rotate(150 100 100)"/><path d="M94 4h12l-6 30z" transform="rotate(180 100 100)"/><path d="M94 4h12l-6 30z" transform="rotate(210 100 100)"/><path d="M94 4h12l-6 30z" transform="rotate(240 100 100)"/><path d="M94 4h12l-6 30z" transform="rotate(270 100 100)"/><path d="M94 4h12l-6 30z" transform="rotate(300 100 100)"/><path d="M94 4h12l-6 30z" transform="rotate(330 100 100)"/></g>
+<circle cx="100" cy="100" r="58" fill="#FACC15"/>
+<circle cx="100" cy="100" r="58" fill="#F59E0B" opacity=".35" transform="translate(8 8) scale(.92)"/>
+<circle cx="80" cy="80" r="16" fill="#FEF9C3"/>
+</svg>

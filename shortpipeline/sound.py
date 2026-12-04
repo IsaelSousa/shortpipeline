@@ -26,6 +26,7 @@ import httpx
 
 from . import config
 from .providers import ProviderError, run
+from .providers import ai33
 from .providers.tts import elevenlabs_key
 
 CACHE = config.DATA_DIR / "sfx_cache"
@@ -229,21 +230,35 @@ def _key(text: str, duration: float | None, loop: bool) -> str:
     return hashlib.sha1(f"{text}|{duration}|{loop}".encode()).hexdigest()[:16]
 
 
+def generator_available(providers_cfg: dict) -> bool:
+    key = ai33.api_key if (providers_cfg.get("sfx") or {}).get("provider") == "ai33" else elevenlabs_key
+    return bool(key(providers_cfg))
+
+
 async def generate(text: str, providers_cfg: dict, duration: float | None = None, loop: bool = False) -> Path:
-    """Gera (ou pega do cache) um efeito sonoro do ElevenLabs."""
+    """Gera ou reaproveita um efeito do provedor selecionado."""
     CACHE.mkdir(parents=True, exist_ok=True)
-    dest = CACHE / f"{_key(text, duration, loop)}.mp3"
+    use_ai33 = (providers_cfg.get("sfx") or {}).get("provider") == "ai33"
+    prefix = "ai33_" if use_ai33 else ""
+    dest = CACHE / f"{prefix}{_key(text, duration, loop)}.mp3"
     if dest.exists() and dest.stat().st_size > 1000:
         return dest
-    key = elevenlabs_key(providers_cfg)
-    if not key:
-        raise ProviderError("sem API key do ElevenLabs")
     body = {"text": text, "prompt_influence": 0.45}
     if duration:
         body["duration_seconds"] = round(max(0.5, min(duration, 22.0)), 1)
     if loop:
         body["loop"] = True
         body["model_id"] = "eleven_text_to_sound_v2"
+    if use_ai33:
+        audio = await ai33.sound_effect(body, providers_cfg)
+        with TemporaryDirectory(dir=CACHE) as folder:
+            temp = Path(folder) / dest.name
+            temp.write_bytes(audio)
+            temp.replace(dest)
+        return dest
+    key = elevenlabs_key(providers_cfg)
+    if not key:
+        raise ProviderError("sem API key do ElevenLabs")
     try:
         async with httpx.AsyncClient(timeout=120) as client:
             r = await client.post("https://api.elevenlabs.io/v1/sound-generation", headers={"xi-api-key": key},
@@ -261,7 +276,7 @@ async def generate(text: str, providers_cfg: dict, duration: float | None = None
 
 
 async def library_sound(name: str, style: str, providers_cfg: dict) -> Path:
-    """Som fixo do estilo: sua biblioteca, ElevenLabs, pacote incluído ou sintetizado, nessa ordem."""
+    """Som fixo do estilo: sua biblioteca, provedor, pacote incluído ou sintetizado."""
     mine = packed_sound(name, style, user_only=True)
     if mine:
         return mine

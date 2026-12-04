@@ -187,6 +187,16 @@ async function pageProviders() {
              ${usage.reset_unix ? `<div class="tiny faint" style="margin-top:6px">Renova em ${new Date(usage.reset_unix * 1000).toLocaleDateString()}</div>` : ""}</div>`}
       </div>`)}
 
+      ${section("AI33.PRO", "Pode ser usada como provedor principal ou reserva de narração em cada canal.", `<div class="card-body stack">
+        ${field(CFG, "providers.ai33.api_key", "API key", "password", 'autocomplete="off"', "Também pode vir de AI33_API_KEY")}
+        ${select(CFG, "providers.sfx.provider", "Provedor de efeitos sonoros", [["elevenlabs", "ElevenLabs"], ["ai33", "AI33.PRO"]])}
+      </div>`)}
+
+      ${section("Banco de imagens", "Vídeos e fotos reais para os canais com Autenticidade visual ligada. As duas chaves são grátis; a Wikimedia Commons funciona sem chave.", `<div class="card-body"><div class="fields">
+        ${field(CFG, "providers.pexels.api_key", "Pexels API key", "password", 'autocomplete="off"', 'Grátis em pexels.com/api. Também pode vir de PEXELS_API_KEY')}
+        ${field(CFG, "providers.pixabay.api_key", "Pixabay API key", "password", 'autocomplete="off"', 'Grátis em pixabay.com/api/docs. Também pode vir de PIXABAY_API_KEY')}
+      </div></div>`)}
+
       ${section("Transcrição", "Usada nos cortes. O Whisper roda na CPU, de graça; o Scribe do ElevenLabs é mais rápido, mas gasta créditos proporcionais à duração do vídeo.", `<div class="card-body"><div class="fields">
         ${select(CFG, "transcription.provider", "Provedor", [["whisper", "Whisper local (grátis)"], ["elevenlabs", "ElevenLabs Scribe"]])}
         ${field(CFG, "transcription.model", "Modelo do Whisper", "text", 'list="dl-whisper"', "small = equilíbrio; medium/large-v3 = mais preciso e lento")}

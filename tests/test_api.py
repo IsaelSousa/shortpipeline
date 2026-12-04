@@ -82,3 +82,14 @@ def test_job_download_uses_video_title(client, channel):
     disposition = unquote(response.headers["content-disposition"])
     assert disposition.endswith(title.rstrip("?") + ".mp4")
     assert "content-disposition" not in client.get(url).headers
+
+
+def test_retry_and_publish_after_render(client, channel):
+    """Refazer a publicação (etapa depois do render) não pode quebrar ao mesclar `data`."""
+    job = db.create_job(channel, "tema")
+    db.update_job(job["id"], status="failed", stage="upload", error="RefreshError")
+    assert client.post(f"/api/jobs/{job['id']}/retry", json={"from_stage": "upload"}).status_code == 200
+    assert client.post(f"/api/jobs/{job['id']}/publish", json={}).status_code == 200
+    after = db.get_job(job["id"])
+    assert after["status"] == "queued" and after["stages"]["upload"]["status"] == "pending"
+    assert after["data"]["approved"] is True
