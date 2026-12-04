@@ -17,15 +17,22 @@ dependencies = [
     "opencv-python-headless>=5.1.0.95",
     "yt-dlp>=2026.10.26",
     "python-multipart>=0.0.34",
+    # 2.5DEngine (pacote engine25d/, embutido no projeto)
+    "pillow>=11",
+    "numpy>=1.26",
 ]
 
 [project.scripts]
 shortpipeline = "shortpipeline.server:main"
 shortpipeline-sounds = "shortpipeline.sound_packs:main"
+engine25d = "engine25d.__main__:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["shortpipeline", "engine25d"]
 
 [dependency-groups]
 dev = [

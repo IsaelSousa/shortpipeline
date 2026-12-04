@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Editor de cenas e animações do 2.5DEngine">
+  <title>2.5D Engine — Editor web</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/editor.js" defer></script>
+  <script src="/projects.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true"><i></i><i></i></span>
+      <strong>2.5D Engine</strong>
+      <span class="divider" aria-hidden="true"></span>
+      <span id="scene-name" class="scene-name">Carregando cena</span>
+    </div>
+    <div class="header-actions">
+      <button id="library-open" class="button quiet" type="button">Biblioteca</button>
+      <button id="sequence-open" class="button quiet" type="button">Montagem</button>
+      <button id="reload" class="button quiet" type="button">Recarregar</button>
+      <button id="save" class="button outline" type="button">Salvar cena</button>
+      <button id="export" class="button primary" type="button">Exportar MP4</button>
+    </div>
+  </header>
+
+  <main class="workbench">
+    <div class="workspace">
+      <section class="surface preview" aria-labelledby="preview-title">
+        <div class="panel-header">
+          <h1 id="preview-title">Visualização</h1>
+          <span id="resolution" class="metadata"></span>
+        </div>
+        <div id="stage" class="stage">
+          <div class="stage-media">
+            <img id="poster" alt="Quadro da cena em edição">
+            <video id="video" playsinline preload="metadata" hidden aria-label="Prévia da cena"></video>
+            <div id="stage-progress" class="stage-progress" hidden>
+              <strong>Preparando prévia</strong>
+              <progress id="preview-progress" max="100" value="0" aria-label="Progresso da prévia"></progress>
+            </div>
+          </div>
+        </div>
+        <div class="transport">
+          <div class="timecode">
+            <output id="timecode">00:00:00</output>
+            <span id="total-time" class="metadata"></span>
+          </div>
+          <div class="transport-buttons">
+            <button id="previous" class="icon-button" type="button" aria-label="Quadro anterior" title="Quadro anterior"><span class="step-icon back"></span></button>
+            <button id="play" class="play-button" type="button" aria-label="Reproduzir" title="Reproduzir (Espaço)"><span class="play-icon"></span></button>
+            <button id="next" class="icon-button" type="button" aria-label="Próximo quadro" title="Próximo quadro"><span class="step-icon"></span></button>
+          </div>
+          <button id="mute" class="button quiet" type="button" aria-pressed="false" title="Alternar som">Som ligado</button>
+        </div>
+        <details id="optics" class="optics">
+          <summary>Câmera e luz</summary>
+          <div class="optics-controls">
+            <label>Na prévia
+              <select id="optics-mode">
+                <option value="">Só visualizar</option>
+                <option value="move">Arrastar lanterna</option>
+                <option value="aim">Arrastar direção da luz</option>
+                <option value="camera">Clicar para posicionar o alvo no quadro</option>
+              </select>
+            </label>
+            <label>Luz <select id="optics-light"></select></label>
+            <label>Semiabertura (°) <input id="optics-angle" type="number" min="1" max="85" step="any"></label>
+            <label>Enquadramento <select id="optics-camera"></select></label>
+            <label>Alvo <select id="optics-target"></select></label>
+          </div>
+        </details>
+        <details id="side-view" class="optics">
+          <summary>Vista lateral</summary>
+          <canvas id="side-canvas" width="720" height="220" aria-label="Vista lateral de câmera, luzes e camadas"></canvas>
+          <div class="optics-controls side-controls">
+            <label>Camada <select id="side-layer"></select></label>
+            <label>Inclinação X (°) <input id="side-pitch" type="number" min="-89.9" max="89.9" step="any"></label>
+            <label>Inclinação Y (°) <input id="side-yaw" type="number" min="-89.9" max="89.9" step="any"></label>
+          </div>
+        </details>
+      </section>
+
+      <aside class="surface inspector" aria-labelledby="inspector-title">
+        <div class="panel-header"><h2 id="inspector-title">Propriedades</h2></div>
+        <p id="inspector-empty" class="empty">Selecione um clipe ou marcador na timeline.</p>
+        <form id="inspector-form" hidden>
+          <div class="selection-caption"><span id="selection-kind"></span><strong id="selection-label"></strong><span id="selection-origin" class="metadata"></span></div>
+          <label for="field-start">Início em segundos</label>
+          <input id="field-start" type="number" step="any" min="0" required>
+          <div id="duration-row" class="field-row" hidden>
+            <label for="field-duration">Duração em segundos</label>
+            <input id="field-duration" type="number" step="any">
+          </div>
+          <div id="intensity-row" class="field-row" hidden>
+            <label id="intensity-label" for="field-intensity">Intensidade</label>
+            <input id="field-intensity" type="number" step="any">
+          </div>
+          <button class="button accent" type="submit">Aplicar alterações</button>
+        </form>
+      </aside>
+    </div>
+
+    <section class="surface timeline" aria-labelledby="timeline-title">
+      <div class="panel-header timeline-header">
+        <h2 id="timeline-title">Timeline</h2>
+        <div class="timeline-actions">
+          <button id="add-marker" class="button quiet" type="button">Novo marcador</button>
+          <button id="add-clip" class="button quiet" type="button">Inserir clipe</button>
+          <button id="add-audio" class="button quiet" type="button">Importar áudio</button>
+          <button id="duplicate-item" class="button quiet" type="button">Duplicar</button>
+          <button id="split-item" class="button quiet" type="button">Dividir</button>
+          <button id="delete-item" class="button quiet" type="button">Apagar</button>
+        </div>
+        <div class="history">
+          <button id="undo" class="icon-button" type="button" aria-label="Desfazer" title="Desfazer (Ctrl+Z)">↶</button>
+          <button id="redo" class="icon-button" type="button" aria-label="Refazer" title="Refazer (Ctrl+Y)">↷</button>
+        </div>
+        <div class="zoom">
+          <button id="snap" class="button quiet snap" type="button" aria-pressed="true" title="Encaixe nas bordas. Alt desativa durante o arraste.">Encaixe</button>
+          <button id="zoom-out" class="icon-button" type="button" aria-label="Diminuir zoom">−</button>
+          <output id="zoom-label">100%</output>
+          <button id="zoom-in" class="icon-button" type="button" aria-label="Aumentar zoom">+</button>
+        </div>
+      </div>
+      <div id="timeline-scroll" class="timeline-scroll" tabindex="0" aria-label="Faixas da timeline">
+        <div id="timeline-grid" class="timeline-grid">
+          <div id="track-labels" class="track-labels"></div>
+          <div id="track-content" class="track-content">
+            <div id="track-lanes"></div>
+            <div id="playhead" class="playhead" aria-hidden="true"></div>
+            <div id="drag-ghost" class="drag-ghost" aria-hidden="true" hidden></div>
+          </div>
+        </div>
+      </div>
+      <div class="timeline-footer">
+        <p id="feedback" role="status" aria-live="polite">Carregando cena…</p>
+        <span id="frame-count" class="metadata"></span>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="marker-dialog">
+    <form id="marker-form">
+      <h2>Novo marcador</h2>
+      <label for="marker-name">Nome</label>
+      <input id="marker-name" maxlength="120" required autofocus>
+      <div class="dialog-actions"><button type="button" class="button quiet" data-close>Cancelar</button><button class="button primary">Adicionar</button></div>
+    </form>
+  </dialog>
+  <dialog id="clip-dialog">
+    <form id="clip-form">
+      <h2>Inserir clipe</h2>
+      <label for="clip-name">Clipe</label>
+      <select id="clip-name" required></select>
+      <div id="clip-roles"></div>
+      <div class="dialog-actions"><button type="button" class="button quiet" data-close>Cancelar</button><button class="button primary">Inserir</button></div>
+    </form>
+  </dialog>
+  <dialog id="audio-dialog">
+    <form id="audio-form">
+      <h2>Importar áudio</h2>
+      <label for="audio-file">Arquivo</label>
+      <input id="audio-file" type="file" accept="audio/*,.flac,.opus,.aif" required>
+      <label for="audio-character">Personagem</label>
+      <select id="audio-character" required></select>
+      <label for="audio-mode">Analisar como</label>
+      <select id="audio-mode"><option value="beats">Ataques da música</option><option value="speech">Fala e pausas</option></select>
+      <div class="dialog-actions"><button type="button" class="button quiet" data-close>Cancelar</button><button id="import-submit" class="button primary">Importar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="library-dialog" class="large-dialog" aria-labelledby="library-title">
+    <div class="dialog-head">
+      <h2 id="library-title">Biblioteca do projeto</h2>
+      <button type="button" class="button quiet" data-close>Fechar</button>
+    </div>
+    <div class="project-actions">
+      <button id="new-scene" class="button primary" type="button">Nova cena</button>
+      <button id="duplicate-scene" class="button outline" type="button">Duplicar cena atual</button>
+      <button id="recover-scene" class="button outline" type="button" hidden>Recuperar em uma cópia</button>
+    </div>
+    <div class="catalog-tabs" role="group" aria-label="Filtrar biblioteca">
+      <button class="button quiet" type="button" data-filter="documents" aria-pressed="true">Cenas de trabalho</button>
+      <button class="button quiet" type="button" data-filter="scene" aria-pressed="false">Cenas salvas</button>
+      <button class="button quiet" type="button" data-filter="character" aria-pressed="false">Personagens</button>
+    </div>
+    <p id="catalog-feedback" class="dialog-feedback" role="status"></p>
+    <div id="catalog-list" class="catalog-grid"></div>
+  </dialog>
+  <dialog id="name-dialog">
+    <form id="name-form">
+      <h2 id="name-title"></h2>
+      <label for="project-name">Nome da cena</label>
+      <input id="project-name" maxlength="80" required>
+      <div class="dialog-actions"><button type="button" class="button quiet" data-close>Cancelar</button><button class="button primary">Continuar</button></div>
+    </form>
+  </dialog>
+  <dialog id="sequence-dialog" class="large-dialog" aria-labelledby="sequence-title">
+    <div class="dialog-head">
+      <h2 id="sequence-title">Montagem de cenas</h2>
+      <button type="button" class="button quiet" data-close>Fechar</button>
+    </div>
+    <div class="assembly-actions">
+      <button type="button" class="button primary" id="add-current-shot">Adicionar cena atual</button>
+      <label class="assistive" for="saved-shot">Cena da biblioteca</label>
+      <select id="saved-shot"></select>
+      <button type="button" class="button outline" id="add-saved-shot">Adicionar da biblioteca</button>
+    </div>
+    <div id="shot-list" class="shot-list"></div>
+    <div class="music-panel">
+      <div><strong>Trilha contínua</strong><p id="music-name" class="metadata"></p></div>
+      <label class="file-button button outline">Escolher áudio<input type="file" id="sequence-audio" accept="audio/*,.flac,.opus,.aif"></label>
+      <button id="clear-music" class="button quiet" type="button">Remover trilha</button>
+      <label class="gain-control">Volume da trilha <input id="sequence-gain" type="number" min="0" max="4" step="any"></label>
+      <label class="check"><input id="sequence-shot-sound" type="checkbox"> Manter áudio dos planos</label>
+      <button id="sequence-settings" type="button" class="button quiet">Aplicar áudio</button>
+    </div>
+    <p id="sequence-feedback" class="dialog-feedback" role="status"></p>
+    <div class="dialog-actions">
+      <output id="sequence-length" class="metadata"></output>
+      <button type="button" class="button primary" id="sequence-export">Exportar montagem</button>
+    </div>
+  </dialog>
+</body>
+</html>

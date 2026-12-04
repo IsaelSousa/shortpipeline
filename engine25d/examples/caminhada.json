@@ -1,0 +1,37 @@
+{
+  "width": 640,
+  "height": 360,
+  "fps": 24,
+  "duration": 3.25,
+  "background": "#222139",
+  "depth_test": true,
+  "layers": [
+    {
+      "id": "piso", "type": "shapes", "width": 820, "height": 260, "x": 0, "y": 137, "z": 90, "tilt": [-58, 0],
+      "shapes": [
+        {"type": "rectangle", "box": [0, 0, 820, 260], "fill": "#41344d"},
+        {"type": "line", "points": [[0, 128], [820, 128]], "weight": 2, "fill": "#7e6277"},
+        {"type": "line", "points": [[205, 0], [220, 260]], "weight": 2, "fill": "#56425d"},
+        {"type": "line", "points": [[420, 0], [439, 260]], "weight": 2, "fill": "#56425d"},
+        {"type": "line", "points": [[627, 0], [654, 260]], "weight": 2, "fill": "#56425d"}
+      ]
+    },
+    {
+      "id": "luna", "type": "character", "scale": 0.66, "y": 114,
+      "x": [{"time": 0, "value": -148}, {"time": 3.2, "value": 145}],
+      "style": {
+        "build": "slim", "face": "round", "hair": "bob", "outfit": "jacket",
+        "colors": {"skin": "#b36952", "hair": "#412144", "clothes": "#ad5290", "accent": "#ffd58d"}
+      }
+    }
+  ],
+  "camera": {
+    "constraints": [
+      {"type": "frame", "target": "luna.root", "screen": [-30, 114], "damping": 0.21, "dead_zone": [44, 8]}
+    ],
+    "vignette": 0.25
+  },
+  "events": [
+    {"time": 0, "character": "luna", "action": {"name": "andar", "duration": 3.2}}
+  ]
+}

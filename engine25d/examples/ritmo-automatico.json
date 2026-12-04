@@ -1,0 +1,35 @@
+{
+  "width": 768,
+  "height": 576,
+  "fps": 30,
+  "duration": 5,
+  "background": "#17162c",
+  "layers": [
+    {
+      "type": "shapes", "width": 768, "height": 576,
+      "shapes": [
+        {"type": "ellipse", "box": [111, 44, 657, 590], "fill": "#262143"},
+        {"type": "ellipse", "box": [141, 73, 626, 558], "fill": "#2f2a57"},
+        {"type": "ellipse", "box": [180, 113, 586, 519], "fill": "#393476"},
+        {"type": "line", "points": [[94, 492], [673, 492]], "weight": 2, "fill": "#a084ca80"},
+        {"type": "ellipse", "box": [238, 469, 523, 515], "fill": "#171527"},
+        {"type": "ellipse", "box": [258, 478, 505, 508], "fill": "#100e20"},
+        {"type": "polygon", "points": [[190, 222], [192, 232], [203, 236], [192, 239], [190, 250], [186, 239], [176, 236], [187, 232]], "fill": "#a58be4"},
+        {"type": "polygon", "points": [[588, 210], [592, 226], [606, 231], [592, 234], [588, 250], [584, 234], [573, 230], [585, 226]], "fill": "#b9eccf"},
+        {"type": "polygon", "points": [[563, 362], [566, 370], [575, 373], [566, 376], [563, 385], [560, 376], [552, 373], [560, 370]], "fill": "#d393d6"}
+      ]
+    },
+    {"type": "text", "space": "screen", "text": "Riff automático", "size": 26, "y": -237, "fill": "#e9dfff"},
+    {"type": "character", "id": "nico", "y": 208, "scale": 1.12, "style_file": "assets/roqueiro-preset.json"}
+  ],
+  "audio_analysis": [
+    {
+      "src": "assets/riff-demo.flac",
+      "mode": "beats",
+      "character": "nico",
+      "sensitivity": 0.6,
+      "spark": {"size": 1.85, "color": "#77ffe0", "duration": 0.36},
+      "shake": {"strength": 8, "duration": 0.19}
+    }
+  ]
+}

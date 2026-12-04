@@ -8,3 +8,6 @@ data/
 
 # sua música de fundo (normalmente com licença que não permite redistribuir)
 /assets/music/*
+
+# biblioteca do editor do 2.5DEngine quando rodado da raiz
+/library/

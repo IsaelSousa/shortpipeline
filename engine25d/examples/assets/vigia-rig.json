@@ -1,0 +1,366 @@
+{
+  "slots": [
+    "piso"
+  ],
+  "layers": [
+    {
+      "type": "group",
+      "id": "alvo-e",
+      "x": -22,
+      "constraints": [
+        {
+          "type": "surface",
+          "target": "$piso",
+          "clearance": -3
+        }
+      ]
+    },
+    {
+      "id": "coxa-e",
+      "type": "shapes",
+      "width": 24,
+      "height": 88,
+      "shapes": [
+        {
+          "type": "ellipse",
+          "box": [
+            3,
+            40,
+            21,
+            85
+          ],
+          "fill": "#201e34"
+        },
+        {
+          "type": "rectangle",
+          "box": [
+            6,
+            44,
+            18,
+            82
+          ],
+          "fill": "#5b547d"
+        }
+      ],
+      "x": -13,
+      "y": -78,
+      "z": 1,
+      "constraints": [
+        {
+          "type": "reach",
+          "target": "alvo-e",
+          "joint": "canela-e",
+          "tip": "canela-e.sola",
+          "bend": 1,
+          "step": {
+            "period": 0.82,
+            "phase": 0,
+            "lift": 16
+          }
+        }
+      ]
+    },
+    {
+      "id": "canela-e",
+      "type": "shapes",
+      "width": 28,
+      "height": 96,
+      "shapes": [
+        {
+          "type": "rectangle",
+          "box": [
+            7,
+            47,
+            21,
+            92
+          ],
+          "fill": "#25213b"
+        },
+        {
+          "type": "ellipse",
+          "box": [
+            4,
+            86,
+            27,
+            95
+          ],
+          "fill": "#19192c"
+        }
+      ],
+      "parent": "coxa-e",
+      "y": 41,
+      "anchors": {
+        "sola": {
+          "y": 43
+        }
+      }
+    },
+    {
+      "type": "group",
+      "id": "alvo-d",
+      "x": 22,
+      "constraints": [
+        {
+          "type": "surface",
+          "target": "$piso",
+          "clearance": -3
+        }
+      ]
+    },
+    {
+      "id": "coxa-d",
+      "type": "shapes",
+      "width": 24,
+      "height": 88,
+      "shapes": [
+        {
+          "type": "ellipse",
+          "box": [
+            3,
+            40,
+            21,
+            85
+          ],
+          "fill": "#201e34"
+        },
+        {
+          "type": "rectangle",
+          "box": [
+            6,
+            44,
+            18,
+            82
+          ],
+          "fill": "#5b547d"
+        }
+      ],
+      "x": 13,
+      "y": -78,
+      "z": 1,
+      "constraints": [
+        {
+          "type": "reach",
+          "target": "alvo-d",
+          "joint": "canela-d",
+          "tip": "canela-d.sola",
+          "bend": 1,
+          "step": {
+            "period": 0.82,
+            "phase": 0.5,
+            "lift": 16
+          }
+        }
+      ]
+    },
+    {
+      "id": "canela-d",
+      "type": "shapes",
+      "width": 28,
+      "height": 96,
+      "shapes": [
+        {
+          "type": "rectangle",
+          "box": [
+            7,
+            47,
+            21,
+            92
+          ],
+          "fill": "#25213b"
+        },
+        {
+          "type": "ellipse",
+          "box": [
+            4,
+            86,
+            27,
+            95
+          ],
+          "fill": "#19192c"
+        }
+      ],
+      "parent": "coxa-d",
+      "y": 41,
+      "anchors": {
+        "sola": {
+          "y": 43
+        }
+      }
+    },
+    {
+      "id": "casaco",
+      "type": "shapes",
+      "width": 78,
+      "height": 94,
+      "shapes": [
+        {
+          "type": "ellipse",
+          "box": [
+            0,
+            6,
+            77,
+            92
+          ],
+          "fill": "#211c34"
+        },
+        {
+          "type": "ellipse",
+          "box": [
+            6,
+            7,
+            71,
+            85
+          ],
+          "fill": "#4d5781"
+        },
+        {
+          "type": "rectangle",
+          "box": [
+            27,
+            15,
+            49,
+            83
+          ],
+          "fill": "#6d7da3"
+        },
+        {
+          "type": "ellipse",
+          "box": [
+            49,
+            30,
+            57,
+            38
+          ],
+          "fill": "#e8b786"
+        }
+      ],
+      "y": -99,
+      "z": -1
+    },
+    {
+      "id": "cabeca",
+      "type": "shapes",
+      "width": 77,
+      "height": 75,
+      "shapes": [
+        {
+          "type": "ellipse",
+          "box": [
+            3,
+            1,
+            73,
+            72
+          ],
+          "fill": "#1d1a30"
+        },
+        {
+          "type": "ellipse",
+          "box": [
+            10,
+            10,
+            67,
+            66
+          ],
+          "fill": "#c78d77"
+        },
+        {
+          "type": "ellipse",
+          "box": [
+            4,
+            2,
+            73,
+            31
+          ],
+          "fill": "#34324e"
+        },
+        {
+          "type": "ellipse",
+          "box": [
+            19,
+            32,
+            34,
+            45
+          ],
+          "fill": "#fff0db"
+        },
+        {
+          "type": "ellipse",
+          "box": [
+            44,
+            32,
+            59,
+            45
+          ],
+          "fill": "#fff0db"
+        },
+        {
+          "type": "ellipse",
+          "box": [
+            26,
+            34,
+            33,
+            44
+          ],
+          "fill": "#201b31"
+        },
+        {
+          "type": "ellipse",
+          "box": [
+            51,
+            34,
+            58,
+            44
+          ],
+          "fill": "#201b31"
+        },
+        {
+          "type": "ellipse",
+          "box": [
+            31,
+            52,
+            48,
+            55
+          ],
+          "fill": "#683b4d"
+        }
+      ],
+      "y": -155,
+      "z": -2,
+      "anchors": {
+        "olhos": {
+          "y": 1
+        }
+      }
+    }
+  ],
+  "clips": {
+    "reagir": {
+      "duration": 0.8,
+      "tracks": {
+        "cabeca": {
+          "rotation": {
+            "mode": "add",
+            "keys": [
+              {
+                "time": 0,
+                "value": 0
+              },
+              {
+                "time": 0.18,
+                "value": -14
+              },
+              {
+                "time": 0.36,
+                "value": 9
+              },
+              {
+                "time": 0.8,
+                "value": 0
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

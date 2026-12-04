@@ -1,0 +1,12 @@
+{
+  "build": "broad",
+  "face": "square",
+  "hair": "long",
+  "outfit": "jacket",
+  "height": 1.04,
+  "accessories": ["aviators", "guitar"],
+  "colors": {
+    "skin": "#e09a70", "hair": "#271d42", "clothes": "#514381",
+    "pants": "#292638", "accent": "#86f0d6", "lips": "#a7605e"
+  }
+}

@@ -1,0 +1,398 @@
+{
+  "width": 768,
+  "height": 432,
+  "duration": 3.7,
+  "fps": 24,
+  "background": "#24223b",
+  "depth_test": true,
+  "layers": [
+    {
+      "id": "piso",
+      "type": "shapes",
+      "width": 970,
+      "height": 468,
+      "shapes": [
+        {
+          "type": "rectangle",
+          "box": [
+            0,
+            0,
+            970,
+            468
+          ],
+          "fill": "#3d384e"
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              50,
+              0
+            ],
+            [
+              50,
+              468
+            ]
+          ],
+          "fill": "#514963",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              133,
+              0
+            ],
+            [
+              133,
+              468
+            ]
+          ],
+          "fill": "#514963",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              216,
+              0
+            ],
+            [
+              216,
+              468
+            ]
+          ],
+          "fill": "#514963",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              299,
+              0
+            ],
+            [
+              299,
+              468
+            ]
+          ],
+          "fill": "#514963",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              382,
+              0
+            ],
+            [
+              382,
+              468
+            ]
+          ],
+          "fill": "#514963",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              465,
+              0
+            ],
+            [
+              465,
+              468
+            ]
+          ],
+          "fill": "#514963",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              548,
+              0
+            ],
+            [
+              548,
+              468
+            ]
+          ],
+          "fill": "#514963",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              631,
+              0
+            ],
+            [
+              631,
+              468
+            ]
+          ],
+          "fill": "#514963",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              714,
+              0
+            ],
+            [
+              714,
+              468
+            ]
+          ],
+          "fill": "#514963",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              797,
+              0
+            ],
+            [
+              797,
+              468
+            ]
+          ],
+          "fill": "#514963",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              880,
+              0
+            ],
+            [
+              880,
+              468
+            ]
+          ],
+          "fill": "#514963",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              963,
+              0
+            ],
+            [
+              963,
+              468
+            ]
+          ],
+          "fill": "#514963",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              50
+            ],
+            [
+              970,
+              50
+            ]
+          ],
+          "fill": "#4c425a",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              128
+            ],
+            [
+              970,
+              128
+            ]
+          ],
+          "fill": "#4c425a",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              206
+            ],
+            [
+              970,
+              206
+            ]
+          ],
+          "fill": "#4c425a",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              284
+            ],
+            [
+              970,
+              284
+            ]
+          ],
+          "fill": "#4c425a",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              362
+            ],
+            [
+              970,
+              362
+            ]
+          ],
+          "fill": "#4c425a",
+          "weight": 2
+        },
+        {
+          "type": "line",
+          "points": [
+            [
+              0,
+              440
+            ],
+            [
+              970,
+              440
+            ]
+          ],
+          "fill": "#4c425a",
+          "weight": 2
+        }
+      ],
+      "y": 117,
+      "z": 87,
+      "tilt": [
+        -58,
+        0
+      ]
+    },
+    {
+      "type": "rig",
+      "id": "vigia-a",
+      "src": "assets/vigia-rig.json",
+      "bind": {
+        "piso": "piso"
+      },
+      "z": 112,
+      "x": [
+        {
+          "time": 0,
+          "value": -193
+        },
+        {
+          "time": 3.7,
+          "value": 35
+        }
+      ],
+      "constraints": [
+        {
+          "type": "surface",
+          "target": "piso"
+        }
+      ]
+    },
+    {
+      "type": "rig",
+      "id": "vigia-b",
+      "src": "assets/vigia-rig.json",
+      "bind": {
+        "piso": "piso"
+      },
+      "z": 10,
+      "x": [
+        {
+          "time": 0,
+          "value": -45
+        },
+        {
+          "time": 3.7,
+          "value": 203
+        }
+      ],
+      "constraints": [
+        {
+          "type": "surface",
+          "target": "piso"
+        }
+      ]
+    }
+  ],
+  "contact_shadows": [
+    {
+      "at": "vigia-a/canela-e.sola",
+      "surface": "piso",
+      "radius": 19,
+      "height": 25,
+      "opacity": 0.78
+    },
+    {
+      "at": "vigia-a/canela-d.sola",
+      "surface": "piso",
+      "radius": 19,
+      "height": 25,
+      "opacity": 0.78
+    },
+    {
+      "at": "vigia-b/canela-e.sola",
+      "surface": "piso",
+      "radius": 19,
+      "height": 25,
+      "opacity": 0.78
+    },
+    {
+      "at": "vigia-b/canela-d.sola",
+      "surface": "piso",
+      "radius": 19,
+      "height": 25,
+      "opacity": 0.78
+    }
+  ],
+  "events": [
+    {
+      "time": 0.65,
+      "play": {
+        "clip": "vigia-a/reagir"
+      }
+    },
+    {
+      "time": 2.05,
+      "play": {
+        "clip": "vigia-b/reagir"
+      }
+    }
+  ]
+}

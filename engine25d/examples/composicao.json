@@ -1,0 +1,452 @@
+{
+  "width": 840,
+  "height": 520,
+  "fps": 30,
+  "duration": 5,
+  "background": "#11212d",
+  "camera": {
+    "constraints": [
+      {
+        "type": "follow",
+        "target": "arena.focus"
+      }
+    ]
+  },
+  "layers": [
+    {
+      "type": "shapes",
+      "width": 840,
+      "height": 520,
+      "shapes": [
+        {"type": "ellipse", "fill": "#182937", "box": [51, 60, 789, 484]},
+        {"type": "ellipse", "fill": "#192d3b", "box": [114, 92, 726, 452]},
+        {"type": "line", "fill": "#6c99a31d", "points": [[80, 102], [80, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[124, 102], [124, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[168, 102], [168, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[212, 102], [212, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[256, 102], [256, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[300, 102], [300, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[344, 102], [344, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[388, 102], [388, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[432, 102], [432, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[476, 102], [476, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[520, 102], [520, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[564, 102], [564, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[608, 102], [608, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[652, 102], [652, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[696, 102], [696, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[740, 102], [740, 390]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[64, 112], [776, 112]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[64, 148], [776, 148]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[64, 184], [776, 184]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[64, 220], [776, 220]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[64, 256], [776, 256]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[64, 292], [776, 292]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[64, 328], [776, 328]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[64, 364], [776, 364]], "weight": 1},
+        {"type": "line", "fill": "#6c99a31d", "points": [[64, 400], [776, 400]], "weight": 1},
+        {"type": "ellipse", "fill": "#8fc4c461", "box": [139, 177, 143, 181]},
+        {"type": "ellipse", "fill": "#8fc4c461", "box": [203, 143, 207, 147]},
+        {"type": "ellipse", "fill": "#8fc4c461", "box": [684, 134, 688, 138]},
+        {"type": "ellipse", "fill": "#8fc4c461", "box": [733, 189, 737, 193]},
+        {"type": "ellipse", "fill": "#8fc4c461", "box": [638, 247, 642, 251]}
+      ],
+      "z": 210
+    },
+    {
+      "type": "group",
+      "id": "arena",
+      "x": [
+        {
+          "time": 0,
+          "value": -42,
+          "ease": "ease-in-out"
+        },
+        {
+          "time": 1.6,
+          "value": 25,
+          "ease": "ease-in-out"
+        },
+        {
+          "time": 3.4,
+          "value": 89,
+          "ease": "ease-in-out"
+        },
+        {
+          "time": 5,
+          "value": -42,
+          "ease": "ease-in-out"
+        }
+      ],
+      "anchors": {
+        "focus": {
+          "x": 20,
+          "y": -12
+        }
+      }
+    },
+    {
+      "id": "plataforma",
+      "type": "shapes",
+      "width": 690,
+      "height": 302,
+      "shapes": [
+        {"type": "ellipse", "fill": "#0e1a23", "box": [10, 249, 680, 297]},
+        {"type": "polygon", "fill": "#182f39", "points": [[9, 245], [652, 245], [682, 273], [37, 273], [9, 260]]},
+        {"type": "polygon", "fill": "#2c4951", "points": [[9, 245], [652, 245], [674, 263], [33, 263]]},
+        {"type": "line", "fill": "#98c3b44a", "points": [[29, 258], [669, 258]], "weight": 2},
+        {"type": "line", "fill": "#8bcbb77a", "points": [[63, 268], [73, 268]], "weight": 2},
+        {"type": "line", "fill": "#8bcbb77a", "points": [[235, 268], [245, 268]], "weight": 2},
+        {"type": "line", "fill": "#8bcbb77a", "points": [[460, 268], [470, 268]], "weight": 2},
+        {"type": "line", "fill": "#8bcbb77a", "points": [[610, 268], [620, 268]], "weight": 2}
+      ],
+      "parent": "arena"
+    },
+    {
+      "id": "base",
+      "type": "shapes",
+      "width": 100,
+      "height": 48,
+      "shapes": [
+        {"type": "ellipse", "fill": "#111d26", "box": [4, 11, 96, 43]},
+        {"type": "rectangle", "fill": "#294650", "box": [18, 20, 82, 37]},
+        {"type": "ellipse", "fill": "#54745f", "box": [18, 11, 82, 31]}
+      ],
+      "parent": "arena",
+      "x": -245,
+      "y": 99
+    },
+    {
+      "id": "orb",
+      "type": "group",
+      "parent": "arena",
+      "x": [
+        {
+          "time": 0,
+          "value": -109,
+          "ease": "ease-in-out"
+        },
+        {
+          "time": 1.25,
+          "value": -87,
+          "ease": "ease-in-out"
+        },
+        {
+          "time": 2.5,
+          "value": -126,
+          "ease": "ease-in-out"
+        },
+        {
+          "time": 3.75,
+          "value": -92,
+          "ease": "ease-in-out"
+        },
+        {
+          "time": 5,
+          "value": -109,
+          "ease": "ease-in-out"
+        }
+      ],
+      "y": [
+        {
+          "time": 0,
+          "value": -57,
+          "ease": "ease-in-out"
+        },
+        {
+          "time": 1.25,
+          "value": -66,
+          "ease": "ease-in-out"
+        },
+        {
+          "time": 2.5,
+          "value": -80,
+          "ease": "ease-in-out"
+        },
+        {
+          "time": 3.75,
+          "value": -62,
+          "ease": "ease-in-out"
+        },
+        {
+          "time": 5,
+          "value": -57,
+          "ease": "ease-in-out"
+        }
+      ],
+      "anchors": {
+        "contact": {
+          "x": -20
+        }
+      }
+    },
+    {
+      "id": "upper",
+      "type": "shapes",
+      "width": 284,
+      "height": 44,
+      "shapes": [
+        {"type": "polygon", "fill": "#101d27", "points": [[127, 12], [158, 8], [244, 12], [264, 12], [272, 22], [264, 32], [244, 32], [160, 37], [127, 33]]},
+        {"type": "polygon", "fill": "#30747a", "points": [[133, 15], [158, 12], [247, 16], [262, 15], [267, 22], [262, 29], [247, 28], [160, 32], [133, 28]]},
+        {"type": "line", "fill": "#9dd4ad", "points": [[158, 19], [240, 19]], "weight": 2},
+        {"type": "ellipse", "fill": "#142735", "box": [130, 10, 154, 34]},
+        {"type": "ellipse", "fill": "#a3d7a6", "box": [135, 15, 149, 29]},
+        {"type": "ellipse", "fill": "#409b84", "box": [138, 18, 146, 26]}
+      ],
+      "parent": "arena",
+      "x": -245,
+      "y": 99,
+      "constraints": [
+        {
+          "type": "reach",
+          "joint": "lower",
+          "tip": "lower.tip",
+          "target": "orb.contact",
+          "bend": 1
+        }
+      ]
+    },
+    {
+      "id": "lower",
+      "type": "shapes",
+      "width": 282,
+      "height": 44,
+      "shapes": [
+        {"type": "polygon", "fill": "#101d27", "points": [[126, 12], [157, 8], [240, 12], [260, 12], [268, 22], [260, 32], [240, 32], [159, 37], [126, 33]]},
+        {"type": "polygon", "fill": "#30747a", "points": [[132, 15], [157, 12], [243, 16], [258, 15], [263, 22], [258, 29], [243, 28], [159, 32], [132, 28]]},
+        {"type": "line", "fill": "#9dd4ad", "points": [[157, 19], [236, 19]], "weight": 2},
+        {"type": "ellipse", "fill": "#142735", "box": [129, 10, 153, 34]},
+        {"type": "ellipse", "fill": "#a3d7a6", "box": [134, 15, 148, 29]},
+        {"type": "ellipse", "fill": "#409b84", "box": [137, 18, 145, 26]}
+      ],
+      "parent": "upper",
+      "x": 115,
+      "anchors": {
+        "tip": {
+          "x": 112
+        }
+      }
+    },
+    {
+      "id": "garra",
+      "type": "shapes",
+      "width": 50,
+      "height": 54,
+      "shapes": [
+        {"type": "line", "fill": "#101d27", "points": [[20, 24], [27, 12], [41, 12]], "weight": 7},
+        {"type": "line", "fill": "#101d27", "points": [[20, 30], [27, 42], [41, 42]], "weight": 7},
+        {"type": "line", "fill": "#a7d4bc", "points": [[20, 24], [27, 12], [41, 12]], "weight": 3},
+        {"type": "line", "fill": "#a7d4bc", "points": [[20, 30], [27, 42], [41, 42]], "weight": 3},
+        {"type": "ellipse", "fill": "#e4efc7", "box": [20, 22, 30, 32]}
+      ],
+      "parent": "lower.tip"
+    },
+    {
+      "id": "nucleo",
+      "type": "shapes",
+      "width": 78,
+      "height": 78,
+      "shapes": [
+        {"type": "ellipse", "fill": "#a4edac32", "box": [5, 5, 73, 73]},
+        {"type": "ellipse", "fill": "#193644", "box": [14, 14, 64, 64]},
+        {"type": "ellipse", "fill": "#9af4a4", "box": [17, 17, 61, 61]},
+        {"type": "ellipse", "fill": "#cef6bb", "box": [21, 21, 55, 55]},
+        {"type": "ellipse", "fill": "#feffdc", "box": [26, 25, 40, 39]},
+        {"type": "ellipse", "fill": "#6cad7c", "box": [41, 40, 53, 52]},
+        {"type": "line", "fill": "#29555b", "points": [[24, 50], [31, 56], [44, 57]], "weight": 2}
+      ],
+      "parent": "orb"
+    },
+    {
+      "id": "feixe",
+      "type": "shapes",
+      "width": 408,
+      "height": 184,
+      "shapes": [
+        {"type": "polygon", "fill": "#f6d59a24", "points": [[205, 90], [400, 28], [405, 145], [206, 97]]},
+        {"type": "polygon", "fill": "#f6d59a20", "points": [[205, 90], [378, 52], [384, 128], [206, 97]]},
+        {"type": "line", "fill": "#ffcc8837", "points": [[209, 93], [400, 85]], "weight": 1.5}
+      ],
+      "parent": "foco"
+    },
+    {
+      "type": "character",
+      "id": "guia",
+      "parent": "arena",
+      "x": 140,
+      "y": 100,
+      "scale": 0.63,
+      "style": {
+        "build": "slim",
+        "face": "round",
+        "hair": "spiky",
+        "outfit": "jacket",
+        "colors": {
+          "hair": "#27474e",
+          "clothes": "#427f76",
+          "accent": "#ffe49d",
+          "skin": "#cf896b",
+          "pants": "#283743"
+        }
+      }
+    },
+    {
+      "id": "foco",
+      "type": "shapes",
+      "width": 64,
+      "height": 62,
+      "shapes": [
+        {"type": "ellipse", "fill": "#f5be7433", "box": [5, 4, 59, 58]},
+        {"type": "ellipse", "fill": "#edaa77", "box": [19, 18, 45, 44]},
+        {"type": "ellipse", "fill": "#ffdfab", "box": [22, 21, 42, 41]},
+        {"type": "ellipse", "fill": "#fff3cf", "box": [29, 24, 39, 34]},
+        {"type": "polygon", "fill": "#b76d57", "points": [[17, 24], [26, 22], [26, 40], [17, 38]]}
+      ],
+      "constraints": [
+        {
+          "type": "follow",
+          "target": "guia.head",
+          "offset": {
+            "x": 63,
+            "y": -23
+          }
+        },
+        {
+          "type": "aim",
+          "target": "orb"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": "Composição por camadas",
+      "size": 25,
+      "fill": "#daebdc",
+      "x": 0,
+      "y": -213,
+      "space": "screen"
+    },
+    {
+      "type": "text",
+      "text": "Alcance da garra",
+      "size": 15,
+      "fill": "#b9dfbd",
+      "x": -206,
+      "y": 177,
+      "space": "screen"
+    },
+    {
+      "type": "text",
+      "text": "Luz acompanha o personagem",
+      "size": 15,
+      "fill": "#f1cfaa",
+      "x": 144,
+      "y": 177,
+      "space": "screen"
+    }
+  ],
+  "clips": {
+    "pulso": {
+      "duration": 0.27,
+      "tracks": {
+        "sinal": {
+          "scale": {
+            "mode": "multiply",
+            "keys": [
+              {
+                "time": 0,
+                "value": 1,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.085,
+                "value": 1.27,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.27,
+                "value": 1,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "enquadrar": {
+      "duration": 1.7,
+      "tracks": {
+        "lente": {
+          "zoom": {
+            "mode": "multiply",
+            "keys": [
+              {
+                "time": 0,
+                "value": 1,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 0.7,
+                "value": 1.08,
+                "ease": "ease-in-out"
+              },
+              {
+                "time": 1.7,
+                "value": 1,
+                "ease": "ease-in-out"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "events": [
+    {
+      "time": 0.58,
+      "label": "Manter foco no grupo",
+      "play": {
+        "clip": "enquadrar",
+        "bind": {
+          "lente": "@camera"
+        }
+      }
+    },
+    {
+      "time": 2.6,
+      "label": "Atenuar o feixe",
+      "set": {
+        "target": "feixe",
+        "opacity": 0.64
+      }
+    }
+  ],
+  "audio_analysis": [
+    {
+      "src": "assets/riff-demo.flac",
+      "mode": "beats",
+      "on_beat": {
+        "at": "orb.contact",
+        "spark": {
+          "color": "#9bf1ab",
+          "size": 0.52,
+          "duration": 0.25
+        },
+        "play": [
+          {
+            "clip": "pulso",
+            "bind": {
+              "sinal": "nucleo"
+            }
+          },
+          {
+            "clip": "pulso",
+            "bind": {
+              "sinal": "foco"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,9 +1,9 @@
-"""Ponte com o 2.5DEngine: um motor Python externo que desenha cenas 2.5D (planos com profundidade, luz, névoa,
+"""Ponte com o 2.5DEngine: o motor Python que desenha cenas 2.5D (planos com profundidade, luz, névoa,
 paralaxe e personagens articulados) a partir de um JSON.
 
-O motor fica em outra pasta, com o próprio ambiente Python (`<pasta>/.venv`). Aqui só chamamos o `e25d_worker.py`
-com esse Python; o guia de formato que vai para a IA é tirado do README do próprio motor, então acompanha a versão
-instalada.
+O motor vem embutido no projeto (pacote `engine25d/`, mesmo ambiente Python). `providers.engine25d.path` ou
+ENGINE25D_PATH ainda apontam para uma cópia externa com o próprio `.venv`, se alguém quiser testar outra versão.
+O `e25d_worker.py` roda num processo separado; o guia de formato que vai para a IA vem do README do motor usado.
 """
 
 from __future__ import annotations
@@ -12,12 +12,14 @@ import asyncio
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 from ..providers import ProviderError, run
 from .character_assets import resolve_rig
 
 WORKER = Path(__file__).with_name("e25d_worker.py")
+BUNDLED = Path(__file__).resolve().parents[2] / "engine25d"
 W, H = 1080, 1920
 # seções do README do motor que descrevem o formato da cena (o resto é editor, biblioteca e CLI)
 GUIDE_SECTIONS = ("Cena e câmera", "Camadas", "Planos inclinados e luz", "Keyframes", "Configurar um personagem",
@@ -25,15 +27,25 @@ GUIDE_SECTIONS = ("Cena e câmera", "Camadas", "Planos inclinados e luz", "Keyfr
 EXAMPLES = ("examples/caminhada.json", "examples/personagens.json")
 
 
-def root(providers_cfg: dict) -> Path | None:
+def external(providers_cfg: dict) -> Path | None:
     raw = ((providers_cfg.get("engine25d") or {}).get("path") or os.environ.get("ENGINE25D_PATH") or "").strip()
     return Path(raw).expanduser() if raw else None
 
 
+def root(providers_cfg: dict) -> Path | None:
+    """Pasta com README.md e examples/ do motor em uso (a externa, se configurada, senão a embutida)."""
+    base = external(providers_cfg)
+    if base is not None:
+        return base
+    return BUNDLED if BUNDLED.is_dir() else None
+
+
 def python(providers_cfg: dict) -> Path:
-    base = root(providers_cfg)
+    base = external(providers_cfg)
     if base is None:
-        raise ProviderError("Configure a pasta do 2.5DEngine em providers.engine25d.path (ou ENGINE25D_PATH)")
+        if not (BUNDLED / "__init__.py").is_file():
+            raise ProviderError("2.5DEngine embutido não encontrado (pasta engine25d/ do projeto)")
+        return Path(sys.executable)
     for cand in (base / ".venv" / "bin" / "python", base / ".venv" / "Scripts" / "python.exe"):
         if cand.is_file():
             return cand

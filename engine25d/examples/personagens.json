@@ -1,0 +1,61 @@
+{
+  "width": 900,
+  "height": 540,
+  "fps": 30,
+  "duration": 4.6,
+  "background": "#1b172a",
+  "layers": [
+    {
+      "type": "shapes", "width": 900, "height": 540,
+      "shapes": [
+        {"type": "ellipse", "box": [77, 100, 459, 482], "fill": "#302346"},
+        {"type": "ellipse", "box": [104, 128, 432, 456], "fill": "#3d2c52"},
+        {"type": "ellipse", "box": [435, 100, 817, 482], "fill": "#222d47"},
+        {"type": "ellipse", "box": [462, 128, 790, 456], "fill": "#293a55"},
+        {"type": "line", "points": [[86, 446], [814, 446]], "fill": "#71629859", "weight": 1.5},
+        {"type": "ellipse", "box": [180, 432, 353, 460], "fill": "#16111f"},
+        {"type": "ellipse", "box": [529, 432, 725, 460], "fill": "#151322"},
+        {"type": "polygon", "points": [[133, 202], [137, 213], [148, 217], [137, 221], [133, 232], [129, 221], [118, 217], [129, 213]], "fill": "#e8b7d8"},
+        {"type": "polygon", "points": [[745, 149], [749, 160], [760, 164], [749, 168], [745, 179], [741, 168], [730, 164], [741, 160]], "fill": "#89e4e2"},
+        {"type": "ellipse", "box": [153, 182, 159, 188], "fill": "#a467ba"},
+        {"type": "ellipse", "box": [768, 179, 774, 185], "fill": "#7394bb"}
+      ]
+    },
+    {"type":"text", "space":"screen", "text":"Dois personagens, a mesma animação", "size":27, "y":-230, "fill":"#f4e7fa"},
+    {
+      "type": "character", "id": "luna", "x": -182, "y": 174, "scale": 1.08,
+      "style": {
+        "build": "slim", "face": "round", "hair": "bob", "outfit": "dress",
+        "height": 0.91, "accessories": ["earrings"],
+        "colors": {"skin":"#b36952", "hair":"#412144", "eyes":"#653655", "clothes":"#ad5290", "accent":"#ffd58d", "lips":"#e03570"}
+      }
+    },
+    {
+      "type": "character", "id": "nico", "x": 176, "y": 174, "scale": 1.08, "idle_offset": 0.4,
+      "style": {
+        "build": "broad", "face": "square", "hair": "long", "outfit": "jacket",
+        "height": 1.07, "accessories": ["aviators", "guitar"],
+        "colors": {"skin":"#df9a6c", "hair":"#372144", "clothes":"#554882", "pants":"#2e2a43", "accent":"#e9a9cb", "lips":"#a65761"}
+      }
+    },
+    {"type":"text", "space":"screen", "text":"Luna", "size":22, "x":-182, "y":218, "fill":"#f4bcdf"},
+    {"type":"text", "space":"screen", "text":"Nico", "size":22, "x":176, "y":218, "fill":"#a3eee7"}
+  ],
+  "events": [
+    {"frame": 15, "label": "Luna e Nico acenam", "character": "luna", "action": "acenar"},
+    {"frame": 15, "label": "Mesmo clipe no Nico", "character": "nico", "action": "acenar"},
+    {"frame": 65, "label": "Luna aponta", "character": "luna", "action": "apontar"},
+    {
+      "frame": 73, "label": "Acorde e faíscas", "character": "nico", "anchor": "guitar", "action": "guitarra",
+      "sound": "assets/acorde-demo.wav", "spark": {"size": 1.35}, "shake": {"strength": 7, "roll": 1.5}
+    },
+    {
+      "frame": 93, "label": "Segunda palhetada", "character": "nico", "anchor": "guitar", "action": "guitarra",
+      "sound": {"src": "assets/acorde-demo.wav", "gain": 0.77}, "spark": {"size": 1.20, "color": "#f78bd5"}
+    },
+    {
+      "frame": 113, "label": "Último acorde", "character": "nico", "anchor": "guitar", "action": "guitarra",
+      "sound": "assets/acorde-demo.wav", "spark": {"size": 1.55}, "shake": {"strength": 10, "roll": 2}
+    }
+  ]
+}
