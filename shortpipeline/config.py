@@ -262,21 +262,25 @@ Critérios (nota de 0 a 10 cada):
 - ritmo: cada cena traz informação nova? Imagem e som ajudam a narrar em vez de repetir a fala?
 - final: termina forte, logo após a revelação, sem resumo e sem pedir like/comentário?
 - titulo: título curto, específico e curioso, no padrão do que funciona no canal?
+- clareza: quem assiste uma única vez, sem ver as imagens, entende o enredo só pela narração? Todo personagem é
+  apresentado (nome ou papel) antes de agir; a premissa ou regra é dita com todas as letras; o ponto em que ela é
+  quebrada fica explícito; e a revelação final é dita, não só insinuada. Elipse que deixa a história incompreensível
+  é problema grave: nota de clareza baixa obriga reescrever, mesmo com as outras notas altas.
 {insights}
 Roteiro (JSON):
 {script}
 
 Responda SOMENTE com JSON:
-{{"score": nota geral 0-10 (inteiro), "scores": {{"hook": n, "entrega": n, "ritmo": n, "final": n, "titulo": n}},
+{{"score": nota geral 0-10 (inteiro), "scores": {{"hook": n, "entrega": n, "ritmo": n, "final": n, "titulo": n, "clareza": n}},
  "issues": ["problema concreto 1", "..."],
  "script": null ou o roteiro REESCRITO}}
 
-Se a nota geral for menor que {min_score}, devolva em "script" o roteiro reescrito corrigindo os problemas: mesmo JSON,
+Se a nota geral ou a de clareza for menor que {min_score}, devolva em "script" o roteiro reescrito corrigindo os problemas: mesmo JSON,
 mesmos campos (title, description, tags, scenes com narration, image_prompt e os campos extras que existirem, cover_text,
 cover_prompt, characters...), mesmo número aproximado de cenas e duração parecida. Em "sfx", a "word" precisa existir na
 narração reescrita. Atualize direction (visual, audio, reveal), image_prompt e o plano sonoro das cenas que reescrever.
-Em temas factuais, mantenha a distinção entre evidência e hipótese e preserve as fontes fornecidas. Se a nota for
-{min_score} ou mais, "script" deve ser null.
+Em temas factuais, mantenha a distinção entre evidência e hipótese e preserve as fontes fornecidas. Se as duas
+forem {min_score} ou mais, "script" deve ser null.
 """
 
 LEARN_PROMPT = """Você é analista de crescimento do canal de YouTube "{channel}" (nicho: {niche}).

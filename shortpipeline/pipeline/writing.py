@@ -402,6 +402,7 @@ async def stage_roteiro(c: Ctx) -> None:
         direction = {key: brief[key] for key in ("angle", "opening", "payoff") if brief.get(key)}
         if direction:
             prompt += "\n\nDireção editorial da pauta aprovada:\n" + json.dumps(direction, ensure_ascii=False)
+    prompt += CLARITY_HINT
     if fmt:
         c.save(format=fmt)
         c.log(f"Formato: {fmt}")
@@ -439,6 +440,22 @@ async def stage_roteiro(c: Ctx) -> None:
     c.log(f"Roteiro: \"{script.get('title')}\" — {len(scenes)} cenas, {words} palavras")
 
 
+CLARITY_HINT = (
+    "\n\nClareza do enredo (obrigatório): a narração sozinha precisa contar a história inteira para quem assiste uma vez. "
+    "Apresente cada personagem (nome ou papel) antes de ele agir; diga a premissa ou a regra com todas as letras; deixe "
+    "explícito o momento em que ela é quebrada; e diga a revelação final de forma clara, sem depender de imagem ou de "
+    "detalhe que o público precise deduzir. Mistério sim, confusão não.")
+
+
+def needs_clarity_rewrite(scores: dict, min_score: int) -> bool:
+    """Clareza abaixo do corte força reescrita, mesmo com nota geral alta."""
+    try:
+        value = scores.get("clareza")
+        return value is not None and float(value) < min_score
+    except (TypeError, ValueError):
+        return False
+
+
 async def critique(c: Ctx, script: dict) -> dict:
     """Uma segunda IA dá nota ao roteiro (gancho, entrega, ritmo, final, título) e reescreve se ficar abaixo do corte."""
     cr = c.creative()
@@ -463,7 +480,10 @@ async def critique(c: Ctx, script: dict) -> dict:
         history.append(entry)
         c.log(f"Revisor: nota {score}/10" + (f" — {'; '.join(entry['issues'][:3])}" if entry["issues"] else ""))
         new = out.get("script")
-        if score >= min_score or r == rounds:
+        unclear = needs_clarity_rewrite(entry["scores"], min_score)
+        if unclear:
+            c.log("Revisor: enredo pouco claro, reescrevendo", "warn")
+        if (score >= min_score and not unclear) or r == rounds:
             break
         new_scenes = [s for s in (new or {}).get("scenes", []) if s.get("narration")] if isinstance(new, dict) else []
         if not new_scenes:
