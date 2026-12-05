@@ -17,6 +17,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Body, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
+from .. import approvals
 from .. import config, db, looks, plugins
 from .. import sound as sound_mod
 from ..providers import ProviderError
@@ -608,6 +609,13 @@ async def timeline_audio(job_id: str, track: Literal["events", "beds"], index: i
 async def start_render(job_id: str):
     """Aprova a timeline e inicia a renderização do vídeo."""
     job = _job_or_404(job_id)
+    if approvals.pending_action(job) == "render":
+        try:
+            approvals.approve_pending(job, "render", {})
+        except db.JobChanged as exc:
+            raise HTTPException(409, "O render já avançou") from exc
+        worker.wake()
+        return {"ok": True}
     await worker.stop(job_id)
     if job["stages"].get("render", {}).get("status") == "done":
         # já renderizado: refaz o render com as mudanças da timeline

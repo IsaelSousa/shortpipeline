@@ -143,6 +143,7 @@ function route() {
   $$("[data-nav=canais]").forEach((a) => a.classList.toggle("active", page === "canais"));
   window.scrollTo(0, 0);
   if (page === "job") return pageJob(arg);
+  if (page === "aprovacoes") return pageApprovals();
   if (page === "canais") return pageChannels(arg);
   if (page === "analytics") return pageAnalytics(arg);
   if (page === "provedores") return pageProviders();

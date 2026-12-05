@@ -27,4 +27,7 @@ async function loadPlugins() {
   renderWorker();
   renderSidebar();
   route();
+  const updateApprovals = () => refreshApprovals().catch(() => {});
+  updateApprovals();
+  setInterval(updateApprovals, 3000);
 })();

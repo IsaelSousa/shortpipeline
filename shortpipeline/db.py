@@ -119,6 +119,12 @@ def list_jobs(channel: str | None = None, limit: int = 100, kind: str | None = N
     return [_row(r) for r in _conn().execute(sql, (*args, limit)).fetchall()]
 
 
+def jobs_with_status(*statuses: str) -> list[dict]:
+    marks = ",".join("?" for _ in statuses)
+    rows = _conn().execute(f"SELECT * FROM jobs WHERE status IN ({marks}) ORDER BY created_at", statuses)
+    return [_row(row) for row in rows]
+
+
 def list_children(parent_id: str) -> list[dict]:
     rows = _conn().execute("SELECT * FROM jobs WHERE parent_id=? ORDER BY created_at", (parent_id,))
     return [_row(r) for r in rows.fetchall()]
@@ -129,12 +135,20 @@ def next_queued() -> dict | None:
         "SELECT * FROM jobs WHERE status='queued' ORDER BY created_at LIMIT 1").fetchone())
 
 
-def update_job(job_id: str, **fields) -> dict:
+class JobChanged(Exception):
+    """O job avançou desde a leitura usada para preparar a ação."""
+
+
+def update_job(job_id: str, *, expected_revision: float | None = None, **fields) -> dict:
     """Atualiza colunas. `stages` e `data` são mesclados (não substituídos)."""
     with _tx() as c:
+        if expected_revision is not None:
+            c.execute("BEGIN IMMEDIATE")
         row = _row(c.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone())
         if row is None:
             raise KeyError(job_id)
+        if expected_revision is not None and row["updated_at"] != expected_revision:
+            raise JobChanged(job_id)
         if "stages" in fields:
             for name, info in fields.pop("stages").items():
                 row["stages"].setdefault(name, {}).update(info)

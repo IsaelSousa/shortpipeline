@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from fastapi import APIRouter, Body, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
-from .. import config, db, upload
+from .. import approvals, config, db, upload
 from ..providers import ProviderError
 from ..worker import worker
 from .common import _job_or_404, _public
@@ -229,13 +229,10 @@ def approve(job_id: str, body: dict = Body(default={})):
 @router.post("/api/jobs/{job_id}/approve-stage")
 async def approve_stage(job_id: str, body: dict = Body(...)):
     job = _job_or_404(job_id)
-    stage = body.get("stage")
-    if (job["status"] != "waiting_approval" or stage != job["stage"]
-            or stage not in config.REVIEW_AFTER_STAGES
-            or job["stages"].get(stage, {}).get("status") != "review_pending"):
-        raise HTTPException(409, "A etapa indicada não está aguardando revisão")
-    db.update_job(job_id, status="queued", stages={stage: {"status": "done"}})
-    db.log(job_id, "Revisão aprovada no painel", stage=stage)
+    try:
+        approvals.approve_pending(job, "stage", body)
+    except db.JobChanged as exc:
+        raise HTTPException(409, "A etapa indicada não está aguardando revisão") from exc
     worker.wake()
     return {"ok": True}
 
@@ -289,25 +286,12 @@ async def retry(job_id: str, body: dict = Body(default={})):
 @router.post("/api/jobs/{job_id}/approve-idea")
 async def approve_idea(job_id: str, body: dict = Body(...)):
     job = _job_or_404(job_id)
-    if job["status"] != "waiting_approval" or job["stage"] != "ideia":
-        raise HTTPException(409, "Este vídeo não está aguardando aprovação da pauta")
-    options = job["data"].get("idea_options") or []
-    index = body.get("index")
-    if type(index) is not int or not 0 <= index < len(options):
-        raise HTTPException(400, "Escolha uma candidata")
-    idea = dict(options[index])
-    topic = str(body.get("topic") or "").strip()
-    if not topic or len(topic) > 900:
-        raise HTTPException(400, "Escreva uma pauta de até 900 caracteres")
-    source = idea.pop("source", None)
-    if topic != idea["topic"]:
-        idea = {"topic": topic}
-        source = None
-    db.update_job(job_id, topic=topic, status="queued",
-                  data={"editorial_idea": idea, "idea_options": [], "source": source})
-    if source:
-        db.mark_source_used(job["channel"], source["link"])
-    db.log(job_id, f"Pauta aprovada: {topic}", stage="ideia")
+    try:
+        approvals.approve_pending(job, "idea", body)
+    except db.JobChanged as exc:
+        raise HTTPException(409, "Este vídeo não está aguardando aprovação da pauta") from exc
+    except approvals.ApprovalError as exc:
+        raise HTTPException(400, str(exc)) from exc
     worker.wake()
     return {"ok": True}
 
