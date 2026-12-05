@@ -788,3 +788,9 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14p
 .quality-issues { padding-left: 20px; font-size: 13px; overflow-wrap: anywhere; }
 .quality-score { margin-bottom: 8px; }
 .quality-scene details form, .animation-quality > div { margin-top: 8px; }
+
+.render-queue summary { cursor: pointer; font-weight: 550; font-size: 13px; }
+.render-queue summary span { font-size: 11px; color: var(--text-2); }
+.render-queue-item { margin-top: 8px; }
+.render-queue-item a { display: block; }
+[data-render-jobs] { max-height: 220px; overflow: auto; }

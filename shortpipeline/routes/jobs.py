@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from fastapi import APIRouter, Body, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
-from .. import approvals, config, db, upload
+from .. import approvals, config, db, render_queue, upload
 from ..providers import ProviderError
 from ..worker import worker
 from .common import _job_or_404, _public
@@ -25,6 +25,11 @@ router = APIRouter()
 def jobs(channel: str | None = None, kind: str | None = None, limit: int = 100):
     return {"jobs": [_public(j) for j in db.list_jobs(channel, limit, kind)], "stats": db.stats(),
             "paused": worker.paused, "running": list(worker.running)}
+
+
+@router.get("/api/render-queue")
+def render_status():
+    return render_queue.snapshot()
 
 
 @router.post("/api/uploads")

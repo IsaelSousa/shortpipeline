@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import time
 
-from .. import approvals, config, db, failures
+from .. import approvals, config, db, failures, render_queue
 from .core import Ctx, WaitingApproval
 from .writing import stage_ideia, stage_roteiro
 from .media import stage_capa, stage_imagens, stage_legendas, stage_narracao
@@ -62,6 +62,9 @@ async def run_job(job_id: str) -> None:
                 await prepare_scene_edit(c)
             if stage == "qualidade" and c.data.get("qa_edit"):
                 finish_scene_edit(c)
+            elif (stage == "render" and c.kind == "animado" and (c.ch.get("animated") or {}).get("engine") == "cena3d"
+                  and (c.data.get("approved_render") or automatic or not c.ch["review"].get("approve_before_render", True))):
+                await render_queue.run_final_3d(c, STAGE_FUNCS[stage])
             else:
                 await STAGE_FUNCS[stage](c)
         except WaitingApproval:

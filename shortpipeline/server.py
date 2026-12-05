@@ -7,14 +7,14 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import config, db, looks, plugins
 from .providers import resolve_bin, ProviderError
 from .routes import approvals, channels, characters, integrations, jobs, quality, sets, timeline
 from .routes.common import PORT
-from .worker import worker
+from .worker import WorkerBusy, worker
 
 os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 WEB_DIR = config.ROOT / "web"
@@ -32,7 +32,8 @@ async def lifespan(app: FastAPI):
         db.recover_interrupted()
         jobs_running = list(worker.running.values())
         for running in jobs_running:
-            running.cancel()
+            if not running.cancelling():
+                running.cancel()
         await asyncio.gather(*jobs_running, return_exceptions=True)
 
 
@@ -40,6 +41,11 @@ app = FastAPI(title="ShortPipeline", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 for _r in (approvals.router, channels.router, characters.router, jobs.router, quality.router, sets.router, timeline.router, integrations.router, *plugins.routers()):
     app.include_router(_r)
+
+
+@app.exception_handler(WorkerBusy)
+async def worker_busy(_request, error):
+    return JSONResponse(status_code=409, content={"detail": str(error)})
 
 
 @app.get("/", response_class=HTMLResponse)

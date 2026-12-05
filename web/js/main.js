@@ -30,4 +30,5 @@ async function loadPlugins() {
   const updateApprovals = () => refreshApprovals().catch(() => {});
   updateApprovals();
   setInterval(updateApprovals, 3000);
+  startRenderQueue();
 })();

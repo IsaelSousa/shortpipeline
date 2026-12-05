@@ -9,6 +9,10 @@ import traceback
 from . import approvals, config, db, failures, learn, pipeline
 
 
+class WorkerBusy(RuntimeError):
+    pass
+
+
 class Worker:
     def __init__(self):
         self.running: dict[str, asyncio.Task] = {}
@@ -34,8 +38,11 @@ class Worker:
         """Cancela o job (se estiver rodando) e espera ele parar de fato."""
         task = self.running.get(job_id)
         if task:
-            task.cancel()
-            await asyncio.wait([task], timeout=15)
+            if not task.cancelling():
+                task.cancel()
+            _, pending = await asyncio.wait([task], timeout=15)
+            if pending:
+                raise WorkerBusy("O render ainda está encerrando. Tente de novo quando terminar.")
 
     async def loop(self) -> None:
         self._loop = asyncio.get_running_loop()
