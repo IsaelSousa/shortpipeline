@@ -99,6 +99,8 @@ class PropSpec:
     escala: float
     emissivo: bool
     luz_ativa: bool
+    inicio: float | None = None  # visible from this time (s); None = scene start
+    fim: float | None = None  # hidden after this time (s); None = scene end
 
 
 @dataclass(frozen=True)
@@ -521,6 +523,10 @@ def _parse_props(
         escala = _num(o.get("escala", 1.0), f"{olabel}.escala", 0.05, 20.0)
         emissivo = bool(o.get("emissivo", False))
         luz_ativa = bool(o.get("luz_ativa", modelo == "lanterna"))
+        inicio = _num(o["inicio"], f"{olabel}.inicio", 0.0, 3600.0) if o.get("inicio") is not None else None
+        fim = _num(o["fim"], f"{olabel}.fim", 0.0, 3600.0) if o.get("fim") is not None else None
+        if inicio is not None and fim is not None and fim <= inicio:
+            raise Scene3DError(f"{olabel}.fim deve ser maior que inicio.")
         props.append(
             PropSpec(
                 id=oid,
@@ -532,6 +538,8 @@ def _parse_props(
                 escala=escala,
                 emissivo=emissivo,
                 luz_ativa=luz_ativa,
+                inicio=inicio,
+                fim=fim,
             )
         )
     return tuple(props)

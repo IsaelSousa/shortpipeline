@@ -637,6 +637,35 @@ def create_character_billboard(
     return rig_obj, cns
 
 
+def prop_visible_frames(inicio: float | None, fim: float | None, fps: int, frame_count: int) -> tuple[int, int]:
+    """First and last frame (1-based, inclusive) where a prop with a time window is visible."""
+    first = 1 if inicio is None else max(1, int(math.floor(float(inicio) * fps)) + 1)
+    last = frame_count if fim is None else min(frame_count, int(math.floor(float(fim) * fps)))
+    return first, last
+
+
+def apply_prop_window(obj: bpy.types.Object, inicio: Any, fim: Any, fps: int, frame_count: int) -> None:
+    """Hide a prop outside its [inicio, fim] window, so a cup in the hand and the same cup on the
+    floor never show up at the same time."""
+    if inicio is None and fim is None:
+        return
+    first, last = prop_visible_frames(inicio, fim, fps, frame_count)
+    nodes = [obj, *obj.children_recursive]
+    for node in nodes:
+        for frame, hidden in ((1, first > 1), (first, False), (last + 1, True)):
+            if frame < 1 or frame > frame_count + 1:
+                continue
+            if frame == 1 and first == 1:
+                hidden = False
+            node.hide_render = hidden
+            node.hide_viewport = hidden
+            node.keyframe_insert(data_path="hide_render", frame=frame)
+            node.keyframe_insert(data_path="hide_viewport", frame=frame)
+        if last < first:
+            node.hide_render = node.hide_viewport = True
+            node.keyframe_insert(data_path="hide_render", frame=1)
+
+
 def attach_prop_to_scene(
     helpers: SetHelpers,
     prop_cfg: dict[str, Any],
@@ -922,7 +951,8 @@ def render_scene_job(job: dict[str, Any]) -> None:
         char_frames_dirs[ccfg["id"]] = Path(ccfg["frames_dir"])
 
     for pcfg in job.get("objetos", []):
-        attach_prop_to_scene(helpers, pcfg, char_objects, char_frames_dirs, frame_count)
+        prop_obj = attach_prop_to_scene(helpers, pcfg, char_objects, char_frames_dirs, frame_count)
+        apply_prop_window(prop_obj, pcfg.get("inicio"), pcfg.get("fim"), fps, frame_count)
 
     configure_render(width=width, height=height, fps=fps, frame_count=frame_count, preview=preview)
 

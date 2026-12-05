@@ -169,6 +169,8 @@ def _build_blender_job(
                 "emissivo": obj.emissivo,
                 "luz_ativa": obj.luz_ativa,
                 "anexo": asdict(obj.anexo),
+                "inicio": obj.inicio,
+                "fim": obj.fim,
             }
             for obj in scene.objetos
         ],
