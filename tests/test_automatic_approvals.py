@@ -56,3 +56,50 @@ def test_automatic_requires_final_review_and_never_uploads(channel, monkeypatch)
     config.save(cfg)
     asyncio.run(runner.run_job(job_id))
     assert db.get_job(job_id)["data"]["publish"]["mode"] == "manual"
+
+
+def test_legacy_upload_mode_requires_explicit_action(channel, monkeypatch):
+    cfg = config.load()
+    cfg["channels"][channel]["review"].update(automatic=False, require_approval=False)
+    cfg["channels"][channel]["upload"].update(mode="auto", publish_to_instagram=True)
+    config.save(cfg)
+
+    async def unexpected_upload(*args, **kwargs):
+        raise AssertionError("Configuração antiga chegou ao provedor")
+
+    monkeypatch.setattr(assembly.upload, "upload", unexpected_upload)
+    job = db.create_job(channel, "Vídeo de teste", data={"upload_mode_override": "auto"})
+    db.update_job(job["id"], stages={s: {"status": "done"} for s in config.STAGES if s != "upload"})
+    asyncio.run(runner.run_job(job["id"]))
+    assert db.get_job(job["id"])["data"]["publish"]["mode"] == "manual"
+
+
+def test_explicit_send_uses_selected_schedule_and_does_not_send_to_instagram(channel, monkeypatch):
+    from shortpipeline import instagram
+
+    cfg = config.load()
+    cfg["channels"][channel]["upload"]["publish_to_instagram"] = True
+    config.save(cfg)
+    uploads = []
+
+    async def upload(*args, **kwargs):
+        uploads.append(args[3])
+        return {"video_id": "teste", "url": "https://example.test/video"}
+
+    async def unexpected_instagram(*args, **kwargs):
+        raise AssertionError("O envio para o YouTube acionou o Instagram")
+
+    monkeypatch.setattr(assembly.upload, "upload", upload)
+    monkeypatch.setattr(instagram, "status", lambda *args: {"configured": True})
+    monkeypatch.setattr(instagram, "upload", unexpected_instagram)
+    job = db.create_job(channel, "Vídeo de teste", data={"script": {"title": "Vídeo de teste"}, "video": "/tmp/teste.mp4"})
+    job_id = job["id"]
+    db.update_job(job_id, status="done", stages={s: {"status": "done"} for s in config.STAGES})
+    schedule = "2030-01-02T00:00:00Z"
+    client = TestClient(app)
+    assert client.post(f"/api/jobs/{job_id}/publish", json={"publish_at": schedule}).status_code == 200
+    assert client.post(f"/api/jobs/{job_id}/publish").status_code == 409
+    asyncio.run(runner.run_job(job_id))
+    assert [item["publish_at"] for item in uploads] == [schedule]
+    assert db.get_job(job_id)["data"]["explicit_upload"] is False
+    assert client.post(f"/api/jobs/{job_id}/publish").status_code == 409

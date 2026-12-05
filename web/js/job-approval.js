@@ -59,26 +59,16 @@ function renderApproveCard(job) {
     </div></div>`;
 }
 
-function approveCard(job, script, ch) {
-  const automatic = job.data.manual_delivery || ch.review?.automatic;
-  const mode = automatic ? "manual" : ch.upload?.mode || "manual";
+function approveCard(script) {
   return `<div class="card approve" style="margin-top:16px">
     <div class="card-head"><span class="ic">${icon("eye")}</span><h3 class="grow">Revisar e aprovar</h3><span class="small muted">Assista ao vídeo abaixo antes de aprovar</span></div>
     <div class="card-body stack">
-      <div class="fields two">
-        <label class="field"><span>Título</span><input id="apTitle" value="${esc(script.title || "")}" maxlength="100"></label>
-        <label class="field"><span>Publicação</span><select id="apMode" ${automatic ? "disabled" : ""}>
-          <option value="manual" ${mode === "manual" ? "selected" : ""}>Manual: eu baixo e posto</option>
-          <option value="draft" ${mode === "draft" ? "selected" : ""}>Rascunho: subir privado e terminar no Studio</option>
-          <option value="auto" ${mode === "auto" ? "selected" : ""}>Automática: enviar ao YouTube</option></select></label>
-      </div>
+      <label class="field"><span>Título</span><input id="apTitle" value="${esc(script.title || "")}" maxlength="100"></label>
       <label class="field"><span>Descrição</span><textarea id="apDesc" class="prose">${esc(script.description || "")}</textarea></label>
       <div class="row wrap">
-        ${automatic ? '<input id="apWhen" type="hidden">' : '<label class="field" style="width:260px"><span>Agendar publicação</span><input id="apWhen" type="datetime-local"><span class="hint">Opcional, só no modo automático</span></label>'}
         <div class="grow"></div>
         <button class="btn danger" id="apNo">${icon("x")}Rejeitar</button>
-        ${automatic ? "" : `<button class="btn" id="apDraft" title="Sobe privado, sem avisar inscritos; você termina no YouTube Studio">${icon("yt")}Enviar como rascunho</button>`}
-        <button class="btn success" id="apOk">${icon("check")}${automatic ? "Aprovar para baixar" : "Aprovar"}</button>
+        <button class="btn success" id="apOk">${icon("check")}Aprovar para baixar</button>
       </div>
     </div></div>`;
 }
@@ -152,19 +142,43 @@ function bindApprove(job, load, showTab) {
     return;
   }
   $("#apOk").onclick = () => act(async () => {
-    const when = $("#apWhen").value;
     await api(`/api/jobs/${id}/approve`, { method: "POST", body: {
-      title: $("#apTitle").value, description: $("#apDesc").value, upload_mode: $("#apMode").value,
-      publish_at: when ? new Date(when).toISOString() : null } });
+      title: $("#apTitle").value, description: $("#apDesc").value,
+    } });
     document.activeElement?.blur();
-    load(true);
-  }, "Aprovado");
-  const draft = $("#apDraft");
-  if (draft) draft.onclick = () => act(async () => {
-    await api(`/api/jobs/${id}/approve`, { method: "POST", body: {
-      title: $("#apTitle").value, description: $("#apDesc").value, upload_mode: "draft" } });
-    document.activeElement?.blur();
-    load(true);
-  }, "Enviando como rascunho");
+    await load(true);
+  }, "Aprovado para baixar");
   $("#apNo").onclick = () => confirm("Rejeitar este vídeo?") && act(async () => { await api(`/api/jobs/${id}/reject`, { method: "POST" }); load(true); }, "Rejeitado");
+}
+
+
+function openPublishDialog(id, load) {
+  if ($("#publishDialog")) return;
+  const dialog = document.createElement("dialog");
+  dialog.id = "publishDialog";
+  dialog.setAttribute("aria-labelledby", "publishTitle");
+  dialog.innerHTML = `<form class="card-body stack">
+    <h2 id="publishTitle">Enviar ao YouTube</h2>
+    <label class="field"><span>Agendar publicação (opcional)</span><input name="when" type="datetime-local"></label>
+    <div class="row wrap"><button type="button" class="btn" data-close>Cancelar</button>
+      <button type="submit" class="btn primary">Enviar ao YouTube</button></div></form>`;
+  document.body.append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  $("[data-close]", dialog).onclick = () => dialog.close();
+  $("form", dialog).onsubmit = (event) => {
+    event.preventDefault();
+    const when = new FormData(event.currentTarget).get("when");
+    const button = event.submitter;
+    button.disabled = true;
+    act(async () => {
+      try {
+        await api(`/api/jobs/${id}/publish`, { method: "POST", body: { publish_at: when ? new Date(when).toISOString() : null } });
+        dialog.close();
+        await load(true);
+      } finally {
+        button.disabled = false;
+      }
+    }, "Enviando ao YouTube");
+  };
+  dialog.showModal();
 }

@@ -261,9 +261,7 @@ def chapters_text(chapters: list[dict]) -> str:
 
 async def stage_upload(c: Ctx) -> None:
     up = c.ch["upload"]
-    mode = c.data.get("upload_mode_override") or up.get("mode") or "manual"
-    if (c.data.get("manual_delivery") or approvals.automatic_enabled(c.ch)) and not c.data.get("explicit_upload"):
-        mode = "manual"
+    mode = c.data.get("upload_mode_override") if c.data.get("explicit_upload") is True else "manual"
     if mode not in ("auto", "draft"):
         c.save(publish={"mode": "manual", "ready_at": time.time()})
         c.log("Modo manual: vídeo pronto para você baixar e postar")
@@ -289,34 +287,12 @@ async def stage_upload(c: Ctx) -> None:
     opts["is_short"] = not c.is_long
     result = await upload.upload(c.channel_id, Path(c.data["video"]), meta, opts,
                                  progress=lambda p: c.detail(f"{p}%"), thumbnail=thumb)
-    c.save(publish={"mode": mode, **result})
+    c.save(publish={"mode": mode, **result}, explicit_upload=False)
     c.log(f"Rascunho no YouTube: {result['studio_url']}" if mode == "draft" else f"Publicado: {result['url']}")
     if result.get("thumbnail_error"):
         c.log(f"Thumbnail não enviada: {result['thumbnail_error']}", "warn")
     elif thumb:
         c.log("Capa enviada como thumbnail")
-
-    # Upload para o Instagram Reels
-    from .. import instagram
-    ig_status = instagram.status(c.cfg, c.channel_id)
-    send_ig = bool(ig_status.get("configured") and (opts.get("publish_to_instagram") or c.data.get("publish_to_instagram")))
-    if send_ig and not c.is_long:
-        try:
-            c.log("Enviando para o Instagram Reels...")
-            ig_res = await instagram.upload(
-                c.channel_id,
-                Path(c.data["video"]),
-                meta,
-                opts,
-                progress=lambda p: c.detail(f"Instagram: {p}%"),
-            )
-            result["instagram"] = ig_res
-            c.save(publish={"mode": mode, **result})
-            c.log(f"Enviado para o Instagram Reels: {ig_res.get('permalink')}")
-        except Exception as e:
-            c.log(f"Falha ao enviar para o Instagram Reels: {e}", "warn")
-            result["instagram_error"] = str(e)[:300]
-            c.save(publish={"mode": mode, **result})
 
     # Disparar notificação de publicação concluída
     from .. import notify

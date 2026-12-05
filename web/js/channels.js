@@ -278,7 +278,7 @@ async function pageChannels(tab) {
           ${field(ch, "idea.require_approval", "Aprovar pauta antes do roteiro", "switch")}
           ${field(ch, "clips.review_selection", "Aprovar sugestões antes de criar cortes", "switch")}
           ${field(ch, "review.approve_before_render", "Pausar antes do render para conferir a timeline", "switch")}
-          ${field(ch, "review.require_approval", "Exigir minha aprovação antes de publicar", "switch")}
+          ${field(ch, "review.require_approval", "Pausar para minha revisão do vídeo final", "switch")}
         </div>
         <h3 style="font-size:13px">Revisar depois de concluir</h3>
         <div class="row wrap" style="gap:16px">
@@ -286,9 +286,8 @@ async function pageChannels(tab) {
         </div>
         <p class="small muted">Cada trabalho pausa nas etapas marcadas que fazem parte do seu fluxo.</p>
       </div>`)}
-      ${section("Publicação", "Configure como o ShortPipeline envia os vídeos deste canal.", `<div class="card-body stack">
+      ${section("Publicação", "Defina a visibilidade e a categoria para os envios que você iniciar no painel.", `<div class="card-body stack">
         <div class="fields">
-          ${select(ch, "upload.mode", "Publicação", [["manual", "Manual: eu baixo e posto"], ["draft", "Rascunho no YouTube (privado)"], ["auto", "Automática: API do YouTube"]])}
           ${select(ch, "upload.privacy", "Visibilidade", [["private", "Privado"], ["unlisted", "Não listado"], ["public", "Público"]])}
           ${select(ch, "upload.category_id", "Categoria", [["24", "Entretenimento"], ["28", "Ciência e tecnologia"], ["22", "Pessoas e blogs"], ["27", "Educação"], ["20", "Jogos"], ["1", "Filmes e animação"]])}
         </div>
@@ -304,7 +303,6 @@ async function pageChannels(tab) {
           ${igc.configured ? `<button class="btn sm" id="igTest">${icon("refresh", "sm")}Testar Graph v21</button>` : ""}
         </div>
         <div class="fields" style="margin-top:8px">
-          ${field(ch, "upload.publish_to_instagram", "Publicar Reels automaticamente junto com o upload", "switch")}
         </div></div>`)}
 
       ${section("Agenda", "Cria shorts automaticamente nos horários definidos, todos os dias.", `<div class="card-body stack">

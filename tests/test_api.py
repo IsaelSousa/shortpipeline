@@ -89,6 +89,8 @@ def test_retry_and_publish_after_render(client, channel):
     job = db.create_job(channel, "tema")
     db.update_job(job["id"], status="failed", stage="upload", error="RefreshError")
     assert client.post(f"/api/jobs/{job['id']}/retry", json={"from_stage": "upload"}).status_code == 200
+    assert client.post(f"/api/jobs/{job['id']}/publish", json={}).status_code == 409
+    db.update_job(job["id"], status="failed", stage="upload", stages={"revisao": {"status": "done"}})
     assert client.post(f"/api/jobs/{job['id']}/publish", json={}).status_code == 200
     after = db.get_job(job["id"])
     assert after["status"] == "queued" and after["stages"]["upload"]["status"] == "pending"

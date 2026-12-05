@@ -831,3 +831,5 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14p
   .quality-scene details summary, .approval-row details summary { display: list-item; padding-block: 8px; }
   .shortcut-hint { display: none; }
 }
+
+:root[data-theme="light"] .btn.success { color: #fff; }

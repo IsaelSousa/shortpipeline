@@ -62,7 +62,7 @@ async def _edit_scene3d(c: Ctx, index: int, instruction: str) -> str:
             updated.pop("audio", None)
         project["cenas"][index] = updated
         from ..scene3d import load_project_data
-        spec = load_project_data(project)
+        spec = load_project_data(project, base_dir=path.parent)
         _write_json(path, project)
         c.save(scene3d={**(c.data.get("scene3d") or {}), "saved_at": time.time(),
                         "sets": list(dict.fromkeys(scene.set_name for scene in spec.cenas))})

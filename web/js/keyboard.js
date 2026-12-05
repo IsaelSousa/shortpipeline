@@ -27,7 +27,7 @@ document.addEventListener("keydown", (event) => {
   else if (focus.closest(".detail-actions, [data-job-region=approval]")) {
     if (key === "r") action = $("#retry");
     else if (key === "a") action = $("#approveStage, #tlTopRender, #ideaApproval [type=submit], #clipApproval [type=submit]")
-      || ($("#apMode")?.value === "manual" ? $("#apOk") : null);
+      || $("#apOk");
   }
   if (action && !action.disabled) {
     event.preventDefault();

@@ -230,17 +230,9 @@ async def preview_clip_context(job_id: str, index: int | None = None):
 @router.post("/api/jobs/{job_id}/approve")
 def approve(job_id: str, body: dict = Body(default={})):
     job = _job_or_404(job_id)
-    automatic = job["data"].get("manual_delivery") or approvals.automatic_enabled(
-        config.channel(config.load(), job["channel"]))
-    data = {"approved": True}
-    if automatic:
-        if approvals.pending_action(job) != "review":
-            raise HTTPException(409, "Este vídeo não está aguardando revisão final")
-        data.update(upload_mode_override="manual", explicit_upload=False, publish_at=None)
-    elif body.get("upload_mode") in ("auto", "manual", "draft"):
-        data["upload_mode_override"] = body["upload_mode"]
-    if not automatic and body.get("publish_at"):
-        data["publish_at"] = body["publish_at"]
+    if approvals.pending_action(job) != "review":
+        raise HTTPException(409, "Este vídeo não está aguardando revisão final")
+    data = {"approved": True, "upload_mode_override": "manual", "explicit_upload": False, "publish_at": None}
     if body.get("title") or body.get("description"):
         script = job["data"].get("script") or {}
         script.update({k: body[k] for k in ("title", "description") if body.get(k)})
@@ -269,13 +261,18 @@ async def approve_stage(job_id: str, body: dict = Body(...)):
 def publish_now(job_id: str, body: dict = Body(default={})):
     """Envia para o YouTube um job que terminou em modo manual."""
     job = _job_or_404(job_id)
-    if (job["data"].get("manual_delivery") or approvals.automatic_enabled(config.channel(config.load(), job["channel"]))) \
-            and job["status"] != "done":
+    retrying_upload = job["status"] == "failed" and job["stage"] == "upload"
+    if (job["status"] != "done" and not retrying_upload) or job["stages"].get("revisao", {}).get("status") != "done":
         raise HTTPException(409, "Conclua a revisão final antes de enviar o vídeo")
+    if (job["data"].get("publish") or {}).get("video_id"):
+        raise HTTPException(409, "Este job já foi enviado ao YouTube")
     mode = "draft" if body.get("draft") else "auto"
-    db.update_job(job_id, data={"upload_mode_override": mode, "approved": True, "explicit_upload": True,
-                                **({"publish_at": body["publish_at"]} if body.get("publish_at") else {})})
-    db.reset_from(job_id, "upload")
+    try:
+        db.reset_from(job_id, "upload", expected_revision=job["updated_at"],
+                      data={"upload_mode_override": mode, "approved": True, "explicit_upload": True,
+                            "publish_at": body.get("publish_at")})
+    except db.JobChanged as exc:
+        raise HTTPException(409, "O job mudou. Confira a etapa atual.") from exc
     worker.wake()
     return {"ok": True}
 

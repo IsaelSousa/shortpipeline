@@ -33,7 +33,10 @@ def _project(job: dict) -> tuple[Path, list, list[str]]:
     if not durations:
         scenes = (data.get("script") or {}).get("scenes") or []
         durations = [None] * len(scenes)
-    engine = (config.channel(config.load(), job["channel"]).get("animated") or {}).get("engine") or "motion"
+    channel = config.load()["channels"].get(job["channel"], {})
+    engine = (channel.get("animated") or {}).get("engine")
+    if not engine:
+        engine = "cena3d" if data.get("scene3d") else "engine25d" if data.get("e25d") else "motion"
     return folder, durations, scene_ids(folder, engine, len(durations))
 
 

@@ -150,6 +150,8 @@ async function pageJob(id, action) {
       ["Duração", d.duration ? (isLong ? fmtTime(d.duration) : `${d.duration}s`) : "—"], ["Cenas", script.scenes?.length || "—"],
       ["Voz", d.narration?.provider || "—"], ["Caracteres", d.narration?.chars?.toLocaleString() || "—"],
     ];
+    const canSend = job.status === "done" && d.publish?.mode === "manual";
+    const failedSend = job.status === "failed" && job.stage === "upload" && d.explicit_upload;
     const what = { short: "short", long: "vídeo", fonte: "fonte e o vídeo de origem", corte: "corte" }[kind];
 
     const changed = patchJobRegions(`
@@ -177,7 +179,7 @@ async function pageJob(id, action) {
           ${tabs.some(([key]) => key === stageReviewTab) ? '<button class="btn" id="viewStageReview">Ver resultado</button>' : ""}
           <button class="btn primary" id="approveStage" aria-keyshortcuts="A">Aprovar e continuar</button>
         </div></section>`
-        : job.status === "waiting_approval" ? (job.stage === "ideia" ? ideaApprovalCard(job) : job.stage === "selecao" ? clipApprovalCard(job) : job.stage === "render" ? renderApproveCard(job) : approveCard(job, script, ch)) : ""}</div>
+        : job.status === "waiting_approval" ? (job.stage === "ideia" ? ideaApprovalCard(job) : job.stage === "selecao" ? clipApprovalCard(job) : job.stage === "render" ? renderApproveCard(job) : approveCard(script)) : ""}</div>
 
       <div class="detail-grid ${wide ? "wide" : ""}">
         <div class="phone">
@@ -194,7 +196,8 @@ async function pageJob(id, action) {
                 </div>`
               : `<div class="empty">${job.status === "running" ? icon("loader", "lg spin") : icon("film", "lg")}<span>${job.status === "running" ? "O vídeo aparece aqui quando estiver pronto" : "Sem vídeo ainda"}</span></div>`)}</div>
           <div data-job-region="media-actions">${video && !isFonte ? `<div class="row" style="margin-top:12px"><a class="btn grow" href="${video}?download=1">${icon("download")}Baixar MP4</a>
-            ${job.status === "done" && d.publish?.mode === "manual" ? `<button class="btn grow" id="pubNow">${icon("yt")}Enviar ao YouTube</button><button class="btn grow" id="pubDraft" title="Sobe privado, sem avisar inscritos">${icon("yt")}Rascunho</button>` : ""}</div>` : ""}
+            ${canSend || failedSend ? `<button class="btn grow" id="pubNow">${icon("yt")}${failedSend ? "Reenviar ao YouTube" : "Enviar ao YouTube"}</button>
+              <button class="btn grow" id="pubDraft" title="Sobe privado, sem avisar inscritos">${icon("yt")}Rascunho</button>` : ""}</div>` : ""}
           ${isFonte && d.source?.url ? `<div class="row" style="margin-top:12px"><a class="btn grow" href="${esc(d.source.url)}" target="_blank" rel="noreferrer">${icon("ext")}Abrir original</a></div>` : ""}</div>
           <dl class="facts" data-job-region="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd class="ellipsis">${esc(v)}</dd></div>`).join("")}</dl>
         </div>
@@ -214,7 +217,7 @@ async function pageJob(id, action) {
     $("#cancel") && ($("#cancel").onclick = () => act(async () => { await api(`/api/jobs/${id}/cancel`, { method: "POST" }); load(true); }, "Cancelado"));
     $("#del").onclick = () => confirm(`Excluir este ${what} e todos os arquivos?`) && act(async () => { await api(`/api/jobs/${id}`, { method: "DELETE" }); location.hash = parent ? `#job/${parent.id}` : "#painel"; }, "Excluído");
     $("#pubDraft") && ($("#pubDraft").onclick = () => act(async () => { await api(`/api/jobs/${id}/publish`, { method: "POST", body: { draft: true } }); load(true); }, "Enviando como rascunho"));
-    $("#pubNow") && ($("#pubNow").onclick = () => act(async () => { await api(`/api/jobs/${id}/publish`, { method: "POST", body: {} }); load(true); }, "Enviando ao YouTube"));
+    $("#pubNow") && ($("#pubNow").onclick = () => openPublishDialog(id, load));
     $("#reuploadThumb") && ($("#reuploadThumb").onclick = () => act(async () => { await api(`/api/jobs/${id}/upload-thumbnail`, { method: "POST" }); load(true); }, "Capa reenviada ao YouTube como thumbnail"));
     $("#btnPublishIg") && ($("#btnPublishIg").onclick = () => act(async () => {
       await api(`/api/jobs/${id}/publish-instagram`, { method: "POST", body: {} });
