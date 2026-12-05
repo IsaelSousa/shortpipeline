@@ -969,6 +969,7 @@ async function renderTimeline(body, job, load, initialScene = timelineScene, see
     stopSolo();
     if (currentTime >= tl.total_duration - 0.1) seekTo(0);
     isPlaying = true;
+    body.dataset.playing = "true";
     $("#tlPlayBtn").innerHTML = icon("pause", "sm");
 
     if (audioNarration) {
@@ -1007,6 +1008,7 @@ async function renderTimeline(body, job, load, initialScene = timelineScene, see
   function pausePlayback() {
     stopSolo();
     isPlaying = false;
+    delete body.dataset.playing;
     if (playTimer) cancelAnimationFrame(playTimer);
     if ($("#tlPlayBtn")) $("#tlPlayBtn").innerHTML = icon("play", "sm");
     if (audioNarration) audioNarration.pause();

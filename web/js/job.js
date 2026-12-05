@@ -10,32 +10,78 @@ async function pageJob(id) {
   const app = $("#app");
   app.innerHTML = `<div class="skeleton" style="height:28px;width:320px;margin-bottom:24px"></div><div class="card skeleton" style="height:120px"></div>`;
   let job = null, children = [], parent = null;
-  let lastSig = "";
+  const routeAtStart = routeVersion;
+  const regions = new Map();
+  const childrenById = new Map();
+  let childrenRevision = 0, request = null, tabSignature = null;
+  let pendingPaint = true;
   let lastLogId = 0;
   let logs = [];
   let tab = null;
   let transcript = null;
   timelineScene = 0;
-  const TYPING = ["apTitle", "apDesc", "apWhen", "apMode", "covText", "clipStart", "clipEnd", "tlInspNarration", "clipFrameX", "clipFrameY"];
-
   async function load(force = false) {
-    const r = await api(`/api/jobs/${id}?after=${lastLogId}`);
-    job = r.job;
-    children = r.children || [];
-    parent = r.parent || null;
-    if (r.logs.length) {
-      logs = logs.concat(r.logs);
-      lastLogId = r.logs[r.logs.length - 1].id;
+    if (request && !force) return;
+    if (request) await request.catch(() => {});
+    if (routeAtStart !== routeVersion) return;
+    const query = new URLSearchParams({ after: lastLogId, children_since: childrenRevision });
+    if (job) query.set("revision", job.updated_at);
+    const current = api(`/api/jobs/${id}?${query}`);
+    request = current;
+    let result;
+    try {
+      result = await current;
+    } finally {
+      if (request === current) request = null;
     }
-    const sig = JSON.stringify([job.status, job.stages, job.data, job.topic, job.error, children.map((c) => [c.id, c.status, c.stage])]);
-    const editing = $("#scriptEdit") && !$("#scriptEdit").hidden;
-    const typing = document.activeElement && TYPING.includes(document.activeElement.id);
-    if (force || (sig !== lastSig && !editing && !typing)) {
-      lastSig = sig;
-      render();
-    } else if (r.logs.length) {
-      appendLogs(r.logs);
+    if (routeAtStart !== routeVersion) return;
+    if (result.job) {
+      job = result.job;
+      pendingPaint = true;
     }
+    if (result.children_ids) {
+      const oldChildren = children;
+      result.children.forEach((child) => childrenById.set(child.id, child));
+      const childIds = new Set(result.children_ids);
+      for (const childId of childrenById.keys()) if (!childIds.has(childId)) childrenById.delete(childId);
+      children = result.children_ids.map((id) => childrenById.get(id)).filter(Boolean);
+      childrenRevision = result.children_revision;
+      if (children.length !== oldChildren.length || children.some((child, i) => child !== oldChildren[i])) pendingPaint = true;
+    }
+    if (result.parent?.topic !== parent?.topic || result.parent?.id !== parent?.id) pendingPaint = true;
+    parent = result.parent || null;
+    const incoming = result.logs.filter((entry) => entry.id > lastLogId);
+    if (incoming.length) {
+      logs = logs.concat(incoming);
+      lastLogId = incoming.at(-1).id;
+      appendLogs(incoming);
+    }
+    if (force || pendingPaint) render(force);
+  }
+
+  function patchJobRegions(html, force) {
+    if (!regions.size) {
+      app.innerHTML = html;
+      $$("[data-job-region]", app).forEach((node) => regions.set(node.dataset.jobRegion, node.outerHTML));
+      return new Set(regions.keys());
+    }
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const changed = new Set();
+    for (const node of $$("[data-job-region]", template.content)) {
+      const key = node.dataset.jobRegion;
+      const markup = node.outerHTML;
+      if (regions.get(key) === markup) continue;
+      const current = $(`[data-job-region="${key}"]`, app);
+      if (!force && (containsActiveEdit(current) || $$("video", current).some((video) => !video.paused))) {
+        pendingPaint = true;
+        continue;
+      }
+      current.replaceWith(node);
+      regions.set(key, markup);
+      changed.add(key);
+    }
+    return changed;
   }
 
   const logLine = (l) => `<div class="${l.level}"><span class="ts">${new Date(l.ts * 1000).toLocaleTimeString()}</span><span class="lst">${esc(META.stage_labels[l.stage] || l.stage || "")}</span><span class="m">${esc(l.message)}</span></div>`;
@@ -73,7 +119,8 @@ async function pageJob(id) {
     return order.map((k) => [k, T[k]]);
   }
 
-  function render() {
+  function render(force = false) {
+    pendingPaint = false;
     const d = job.data, script = d.script || {}, ch = CFG.channels[job.channel] || {};
     const kind = job.kind;
     const isLong = kind === "long", isFonte = kind === "fonte", isCorte = kind === "corte";
@@ -105,10 +152,9 @@ async function pageJob(id) {
     ];
     const what = { short: "short", long: "vídeo", fonte: "fonte e o vídeo de origem", corte: "corte" }[kind];
 
-    stopTimelineAudio?.();
-    app.innerHTML = `
-      <div class="crumbs"><a href="#painel">Pipeline</a>${parent ? `${icon("chev", "sm")}<a href="#job/${parent.id}" class="ellipsis" style="max-width:240px">${esc(parent.topic || "Fonte")}</a>` : ""}${icon("chev", "sm")}<span class="ellipsis">${esc(title)}</span></div>
-      <div class="detail-head">
+    const changed = patchJobRegions(`
+      <div class="crumbs" data-job-region="crumbs"><a href="#painel">Pipeline</a>${parent ? `${icon("chev", "sm")}<a href="#job/${parent.id}" class="ellipsis" style="max-width:240px">${esc(parent.topic || "Fonte")}</a>` : ""}${icon("chev", "sm")}<span class="ellipsis">${esc(title)}</span></div>
+      <div class="detail-head" data-job-region="head">
         <div class="grow detail-title">
           <h1>${esc(title)}</h1>
           <div class="meta">${kindTag(kind)}${chanChip(job.channel)}${badge(job.status)}<span class="faint small">Criado ${ago(job.created_at)}</span><span class="faint mono">${job.id}</span></div>
@@ -122,10 +168,9 @@ async function pageJob(id) {
         </div>
       </div>
 
-      <div class="card">${stepper(job)}</div>
-      ${jobErrorBanner(job)}
-      ${publishedBanner(job)}
-      ${stageReview ? `<section class="card stack" style="margin-top:16px;padding:16px">
+      <div class="card" data-job-region="stepper">${stepper(job)}</div>
+      <div data-job-region="notices">${jobErrorBanner(job)}${publishedBanner(job)}</div>
+      <div data-job-region="approval">${stageReview ? `<section class="card stack" style="margin-top:16px;padding:16px">
         <h2>Revisar ${esc(META.stage_labels[job.stage])}</h2>
         ${job.stage === "qualidade" ? `<div id="jobQualityReview"></div>
           ${job.stages.qualidade.detail ? `<p class="small muted">${esc(job.stages.qualidade.detail)}</p>` : ""}` : ""}
@@ -133,12 +178,12 @@ async function pageJob(id) {
           ${tabs.some(([key]) => key === stageReviewTab) ? '<button class="btn" id="viewStageReview">Ver resultado</button>' : ""}
           <button class="btn primary" id="approveStage">Aprovar e continuar</button>
         </div></section>`
-        : job.status === "waiting_approval" ? (job.stage === "ideia" ? ideaApprovalCard(job) : job.stage === "selecao" ? clipApprovalCard(job) : job.stage === "render" ? renderApproveCard(job) : approveCard(script, ch)) : ""}
+        : job.status === "waiting_approval" ? (job.stage === "ideia" ? ideaApprovalCard(job) : job.stage === "selecao" ? clipApprovalCard(job) : job.stage === "render" ? renderApproveCard(job) : approveCard(script, ch)) : ""}</div>
 
       <div class="detail-grid ${wide ? "wide" : ""}">
         <div class="phone">
-          <div class="frame">${video
-            ? `<video src="${video}?v=${job.stages[videoPath === "reframed.mp4" ? "recorte" : "render"]?.ended || ""}" controls playsinline preload="metadata" id="mainVideo"></video>`
+          <div class="frame" data-job-region="media">${video
+            ? `<video src="${video}?v=${job.stages[videoPath === "reframed.mp4" ? "recorte" : videoPath === "preview.mp4" ? "preview" : "render"]?.ended || ""}" controls playsinline preload="metadata" id="mainVideo"></video>`
             : (d.images?.some(Boolean) || d.cover?.image
               ? `<div class="phone-live-player" id="phoneLivePlayer">
                   <img id="plpImg" src="${fileUrl(job, relPath(job, (d.images?.find(Boolean) || d.cover?.image)))}" alt="">
@@ -149,17 +194,17 @@ async function pageJob(id) {
                   </div>
                 </div>`
               : `<div class="empty">${job.status === "running" ? icon("loader", "lg spin") : icon("film", "lg")}<span>${job.status === "running" ? "O vídeo aparece aqui quando estiver pronto" : "Sem vídeo ainda"}</span></div>`)}</div>
-          ${video && !isFonte ? `<div class="row" style="margin-top:12px"><a class="btn grow" href="${video}?download=1">${icon("download")}Baixar MP4</a>
+          <div data-job-region="media-actions">${video && !isFonte ? `<div class="row" style="margin-top:12px"><a class="btn grow" href="${video}?download=1">${icon("download")}Baixar MP4</a>
             ${job.status === "done" && d.publish?.mode === "manual" ? `<button class="btn grow" id="pubNow">${icon("yt")}Enviar ao YouTube</button><button class="btn grow" id="pubDraft" title="Sobe privado, sem avisar inscritos">${icon("yt")}Rascunho</button>` : ""}</div>` : ""}
-          ${isFonte && d.source?.url ? `<div class="row" style="margin-top:12px"><a class="btn grow" href="${esc(d.source.url)}" target="_blank" rel="noreferrer">${icon("ext")}Abrir original</a></div>` : ""}
-          <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd class="ellipsis">${esc(v)}</dd></div>`).join("")}</dl>
+          ${isFonte && d.source?.url ? `<div class="row" style="margin-top:12px"><a class="btn grow" href="${esc(d.source.url)}" target="_blank" rel="noreferrer">${icon("ext")}Abrir original</a></div>` : ""}</div>
+          <dl class="facts" data-job-region="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd class="ellipsis">${esc(v)}</dd></div>`).join("")}</dl>
         </div>
 
         <div class="card" style="min-width:0">
-          <div class="tabs-line">${tabs.map(([k, l]) => `<button data-tab="${k}">${l}</button>`).join("")}</div>
+          <div class="tabs-line" data-job-region="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}">${l}</button>`).join("")}</div>
           <div id="tabBody"></div>
         </div>
-      </div>`;
+      </div>`, force);
 
     const resume = $("#resumeJob");
     if (resume) resume.onclick = () => act(async () => {
@@ -176,16 +221,17 @@ async function pageJob(id) {
       await api(`/api/jobs/${id}/publish-instagram`, { method: "POST", body: {} });
       load(true);
     }, "Enviando vídeo para o Instagram Reels"));
-    if (stageReview) {
+    if (changed.has("approval") && stageReview) {
       const quality = $("#jobQualityReview");
       if (quality) renderQualityReview(quality, job, load);
       const view = $("#viewStageReview");
       if (view) view.onclick = () => { tab = stageReviewTab; renderTab(); $("#tabBody").scrollIntoView({block:"nearest"}); };
+      const reviewedStage = job.stage;
       $("#approveStage").onclick = () => act(async () => {
-        await api(`/api/jobs/${id}/approve-stage`, {method:"POST", body:{stage:job.stage}});
+        await api(`/api/jobs/${id}/approve-stage`, {method:"POST", body:{stage:reviewedStage}});
         await load(true);
       }, "Revisão aprovada");
-    } else if (job.status === "waiting_approval" && job.stage === "ideia") {
+    } else if (changed.has("approval") && job.status === "waiting_approval" && job.stage === "ideia") {
       const form = $("#ideaApproval");
       const options = job.data.idea_options || [];
       if (form) {
@@ -206,7 +252,7 @@ async function pageJob(id) {
         await api(`/api/jobs/${id}/retry`, {method:"POST", body:{from_stage:"ideia"}});
         await load(true);
       }, "Gerando novas candidatas");
-    } else if (job.status === "waiting_approval" && job.stage === "selecao") {
+    } else if (changed.has("approval") && job.status === "waiting_approval" && job.stage === "selecao") {
       const form = $("#clipApproval");
       form.onsubmit = (event) => {
         event.preventDefault();
@@ -221,11 +267,39 @@ async function pageJob(id) {
         await load(true);
       }, "Buscando outros cortes");
       $$("[data-clip-context]", form).forEach((button) => bindClipContext(button, Number(button.dataset.clipContext)));
-    } else if (job.status === "waiting_approval") bindApprove();
+    } else if (changed.has("approval") && job.status === "waiting_approval") bindApprove();
     $$(".tabs-line button").forEach((b) => b.onclick = () => { tab = b.dataset.tab; renderTab(); });
-    renderTab();
+    const signature = currentTabSignature();
+    const content = $("#tabBody");
+    if (signature !== tabSignature || (force && tab !== "log")) {
+      const editing = $("#scriptEdit") && !$("#scriptEdit").hidden;
+      if (!force && (editing || containsActiveEdit(content) || content.dataset.playing === "true"
+                     || $$("video", content).some((video) => !video.paused))) {
+        pendingPaint = true;
+      } else renderTab();
+    } else {
+      $$(".tabs-line button").forEach((button) => button.classList.toggle("active", button.dataset.tab === tab));
+      if ($("#logCount")) $("#logCount").textContent = logs.length;
+    }
   }
+
+  function currentTabSignature() {
+    const d = job.data;
+    const values = {
+      timeline: [d, job.status, job.stage, $("#mainVideo")?.getAttribute("src")],
+      animacao: [d.preview, d.video, d.qa, d.qa_review, d.research, d.storyboard, d.scene3d, job.status, job.stage],
+      roteiro: [d.script, d.critique],
+      capa: [d.cover, d.cover_text_override],
+      cenas: [d.images, d.script?.scenes],
+      cortes: [children, job.status],
+      transcricao: [d.transcript, job.stages.transcricao?.ended],
+      corte: [d.clip, d.words, d.script, d.source_title, parent],
+    };
+    return JSON.stringify([tab, values[tab]]);
+  }
+
   function renderTab() {
+    tabSignature = currentTabSignature();
     stopTimelineAudio?.();
     $$(".tabs-line button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
     const body = $("#tabBody");
@@ -597,10 +671,11 @@ async function pageJob(id) {
   }
 
   try { await load(true); } catch (e) {
+    if (routeAtStart !== routeVersion) return;
     app.innerHTML = `<div class="card empty-state"><div class="ic">${icon("alert", "lg")}</div><h3>Não encontrado</h3><p>${esc(e.message)}</p><a class="btn" href="#painel">${icon("back")}Voltar ao pipeline</a></div>`;
     return;
   }
-  timer = setInterval(() => load().catch(() => {}), 1500);
+  if (routeAtStart === routeVersion) timer = setInterval(() => load().catch(() => {}), 2500);
 }
 
 function critiqueView(cq) {

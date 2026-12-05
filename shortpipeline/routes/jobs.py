@@ -22,8 +22,14 @@ from .retry import guided_retry
 router = APIRouter()
 
 @router.get("/api/jobs")
-def jobs(channel: str | None = None, kind: str | None = None, limit: int = 100):
-    return {"jobs": [_public(j) for j in db.list_jobs(channel, limit, kind)], "stats": db.stats(),
+def jobs(channel: str | None = None, kind: str | None = None, limit: int = 100, since: float | None = None):
+    changes = {}
+    if since is None:
+        rows = db.list_jobs(channel, limit, kind)
+    else:
+        rows, ids, revision = db.job_updates(channel, limit, kind, since)
+        changes = {"ids": ids, "revision": revision}
+    return {"jobs": [_public(job) for job in rows], **changes, "stats": db.stats(),
             "paused": worker.paused, "running": list(worker.running)}
 
 
@@ -91,11 +97,18 @@ def create_jobs(body: dict = Body(...)):
 
 
 @router.get("/api/jobs/{job_id}")
-def job_detail(job_id: str, after: int = 0):
+def job_detail(job_id: str, after: int = 0, revision: float | None = None, children_since: float | None = None):
     job = _job_or_404(job_id)
-    out = {"job": _public(job), "logs": db.get_logs(job_id, after)}
+    out = {"logs": db.get_logs(job_id, after)}
+    if revision != job["updated_at"]:
+        out["job"] = _public(job)
     if job["kind"] == "fonte":
-        out["children"] = [_public(c) for c in db.list_children(job_id)]
+        children = db.list_children(job_id)
+        if children_since is not None:
+            out["children_ids"] = [child["id"] for child in children]
+            out["children_revision"] = max((child["updated_at"] for child in children), default=0)
+            children = [child for child in children if child["updated_at"] > children_since]
+        out["children"] = [_public(child) for child in children]
     if job.get("parent_id"):
         parent = db.get_job(job["parent_id"])
         out["parent"] = {"id": parent["id"], "topic": parent["topic"]} if parent else None

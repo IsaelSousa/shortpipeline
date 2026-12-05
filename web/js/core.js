@@ -13,6 +13,7 @@ let META = null;
 let CFG = null;
 let CFG_DIRTY = false;
 let timer = null;
+let routeVersion = 0;
 let stopTimelineAudio = null;
 let channelTab = null;
 
@@ -104,12 +105,12 @@ function stepper(job) {
 
 // ------------------------------------------------------------------ sidebar
 function renderSidebar(data) {
-  $("#navChannels").innerHTML = chanIds().map((id) => {
+  updateMarkup($("#navChannels"), chanIds().map((id) => {
     const st = data?.stats?.[id] || {};
     const live = (st.running || 0) + (st.queued || 0);
     return `<a class="nav-item" href="#canais/${id}"><span class="av c${chanIdx(id)}" style="width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff">${esc(chanName(id).slice(0, 1))}</span>
       <span class="ellipsis">${esc(chanName(id))}</span><span class="count ${live ? "live" : ""}">${live || ""}</span></a>`;
-  }).join("");
+  }).join(""));
   if (data) {
     const running = Object.values(data.stats).reduce((a, s) => a + (s.running || 0) + (s.queued || 0), 0);
     $("#navCount").textContent = running || "";
@@ -119,10 +120,10 @@ function renderSidebar(data) {
 
 function renderWorker() {
   const paused = META.paused;
-  $("#worker").innerHTML = `<div class="row"><span class="status-dot ${paused ? "paused" : "on"}"></span>
+  updateMarkup($("#worker"), `<div class="row"><span class="status-dot ${paused ? "paused" : "on"}"></span>
       <div class="grow"><div style="font-weight:550;font-size:13px">${paused ? "Fila pausada" : "Fila ativa"}</div>
       <div class="tiny faint">${paused ? "nenhum short novo inicia" : "processando automaticamente"}</div></div>
-      <button class="btn icon sm" id="wbtn" title="${paused ? "Retomar" : "Pausar"}">${icon(paused ? "play" : "pause", "sm")}</button></div>`;
+      <button class="btn icon sm" id="wbtn" title="${paused ? "Retomar" : "Pausar"}">${icon(paused ? "play" : "pause", "sm")}</button></div>`);
   $("#wbtn").onclick = () => act(async () => {
     const r = await api(`/api/worker/${paused ? "resume" : "pause"}`, { method: "POST" });
     META.paused = r.paused;
@@ -133,6 +134,7 @@ function renderWorker() {
 // ------------------------------------------------------------------ roteamento
 function route() {
   clearInterval(timer);
+  routeVersion += 1;
   stopTimelineAudio?.();
   const [page, arg] = (location.hash.slice(1) || "painel").split("/");
   const active = page === "job" ? "painel" : page;
@@ -162,3 +164,21 @@ window.addEventListener("hashchange", () => {
   lastHash = location.hash;
   route();
 });
+
+
+const lastMarkup = new WeakMap();
+
+function updateMarkup(node, html) {
+  if (lastMarkup.get(node) === html) return false;
+  node.innerHTML = html;
+  lastMarkup.set(node, html);
+  return true;
+}
+
+function containsActiveEdit(node) {
+  const focused = document.activeElement;
+  if (node.contains(focused) && focused.matches("input, textarea, select, [contenteditable]")) return true;
+  const selection = document.getSelection();
+  return Boolean(selection && !selection.isCollapsed &&
+    (node.contains(selection.anchorNode) || node.contains(selection.focusNode)));
+}

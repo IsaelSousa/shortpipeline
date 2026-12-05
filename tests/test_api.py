@@ -93,3 +93,22 @@ def test_retry_and_publish_after_render(client, channel):
     after = db.get_job(job["id"])
     assert after["status"] == "queued" and after["stages"]["upload"]["status"] == "pending"
     assert after["data"]["approved"] is True
+
+
+def test_job_polling_only_returns_changed_rows_and_reports_removals(client, channel):
+    job = db.create_job(channel, "Um exemplo")
+    initial = client.get("/api/jobs", params={"channel": channel, "since": 0}).json()
+    assert job["id"] in initial["ids"]
+    assert job["id"] in {row["id"] for row in initial["jobs"]}
+    unchanged = client.get("/api/jobs", params={"channel": channel, "since": initial["revision"]}).json()
+    assert unchanged["jobs"] == []
+    assert unchanged["ids"] == initial["ids"]
+    updated = db.update_job(job["id"], status="running")
+    response = client.get("/api/jobs", params={"channel": channel, "since": initial["revision"]}).json()
+    assert [(row["id"], row["status"]) for row in response["jobs"]] == [(job["id"], "running")]
+    db.log(job["id"], "Nova linha")
+    detail = client.get(f"/api/jobs/{job['id']}", params={"revision": updated["updated_at"]}).json()
+    assert "job" not in detail and detail["logs"][-1]["message"] == "Nova linha"
+    db.delete_job(job["id"])
+    removed = client.get("/api/jobs", params={"channel": channel, "since": response["revision"]}).json()
+    assert job["id"] not in removed["ids"]

@@ -6,6 +6,9 @@ const kindTag = (k) => k === "short" ? "" : `<span class="tag kind-${k}">${esc(M
 
 async function pageDashboard() {
   const app = $("#app");
+  const routeAtStart = routeVersion;
+  let cursor = 0, scope = null, request = 0, pending = false;
+  const jobCache = new Map(), rows = new Map();
   const filter = sessionStorage.getItem("filter") || "";
   const kf = sessionStorage.getItem("kind") || "";
   app.innerHTML = `
@@ -34,21 +37,45 @@ async function pageDashboard() {
   $$("#filter button").forEach((b) => b.onclick = () => {
     sessionStorage.setItem("filter", b.dataset.f);
     $$("#filter button").forEach((x) => x.classList.toggle("active", x === b));
-    load();
+    load(true).catch((error) => toast(error.message, true));
   });
   $$("#kfilter button").forEach((b) => b.onclick = () => {
     sessionStorage.setItem("kind", b.dataset.k);
     $$("#kfilter button").forEach((x) => x.classList.toggle("active", x === b));
-    load();
+    load(true).catch((error) => toast(error.message, true));
   });
 
-  async function load() {
+  async function load(force = false) {
+    if (pending && !force) return;
     const f = sessionStorage.getItem("filter") || "";
     const k = sessionStorage.getItem("kind") || "";
     const q = new URLSearchParams();
     if (f) q.set("channel", f);
     if (k) q.set("kind", k);
-    const data = await api(`/api/jobs?${q}`);
+    const key = q.toString();
+    if (key !== scope) {
+      cursor = 0;
+      scope = key;
+      jobCache.clear();
+    }
+    q.set("since", cursor);
+    const seq = ++request;
+    pending = true;
+    let data;
+    try {
+      data = await api(`/api/jobs?${q}`);
+    } finally {
+      if (seq === request) pending = false;
+    }
+    if (routeAtStart !== routeVersion || seq !== request) return;
+    cursor = data.revision;
+    data.jobs.forEach((job) => jobCache.set(job.id, job));
+    if (data.ids.some((id) => !jobCache.has(id))) {
+      cursor = 0;
+      return load(true);
+    }
+    const activeIds = new Set(data.ids);
+    for (const id of jobCache.keys()) if (!activeIds.has(id)) jobCache.delete(id);
     META.paused = data.paused;
     renderWorker();
     renderSidebar(data);
@@ -58,16 +85,36 @@ async function pageDashboard() {
       for (const [kk, v] of Object.entries(c)) if (kk in totals) totals[kk] += v;
     }
     const K = [["running", "Rodando", "loader"], ["queued", "Na fila", "clock"], ["waiting_approval", "Para aprovar", "eye"], ["done", "Prontos", "check"], ["failed", "Com falha", "alert"]];
-    $("#kpis").innerHTML = K.map(([kk, l, ic]) => `<div class="card kpi ${kk}"><div class="top">${l}<span class="ic">${icon(ic, "sm" + (kk === "running" && totals.running ? " spin" : ""))}</span></div><b>${totals[kk]}</b></div>`).join("");
+    updateMarkup($("#kpis"), K.map(([kk, l, ic]) => `<div class="card kpi ${kk}"><div class="top">${l}<span class="ic">${icon(ic, "sm" + (kk === "running" && totals.running ? " spin" : ""))}</span></div><b>${totals[kk]}</b></div>`).join(""));
 
-    const jobs = data.jobs;
-    if (!jobs.length) {
-      $("#jobs").innerHTML = `<div class="empty-state"><div class="ic">${icon("inbox", "lg")}</div><h3>Nada por aqui ainda</h3>
+    const list = $("#jobs");
+    for (const [id, row] of rows) {
+      if (!activeIds.has(id)) {
+        row.remove();
+        rows.delete(id);
+      }
+    }
+    if (!data.ids.length) {
+      if (!$("#emptyNew", list)) list.innerHTML = `<div class="empty-state"><div class="ic">${icon("inbox", "lg")}</div><h3>Nada por aqui ainda</h3>
         <p>Crie um short, um vídeo longo ou mande um vídeo para virar cortes.</p><button class="btn primary" id="emptyNew" style="margin-top:8px">${icon("plus")}Criar</button></div>`;
       $("#emptyNew").onclick = () => openNewDialog(f, k === "long" ? "long" : k ? "cortes" : "short");
       return;
     }
-    $("#jobs").innerHTML = jobs.map((j) => {
+    if (!rows.size) list.replaceChildren();
+    let next = list.firstElementChild;
+    for (const id of data.ids) {
+      const j = jobCache.get(id);
+      if (!j) continue;
+      let row = rows.get(id);
+      if (!row) {
+        row = document.createElement("a");
+        row.className = "trow";
+        row.href = `#job/${id}`;
+        rows.set(id, row);
+      }
+      if (row !== next) list.insertBefore(row, next);
+      next = row.nextElementSibling;
+      if (containsActiveEdit(row)) continue;
       const script = j.data.script || {};
       const img = j.data.cover?.image || j.data.images?.[0];
       const st = j.stage ? j.stages[j.stage] : null;
@@ -77,16 +124,14 @@ async function pageDashboard() {
       if (j.kind === "corte") subText = `${Math.round(j.data.clip.end - j.data.clip.start)}s · nota ${j.data.clip.score ?? "—"} · de "${j.data.source_title || "fonte"}"`;
       const sub = j.error ? `<div class="sub err ellipsis">${esc(j.error)}</div>` : `<div class="sub ellipsis">${esc(subText)}</div>`;
       const wide = j.kind === "long" || j.kind === "fonte";
-      return `<a class="trow" href="#job/${j.id}">
-        <div class="lead"><div class="thumb ${wide ? "wide" : ""}" style="${img ? `background-image:url('${fileUrl(j, relPath(j, img))}')` : ""}">${img ? "" : icon(j.kind === "fonte" ? "scissors" : "film", "sm")}</div>
+      updateMarkup(row, `<div class="lead"><div class="thumb ${wide ? "wide" : ""}" style="${img ? `background-image:url('${fileUrl(j, relPath(j, img))}')` : ""}">${img ? "" : icon(j.kind === "fonte" ? "scissors" : "film", "sm")}</div>
           <div style="min-width:0"><div class="title ellipsis">${kindTag(j.kind)}${esc(script.title || j.data.source?.title || j.topic || "Novo")}</div>${sub}</div></div>
         <div class="c-chan">${chanChip(j.channel)}</div>
         <div>${badge(j.status)}</div>
         <div class="c-steps">${segs(j)}<div class="stage-now ellipsis">${esc(now)}</div></div>
-        <div class="when">${ago(j.created_at)}</div>
-      </a>`;
-    }).join("");
+        <div class="when">${ago(j.created_at)}</div>`);
+    }
   }
   await load().catch((e) => toast(e.message, true));
-  timer = setInterval(() => load().catch(() => {}), 2000);
+  if (routeAtStart === routeVersion) timer = setInterval(() => load().catch(() => {}), 2500);
 }

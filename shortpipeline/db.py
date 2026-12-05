@@ -108,15 +108,40 @@ def get_job(job_id: str) -> dict | None:
     return _row(_conn().execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone())
 
 
-def list_jobs(channel: str | None = None, limit: int = 100, kind: str | None = None) -> list[dict]:
+def _job_filter(channel: str | None, kind: str | None) -> tuple[str, list]:
     where, args = [], []
     if channel:
-        where.append("channel=?"); args.append(channel)
+        where.append("channel=?")
+        args.append(channel)
     if kind:
         kinds = kind.split(",")
-        where.append(f"kind IN ({','.join('?' * len(kinds))})"); args += kinds
-    sql = "SELECT * FROM jobs" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY created_at DESC LIMIT ?"
+        where.append(f"kind IN ({','.join('?' * len(kinds))})")
+        args.extend(kinds)
+    return (" WHERE " + " AND ".join(where) if where else ""), args
+
+
+def list_jobs(channel: str | None = None, limit: int = 100, kind: str | None = None) -> list[dict]:
+    where, args = _job_filter(channel, kind)
+    sql = f"SELECT * FROM jobs{where} ORDER BY created_at DESC, id DESC LIMIT ?"
     return [_row(r) for r in _conn().execute(sql, (*args, limit)).fetchall()]
+
+
+def job_updates(channel: str | None, limit: int, kind: str | None, since: float) -> tuple[list, list, float]:
+    where, args = _job_filter(channel, kind)
+    scope = f"SELECT id, updated_at FROM jobs{where} ORDER BY created_at DESC, id DESC LIMIT ?"
+    conn = _conn()
+    conn.execute("BEGIN")
+    try:
+        versions = conn.execute(scope, (*args, limit)).fetchall()
+        if any(row["updated_at"] > since for row in versions):
+            changed = conn.execute(f"SELECT * FROM jobs WHERE id IN (SELECT id FROM ({scope}) WHERE updated_at > ?)",
+                                   (*args, limit, since)).fetchall()
+        else:
+            changed = []
+    finally:
+        conn.rollback()
+    return ([_row(row) for row in changed], [row["id"] for row in versions],
+            max((row["updated_at"] for row in versions), default=0))
 
 
 def jobs_with_status(*statuses: str) -> list[dict]:
