@@ -15,12 +15,13 @@ async function renderQualityReview(body, job, reload) {
     ${scene ? `<b>Cena ${esc(scene)}</b> · ` : ""}${source ? `<span class="muted">${esc(source)}</span> · ` : ""}
     ${esc(problem)}${fix ? `<br><strong>Correção sugerida</strong> · ${esc(fix)}` : ""}</li>`).join("");
   body.innerHTML = `<p class="quality-score"><strong>${esc(note)}</strong></p>
+    ${review.editable ? '<p class="small muted shortcut-hint">Nas cenas, J / K navega, A aceita e R refaz.</p>' : ""}
     ${review.unmatched.length ? `<ul class="quality-issues">${issues(review.unmatched)}</ul>` : ""}
     ${review.scenes.length ? `<div class="quality-sheet">${review.scenes.map((scene) => {
       const number = scene.index + 1;
       const state = { accepted: "Aceita", pending: "Refação pendente", redone: "Prévia refeita" }[scene.state];
       const instruction = scene.instruction ?? scene.issues.find((item) => item.fix)?.fix ?? "";
-      return `<article class="quality-scene card" data-scene="${scene.index}" tabindex="-1">
+      return `<article class="quality-scene card" data-scene="${scene.index}" tabindex="0">
         <div class="row wrap"><h3 class="grow">Cena ${number}</h3>${state ? `<span class="tag">${state}</span>` : ""}</div>
         <div class="quality-frames">${scene.frames.length ? scene.frames.map((url, i) =>
           `<img src="${esc(url)}" loading="lazy" alt="Cena ${number}, quadro ${i + 1}">`).join("")
@@ -28,8 +29,8 @@ async function renderQualityReview(body, job, reload) {
         ${scene.issues.length ? `<ul class="quality-issues">${issues(scene.issues)}</ul>` : '<p class="muted small">Sem problemas registrados.</p>'}
         ${scene.fixed ? '<p class="small">A IA já aplicou uma correção nesta cena.</p>' : ""}
         ${review.editable ? `<div class="row wrap quality-actions">
-          <button type="button" class="btn sm" data-quality-action="accept" ${scene.state === "accepted" ? "disabled" : ""}>${icon("check", "sm")}Aceitar</button>
-          <button type="button" class="btn sm" data-quality-action="redo">${icon("refresh", "sm")}Refazer só esta cena</button>
+          <button type="button" class="btn sm" data-quality-action="accept" aria-keyshortcuts="A" ${scene.state === "accepted" ? "disabled" : ""}>${icon("check", "sm")}Aceitar</button>
+          <button type="button" class="btn sm" data-quality-action="redo" aria-keyshortcuts="R">${icon("refresh", "sm")}Refazer só esta cena</button>
         </div><details><summary>Editar instrução</summary>
           <form class="stack"><label class="field"><span>Instrução de direção</span>
           <textarea maxlength="2000" name="instruction">${esc(instruction)}</textarea></label>

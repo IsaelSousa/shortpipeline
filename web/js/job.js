@@ -6,7 +6,7 @@ const emptyTab = (ic, msg) => `<div class="empty-state"><div class="ic">${icon(i
 const fmtTime = (t) => { t = Math.max(0, Math.round(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 const fmtTimeMs = (t) => { t = Math.max(0, t || 0); const m = Math.floor(t / 60); const s = Math.floor(t % 60); const ms = Math.floor((t % 1) * 10); return `${m}:${String(s).padStart(2, "0")}.${ms}`; };
 
-async function pageJob(id) {
+async function pageJob(id, action) {
   const app = $("#app");
   app.innerHTML = `<div class="skeleton" style="height:28px;width:320px;margin-bottom:24px"></div><div class="card skeleton" style="height:120px"></div>`;
   let job = null, children = [], parent = null;
@@ -159,10 +159,10 @@ async function pageJob(id) {
           <h1>${esc(title)}</h1>
           <div class="meta">${kindTag(kind)}${chanChip(job.channel)}${badge(job.status)}<span class="faint small">Criado ${ago(job.created_at)}</span><span class="faint mono">${job.id}</span></div>
         </div>
-        <div class="row detail-actions">
+        <div class="row detail-actions" role="group" aria-label="Ações do vídeo">
           <select id="retryFrom" style="width:auto" title="Refazer a partir de">${order.map((s) => `<option value="${s}" ${s === firstPending ? "selected" : ""}>A partir de: ${META.stage_labels[s]}</option>`).join("")}</select>
           ${job.status === "interrupted" && job.stage !== "upload" ? `<button class="btn primary" id="resumeJob">${icon("play")}Retomar</button>` : ""}
-          <button class="btn" id="retry">${icon("refresh")}Refazer</button>
+          <button class="btn" id="retry" aria-keyshortcuts="R">${icon("refresh")}Refazer</button>
           ${["running", "queued"].includes(job.status) ? `<button class="btn" id="cancel">${icon("x")}Cancelar</button>` : ""}
           <button class="btn danger icon" id="del" title="Excluir">${icon("trash")}</button>
         </div>
@@ -176,7 +176,7 @@ async function pageJob(id) {
           ${job.stages.qualidade.detail ? `<p class="small muted">${esc(job.stages.qualidade.detail)}</p>` : ""}` : ""}
         <div class="row wrap" style="gap:8px">
           ${tabs.some(([key]) => key === stageReviewTab) ? '<button class="btn" id="viewStageReview">Ver resultado</button>' : ""}
-          <button class="btn primary" id="approveStage">Aprovar e continuar</button>
+          <button class="btn primary" id="approveStage" aria-keyshortcuts="A">Aprovar e continuar</button>
         </div></section>`
         : job.status === "waiting_approval" ? (job.stage === "ideia" ? ideaApprovalCard(job) : job.stage === "selecao" ? clipApprovalCard(job) : job.stage === "render" ? renderApproveCard(job) : approveCard(script, ch)) : ""}</div>
 
@@ -675,7 +675,10 @@ async function pageJob(id) {
     app.innerHTML = `<div class="card empty-state"><div class="ic">${icon("alert", "lg")}</div><h3>Não encontrado</h3><p>${esc(e.message)}</p><a class="btn" href="#painel">${icon("back")}Voltar ao pipeline</a></div>`;
     return;
   }
-  if (routeAtStart === routeVersion) timer = setInterval(() => load().catch(() => {}), 2500);
+  if (routeAtStart === routeVersion) {
+    if (action === "refazer") $("#retry")?.click();
+    timer = setInterval(() => load().catch(() => {}), 2500);
+  }
 }
 
 function critiqueView(cq) {

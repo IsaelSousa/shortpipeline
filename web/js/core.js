@@ -47,6 +47,7 @@ async function api(path, opts = {}) {
 function toast(msg, err = false) {
   const d = document.createElement("div");
   d.className = "toast" + (err ? " err" : "");
+  d.setAttribute("role", err ? "alert" : "status");
   d.innerHTML = `${icon(err ? "alert" : "check")}<span>${esc(msg)}</span>`;
   $("#toast").appendChild(d);
   setTimeout(() => d.remove(), err ? 7000 : 3200);
@@ -136,15 +137,18 @@ function route() {
   clearInterval(timer);
   routeVersion += 1;
   stopTimelineAudio?.();
-  const [page, arg] = (location.hash.slice(1) || "painel").split("/");
+  const [page, arg, action] = (location.hash.slice(1) || "painel").split("/");
   const active = page === "job" ? "painel" : page;
   $$(".sidebar .nav-item").forEach((a) => {
     const href = a.getAttribute("href").slice(1);
-    a.classList.toggle("active", href === active || (page === "canais" && href === `canais/${arg || channelTab}`));
+    const current = href === active || (page === "canais" && href === `canais/${arg || channelTab}`);
+    a.classList.toggle("active", current);
+    if (current) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
   });
   $$("[data-nav=canais]").forEach((a) => a.classList.toggle("active", page === "canais"));
   window.scrollTo(0, 0);
-  if (page === "job") return pageJob(arg);
+  if (page === "job") return pageJob(arg, action);
   if (page === "aprovacoes") return pageApprovals();
   if (page === "canais") return pageChannels(arg);
   if (page === "analytics") return pageAnalytics(arg);

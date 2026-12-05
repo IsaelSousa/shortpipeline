@@ -15,11 +15,11 @@
   --border-strong: #34343c;
   --text: #f4f4f5;
   --text-2: #a1a1aa;
-  --text-3: #71717a;
+  --text-3: #888892;
   --accent: #7c6cff;
   --accent-hover: #8f82ff;
   --accent-soft: rgba(124, 108, 255, .12);
-  --accent-fg: #ffffff;
+  --accent-fg: #09090b;
   --ok: #34d399;   --ok-soft: rgba(52, 211, 153, .12);
   --run: #60a5fa;  --run-soft: rgba(96, 165, 250, .12);
   --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, .12);
@@ -42,14 +42,15 @@
   --border-strong: #d4d4dc;
   --text: #18181b;
   --text-2: #52525b;
-  --text-3: #8b8b94;
-  --accent: #5b4ff5;
+  --text-3: #62626c;
+  --accent: #4a3bd7;
+  --accent-fg: #ffffff;
   --accent-hover: #4c40e6;
   --accent-soft: rgba(91, 79, 245, .09);
-  --ok: #059669;   --ok-soft: rgba(5, 150, 105, .1);
+  --ok: #057152;   --ok-soft: rgba(5, 150, 105, .1);
   --run: #2563eb;  --run-soft: rgba(37, 99, 235, .09);
-  --warn: #d97706; --warn-soft: rgba(217, 119, 6, .1);
-  --err: #dc2626;  --err-soft: rgba(220, 38, 38, .08);
+  --warn: #955100; --warn-soft: rgba(217, 119, 6, .1);
+  --err: #b91c1c;  --err-soft: rgba(220, 38, 38, .08);
   --shadow: 0 1px 2px rgba(16, 16, 24, .06), 0 8px 24px rgba(16, 16, 24, .06);
   --log-bg: #fbfbfc;
   --series-1: #2a78d6;
@@ -803,4 +804,30 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14p
 #nProgress { width: 100%; accent-color: var(--accent); }
 @media (max-width: 560px) {
   .create-types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+#approvalRows { margin-top: 12px; }
+#approvalEmpty, .shortcut-hint { margin-top: 8px; }
+.approval-row h2 { overflow-wrap: anywhere; }
+.approval-row h2 a:hover { text-decoration: underline; }
+.approval-row label.row { min-height: 44px; }
+[data-approval-error] { color: var(--err); }
+.quality-actions button { min-height: 36px; }
+
+@media (max-width: 860px) {
+  .sidebar-foot { grid-column: 1 / -1; grid-row: 3; flex-wrap: wrap; margin: 0; }
+  .render-queue { flex: 1 1 150px; min-width: 0; }
+  .render-queue[open] { flex-basis: 100%; order: 1; }
+}
+@media (max-width: 560px) {
+  .approval-row { padding: 12px; gap: 10px; }
+  .approval-row h2 { flex-basis: 100%; }
+  .approval-row .btn, .quality-actions .btn { flex: 1 1 auto; }
+  .quality-actions .btn { min-height: 44px; }
+  .quality-scene details summary, .approval-row details summary { display: list-item; padding-block: 8px; }
+  .shortcut-hint { display: none; }
 }
