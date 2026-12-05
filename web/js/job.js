@@ -76,7 +76,6 @@ async function pageJob(id) {
   function render() {
     const d = job.data, script = d.script || {}, ch = CFG.channels[job.channel] || {};
     const kind = job.kind;
-    const order = stagesOf(job);
     const isLong = kind === "long", isFonte = kind === "fonte", isCorte = kind === "corte";
     const wide = isLong || isFonte;
     const stageReview = job.status === "waiting_approval" && job.stages[job.stage]?.status === "review_pending";
@@ -87,7 +86,6 @@ async function pageJob(id) {
       : stageReview && job.stage === "recorte" && d.reframed ? "reframed.mp4"
       : (d.video ? "final.mp4" : kind === "animado" && d.preview ? "preview.mp4" : null);
     const video = videoPath ? fileUrl(job, videoPath) : null;
-    const firstPending = order.find((s) => job.stages[s].status !== "done") || order[0];
     const title = script.title || d.source?.title || job.topic || "Novo";
     const tabs = tabsFor(kind);
     if (!tab || !tabs.some(([k]) => k === tab)) {
@@ -167,7 +165,7 @@ async function pageJob(id) {
       await api(`/api/jobs/${id}/resume`, { method: "POST" });
       await load(true);
     }, "Processamento retomado");
-    $("#retry").onclick = () => act(async () => { await api(`/api/jobs/${id}/retry`, { method: "POST", body: { from_stage: $("#retryFrom").value } }); load(true); }, "Refazendo a partir da etapa escolhida");
+    $("#retry").onclick = () => openRetryDialog(job, () => load(true));
     $("#cancel") && ($("#cancel").onclick = () => act(async () => { await api(`/api/jobs/${id}/cancel`, { method: "POST" }); load(true); }, "Cancelado"));
     $("#del").onclick = () => confirm(`Excluir este ${what} e todos os arquivos?`) && act(async () => { await api(`/api/jobs/${id}`, { method: "DELETE" }); location.hash = parent ? `#job/${parent.id}` : "#painel"; }, "Excluído");
     $("#pubDraft") && ($("#pubDraft").onclick = () => act(async () => { await api(`/api/jobs/${id}/publish`, { method: "POST", body: { draft: true } }); load(true); }, "Enviando como rascunho"));

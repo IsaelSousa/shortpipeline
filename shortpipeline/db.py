@@ -168,17 +168,19 @@ def set_stage(job_id: str, stage: str, **info) -> dict:
     return update_job(job_id, stages={stage: info})
 
 
-def reset_from(job_id: str, stage: str) -> dict:
+def reset_from(job_id: str, stage: str, *, data: dict | None = None, **fields) -> dict:
     """Marca a etapa e todas as seguintes como pendentes e põe o job de volta na fila."""
     job = get_job(job_id)
     order = config.stages_for(job["kind"])
     idx = order.index(stage)
     stages = {s: {"status": "pending", "error": None, "started": None, "ended": None, "detail": None}
               for s in order[idx:]}
-    data = {"explicit_upload": False} if "upload" in order and idx < order.index("upload") else {}
+    updates = {**(data or {}), "error_details": None}
+    if "upload" in order and idx < order.index("upload"):
+        updates["explicit_upload"] = False
     if "render" in order and idx <= order.index("render"):
-        data["approved_render"] = False
-    return update_job(job_id, stages=stages, status="queued", stage=None, error=None, data={**data, "error_details": None})
+        updates["approved_render"] = False
+    return update_job(job_id, stages=stages, status="queued", stage=None, error=None, data=updates, **fields)
 
 
 def delete_job(job_id: str) -> None:

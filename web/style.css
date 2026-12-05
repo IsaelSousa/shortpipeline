@@ -775,3 +775,8 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14p
 .job-error { margin-top: 16px; overflow-wrap: anywhere; }
 .job-error > div { min-width: 0; }
 .job-error pre { font-size: 12px; white-space: pre-wrap; max-height: 240px; overflow: auto; }
+
+.retry-form { padding: 18px; max-height: 85dvh; overflow: auto; }
+.retry-option { display: flex; gap: 10px; align-items: flex-start; padding: 10px; cursor: pointer; }
+.retry-option span span { display: block; }
+.retry-form details .stack { margin-top: 8px; }

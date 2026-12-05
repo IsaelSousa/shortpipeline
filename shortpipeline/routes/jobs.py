@@ -17,6 +17,7 @@ from .. import approvals, config, db, upload
 from ..providers import ProviderError
 from ..worker import worker
 from .common import _job_or_404, _public
+from .retry import guided_retry
 
 router = APIRouter()
 
@@ -289,6 +290,15 @@ async def resume_job(job_id: str):
 async def retry(job_id: str, body: dict = Body(default={})):
     job = _job_or_404(job_id)
     stage = body.get("from_stage")
+    if "recipe" in body:
+        if type(body["recipe"]) is not str:
+            raise HTTPException(400, "Ação inválida")
+        if job_id in worker.running:
+            raise HTTPException(409, "A etapa ainda está encerrando")
+        stage = guided_retry(job, body["recipe"], stage)
+        db.log(job_id, f"Refazendo a partir de: {config.STAGE_LABELS[stage]}")
+        worker.wake()
+        return {"ok": True}
     order = config.stages_for(job["kind"])
     if not stage:  # primeira etapa que não terminou
         stage = next((s for s in order if job["stages"][s].get("status") != "done"), order[0])
