@@ -794,3 +794,13 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14p
 .render-queue-item { margin-top: 8px; }
 .render-queue-item a { display: block; }
 [data-render-jobs] { max-height: 220px; overflow: auto; }
+
+.create-types { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.create-types button { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 72px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; }
+.create-types button.active { border-color: var(--accent); background: var(--accent-soft); }
+#trendsDrawer { max-height: 140px; overflow-y: auto; background: var(--surface-2); padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+#trendsDrawer button { color: var(--text); font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+#nProgress { width: 100%; accent-color: var(--accent); }
+@media (max-width: 560px) {
+  .create-types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
