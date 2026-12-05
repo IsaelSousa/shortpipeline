@@ -128,6 +128,18 @@ def ground_shadow(width):
             ellipse("#00000026", (-w * 0.6, 6, w * 0.6, 14))]
 
 
+def _pajama_stars(points):
+    """Tiny four-point stars for pajama fabric."""
+    stars = []
+    for cx, cy in points:
+        stars.append(
+            contour("#fffdf7d8", (cx, cy - 4.2), (cx + 1.3, cy - 1.3), (cx + 4.2, cy),
+                    (cx + 1.3, cy + 1.3), (cx, cy + 4.2), (cx - 1.3, cy + 1.3),
+                    (cx - 4.2, cy), (cx - 1.3, cy - 1.3))
+        )
+    return stars
+
+
 def legs(width, length, outfit, pants, skin, accent, hip_spread=0.44, view="front"):
     """Standing legs: straight columns from hip to ankle, ankles directly under the hips."""
     art = []
@@ -155,7 +167,62 @@ def legs(width, length, outfit, pants, skin, accent, hip_spread=0.44, view="fron
               if view == "back"
               else [contour("#ffffff34", (hip - top + 6, -length * 0.57),
                             (hip - ankle + 5, -23), weight=2.3)]),
+            *(_pajama_stars([(hip, -length * 0.72), (hip + side * 2, -length * 0.36)])
+              if outfit == "pajamas" else ()),
             *shoe(side, accent, hip, -10, view=view),
+        ])
+    return art
+
+
+def seated_legs(width, length, outfit, pants, skin, accent, hip_spread=0.44, view="front"):
+    """Seated legs in front/3-4/back: foreshortened thighs resting forward on seat, vertical shins to floor."""
+    art = []
+    leg_color = skin if outfit == "dress" else pants
+    seat_y = -length * 0.58
+    knee_y = seat_y + length * 0.14
+    if view == "three_quarter":
+        hips = ((-1, -width * hip_spread * 0.72), (1, width * hip_spread * 0.72))
+        kx_off = 18.0
+        top = 12 + width * 0.11
+        ankle = 10 + width * 0.08
+    elif view == "back":
+        hips = ((-1, -width * hip_spread), (1, width * hip_spread))
+        kx_off = 0.0
+        top = 12 + width * 0.12
+        ankle = 10 + width * 0.09
+    else:
+        hips = ((-1, -width * hip_spread), (1, width * hip_spread))
+        kx_off = 0.0
+        top = 12 + width * 0.12
+        ankle = 10 + width * 0.09
+
+    for side, hip in hips:
+        knee_x = hip + kx_off + (side * 2.5 if view != "three_quarter" else 0.0)
+        foot_x = knee_x
+        if view == "back":
+            art.extend([
+                contour(INK, (hip - top, seat_y - 11), (hip + top, seat_y - 11),
+                        (foot_x + ankle, -16), (foot_x - ankle, -16)),
+                contour(leg_color, (hip - top + 3, seat_y - 10), (hip + top - 3, seat_y - 10),
+                        (foot_x + ankle - 3, -14), (foot_x - ankle + 3, -14)),
+                *shoe(side, accent, foot_x, -10, view=view),
+            ])
+            continue
+        # Foreshortened thigh from hip to knee cap
+        art.extend([
+            contour(INK, (hip - top, seat_y - 10), (hip + top, seat_y - 10),
+                    (knee_x + top + 1, knee_y + 7), (knee_x - top - 1, knee_y + 7)),
+            contour(leg_color, (hip - top + 3, seat_y - 8), (hip + top - 3, seat_y - 8),
+                    (knee_x + top - 2, knee_y + 4), (knee_x - top + 2, knee_y + 4)),
+            # Vertical shin from knee down to ankle
+            contour(INK, (knee_x - top + 1, knee_y - 2), (knee_x + top - 1, knee_y - 2),
+                    (foot_x + ankle, -16), (foot_x - ankle, -16)),
+            contour(leg_color, (knee_x - top + 4, knee_y - 1), (knee_x + top - 4, knee_y - 1),
+                    (foot_x + ankle - 3, -14), (foot_x - ankle + 3, -14)),
+            contour("#00000028", (knee_x - top + 4, knee_y + 3), (knee_x + top - 4, knee_y + 3), weight=2.0),
+            contour("#ffffff30", (knee_x - top + 6, knee_y + 6), (foot_x - ankle + 5, -22), weight=2.1),
+            *(_pajama_stars([(knee_x, (knee_y - 18) * 0.55)]) if outfit == "pajamas" else ()),
+            *shoe(side, accent, foot_x, -10, view=view),
         ])
     return art
 
@@ -199,6 +266,18 @@ def torso(width, height, outfit, clothes, skin, accent, neck=12, view="front"):
                 ellipse(INK, (-6, -15, 6, -5)),
                 ellipse(accent, (-4, -13, 4, -7)),
                 contour("#ffffff40", (-hem_w + 8, hem - 6), (-8, hem + 3, 17, hem + 2, hem_w - 7, hem - 6), weight=2),
+            ])
+        elif outfit == "clown":
+            art.extend([
+                contour(INK, (-26, -h - 2), (-14, -h + 12, 14, -h + 12, 26, -h - 2),
+                        (21, -h - 10, -21, -h - 10, -26, -h - 2)),
+                contour("#f2efe9", (-23, -h - 3), (-12, -h + 9, 12, -h + 9, 23, -h - 3),
+                        (18, -h - 9, -18, -h - 9, -23, -h - 3)),
+            ])
+        elif outfit == "pajamas":
+            art.extend([
+                contour(INK, (-16, -h - 2), (0, -h + 5), (16, -h - 2), weight=2.2),
+                *_pajama_stars([(-w * 0.35, -h * 0.65), (w * 0.32, -h * 0.45), (-w * 0.15, -h * 0.25)]),
             ])
         else:
             art.extend([
@@ -245,6 +324,45 @@ def torso(width, height, outfit, clothes, skin, accent, neck=12, view="front"):
             contour(accent, (-w * 0.78, -15), (shift, -8), (w * 0.78, -15), weight=4),
             ellipse(GOLD, (shift - 4, -14, shift + 4, -6)),
             contour("#ffffff52", (-hem_w + 8, hem - 6), (-8 * w_scale, hem + 3, 17 * w_scale, hem + 2, hem_w - 7, hem - 6), weight=2),
+        ])
+    elif outfit == "clown":
+        cx = shift * 1.4
+        ruff_w = 27 * w_scale
+        art.extend([
+            # Satin fold shadows + vertical placket
+            contour("#00000024", (cx, -h + 18), (cx, hem), weight=2.0),
+            # Pleated white clown neck ruffle
+            contour(INK, (-ruff_w + cx, -h + 6), (-14 * w_scale + cx, -h + 19), (cx, -h + 16),
+                    (14 * w_scale + cx, -h + 19), (ruff_w + cx, -h + 6),
+                    (16 * w_scale + cx, -h - 3), (-16 * w_scale + cx, -h - 3)),
+            contour("#f2efe9", (-ruff_w + 3 + cx, -h + 6), (-13 * w_scale + cx, -h + 16), (cx, -h + 13),
+                    (13 * w_scale + cx, -h + 16), (ruff_w - 3 + cx, -h + 6),
+                    (14 * w_scale + cx, -h - 1), (-14 * w_scale + cx, -h - 1)),
+            contour("#b8b2a6", (-9 * w_scale + cx, -h + 4), (-11 * w_scale + cx, -h + 13), weight=1.4),
+            contour("#b8b2a6", (9 * w_scale + cx, -h + 4), (11 * w_scale + cx, -h + 13), weight=1.4),
+            # Large red pom-pom buttons down the front
+            *[elem for by in (-h * 0.68, -h * 0.46, -h * 0.24)
+              for elem in (
+                  ellipse(INK, (cx + (6 if view == "profile" else 0) - 6.5, by - 6.5,
+                                cx + (6 if view == "profile" else 0) + 6.5, by + 6.5)),
+                  ellipse("#b8292f", (cx + (6 if view == "profile" else 0) - 4.5, by - 4.5,
+                                      cx + (6 if view == "profile" else 0) + 4.5, by + 4.5)),
+                  ellipse("#f2797e", (cx + (6 if view == "profile" else 0) - 2.5, by - 3.0,
+                                      cx + (6 if view == "profile" else 0) - 0.5, by - 1.0)),
+              )],
+        ])
+    elif outfit == "pajamas":
+        px = shift * 1.3
+        art.extend([
+            contour(INK, (-14 * w_scale + px, -h + 3), (px, -h + 17), (14 * w_scale + px, -h + 3), weight=2.2),
+            contour("#0000001e", (px, -h + 17), (px, hem), weight=1.5),
+            *_pajama_stars([
+                (-w * 0.45 + px, -h * 0.65),
+                (w * 0.42 + px, -h * 0.54),
+                (-w * 0.30 + px, -h * 0.32),
+                (w * 0.36 + px, -h * 0.24),
+            ]),
+            contour("#ffffff52", (-w * 0.70, hem - 2), (0, hem + 6, w * 0.4, hem + 1, w * 0.70, hem - 2), weight=2),
         ])
     else:
         tx = shift * 1.3
@@ -320,6 +438,32 @@ def picking_hand(skin, accent):
 
 
 def hair_back(style, w, hair, view="front"):
+    if style == "clown_tufts":
+        if view == "back":
+            return [
+                ellipse(INK, (-w - 13, -64, -w + 5, -38)),
+                ellipse(INK, (w - 5, -64, w + 13, -38)),
+                ellipse(hair, (-w - 10, -61, -w + 3, -41)),
+                ellipse(hair, (w - 3, -61, w + 10, -41)),
+                contour(INK, (-w + 2, -46), (0, -42), (w - 2, -46), weight=4.5),
+                contour(hair, (-w + 2, -46), (0, -42), (w - 2, -46), weight=2.4),
+            ]
+        if view == "profile":
+            return [
+                ellipse(INK, (-w * 0.96, -64, -w * 0.42, -38)),
+                ellipse(hair, (-w * 0.92, -61, -w * 0.46, -41)),
+            ]
+        if view == "three_quarter":
+            return [
+                ellipse(INK, (-w - 11, -64, -w + 3, -40)),
+                ellipse(hair, (-w - 8, -61, -w + 1, -43)),
+            ]
+        return [
+            ellipse(INK, (-w - 12, -64, -w + 3, -40)),
+            ellipse(INK, (w - 3, -64, w + 12, -40)),
+            ellipse(hair, (-w - 9, -61, -w + 1, -43)),
+            ellipse(hair, (w - 1, -61, w + 9, -43)),
+        ]
     if view == "back":
         if style == "ponytail":
             return [
@@ -408,6 +552,17 @@ def _profile_head(style, face, skin, hair, eyes, lip, accessories, body, *, sepa
                            (w * 0.42, -15, w * 0.16, -16, w * 0.10, -23)))
     elif body == "masculine":
         art.append(contour("#2a1b2a2a", (-16, -12), (2, 2, w * 0.40, 5, w * 0.60, -4), weight=2.8))
+    if "clown_makeup" in accessories:
+        ex_m = w * 0.44
+        # Subtle paint cracks & dark eye-triangle accent + faded red nose on profile
+        art.extend([
+            contour("#3b354550", (-4, -64), (8, -56), (4, -48), weight=1.2),
+            contour("#2d3142d0", (ex_m - 2, -45), (ex_m + 3, -53), (ex_m + 6, -45)),
+            contour("#2d3142d0", (ex_m - 2, -26), (ex_m + 3, -18), (ex_m + 6, -26)),
+            ellipse(INK, (w * 0.78, -36, w * 1.03, -21)),
+            ellipse("#b82c2c", (w * 0.80, -34, w * 1.00, -23)),
+            ellipse("#e87575", (w * 0.86, -32, w * 0.93, -27)),
+        ])
     hair_front_art = front_hair(style, w, hair, view="profile")
     earrings_art = (
         [contour(GOLD, (-12, -14), (-18, -4, -13, 6, -6, 2), (-5, -6, -9, -11, -12, -14), weight=2.8)]
@@ -610,6 +765,22 @@ def head(style, face, skin, hair, eyes, lip, accessories, body="neutral", view="
         # Defined jaw: a soft shadow along the jaw line and under the lower lip.
         art.append(contour("#2a1b2a2a", (-w+4,-26), (-w+6,-10,-chin-2,0,shift,3), (chin+2,0,w-6,-10,w-4,-26), weight=3.2))
         art.append(contour("#2a1b2a30", (-5 + shift, -3), (shift, -1, 5 + shift, -3, 5 + shift, -3), weight=2.2))
+    if "clown_makeup" in accessories:
+        c_eyes = (-w * 0.40 + shift, w * 0.44 + shift * 0.72) if view == "three_quarter" else (-w * 0.47, w * 0.47)
+        for idx_c, cx_eye in enumerate(c_eyes):
+            rx_c = 0.78 if (view == "three_quarter" and idx_c == 1) else 1.0
+            art.extend([
+                contour("#2d3142d8", (cx_eye - 4 * rx_c, -43), (cx_eye, -53), (cx_eye + 4 * rx_c, -43)),
+                contour("#2d3142d8", (cx_eye - 4 * rx_c, -26), (cx_eye, -16), (cx_eye + 4 * rx_c, -26)),
+            ])
+        # Subtle paint crack lines on cheek/forehead and painted cheek spots
+        art.extend([
+            contour("#3b35454a", (-w * 0.55 + shift, -60), (-w * 0.35 + shift, -52), (-w * 0.40 + shift, -45), weight=1.1),
+            contour("#3b35454a", (w * 0.40 + shift * 0.5, -20), (w * 0.48 + shift * 0.5, -10), weight=1.1),
+            ellipse(INK, (shift - 8.5, -31.5, shift + 8.5, -15.5)),
+            ellipse("#b82c2c", (shift - 6.8, -29.8, shift + 6.8, -17.2)),
+            ellipse("#e87575", (shift - 3.5, -27.8, shift + 0.5, -23.8)),
+        ])
     hair_front_art = front_hair(style, w, hair, view=view)
     earrings_art = []
     if "earrings" in accessories:
@@ -653,6 +824,12 @@ def head(style, face, skin, hair, eyes, lip, accessories, body="neutral", view="
         contour("#422639", (-9 + shift, -12), (-2 + shift, -11, 3 + shift, -10, 9 + shift, -13), weight=1.35),
         contour("#f9d1bc64", (-4 + shift, -8), (1 + shift, -7, 4 + shift, -8, 5 + shift, -8), weight=1.05),
     ]
+    if "clown_makeup" in accessories:
+        smile = [
+            contour("#b82c2cd8", (-16 + shift, -15), (-8 + shift, -9, 8 + shift, -9, 16 + shift, -15),
+                    (12 + shift, -2, -12 + shift, -2, -16 + shift, -15)),
+            contour("#422639", (-13 + shift, -12), (-4 + shift, -8, 4 + shift, -8, 13 + shift, -12), weight=1.4),
+        ]
     speaking = [
         contour(lip, (-14, 0), (-7, -10, 7, -10, 14, -1), (10, 12, -10, 12, -14, 0)),
         contour("#462237", (-11, 0), (-4, -7, 6, -7, 11, 0), (6, 8, -7, 8, -11, 0)),
@@ -828,6 +1005,31 @@ def extra_expressions(width, hair, iris, body="neutral", view="front"):
 def front_hair(style, w, color, view="front"):
     if style == "bald":
         return []
+    if style == "clown_tufts":
+        if view == "profile":
+            return [
+                ellipse(INK, (-w * 0.90, -72, -w * 0.48, -48)),
+                ellipse(color, (-w * 0.86, -69, -w * 0.52, -51)),
+                ellipse(INK, (-w * 0.74, -56, -w * 0.34, -36)),
+                ellipse(color, (-w * 0.70, -53, -w * 0.38, -39)),
+            ]
+        if view == "three_quarter":
+            return [
+                ellipse(INK, (-w - 11, -72, -w + 5, -48)),
+                ellipse(color, (-w - 8, -69, -w + 2, -51)),
+                ellipse(INK, (w - 4, -70, w + 9, -50)),
+                ellipse(color, (w - 2, -67, w + 6, -53)),
+            ]
+        return [
+            ellipse(INK, (-w - 12, -72, -w + 4, -48)),
+            ellipse(INK, (w - 4, -72, w + 12, -48)),
+            ellipse(color, (-w - 9, -69, -w + 1, -51)),
+            ellipse(color, (w - 1, -69, w + 9, -51)),
+            ellipse(INK, (-w - 10, -54, -w + 2, -36)),
+            ellipse(INK, (w - 2, -54, w + 10, -36)),
+            ellipse(color, (-w - 7, -51, -w, -39)),
+            ellipse(color, (w, -51, w + 7, -39)),
+        ]
     if view == "profile":
         if style == "curly":
             return [ellipse(color, (-w * 0.90 + i * 13, -84 - (i % 2) * 6, -w * 0.90 + 18 + i * 13, -54 - (i % 2) * 6))
@@ -905,6 +1107,15 @@ def aviators(w, view="front"):
             contour(GOLD, start, *lens, weight=2.0),
         ])
     return art
+
+
+def sweat_drop():
+    """Glossy teardrop sweat bead centered at (0, 0) for animated facial trickle."""
+    return [
+        contour(INK, (0, -7.5), (4.5, -1.0, 5.2, 4.5, 0, 6.2), (-5.2, 4.5, -4.5, -1.0, 0, -7.5)),
+        contour("#8bd8fa", (0, -5.2), (3.1, -0.5, 3.6, 3.3, 0, 4.4), (-3.6, 3.3, -3.1, -0.5, 0, -5.2)),
+        ellipse("#f0fbff", (-1.6, -1.0, 0.5, 2.2)),
+    ]
 
 
 def guitar(view="front"):

@@ -180,7 +180,7 @@ def resolve_character_gaze_target_at(
     if target_id is None:
         is_walking = any(m.inicio - 1e-6 <= t <= m.fim + 1e-6 for m in char_spec.movimentos)
         is_speaking = _action_active_at(char_spec, "falar", t)
-        if not is_walking and not is_speaking:
+        if not is_walking and not is_speaking and not char_spec.estatico:
             for other in scene_spec.personagens:
                 if other.id != char_spec.id and _action_active_at(other, "falar", t):
                     target_id = other.id
@@ -198,6 +198,10 @@ def resolve_character_gaze_target_at(
                 other.posicao, [(m.inicio, m.fim, m.destino) for m in other.movimentos], t
             )
             oh = float(other.style.get("height", 1.0))
+            if other.pose == "deitado":
+                return ((opos[0] - 0.35 * oh, opos[1], opos[2] + 0.18 * oh), True, is_explicit)
+            if other.pose == "sentado":
+                return ((opos[0], opos[1], opos[2] + 1.15 * oh), True, is_explicit)
             return ((opos[0], opos[1], opos[2] + 1.55 * oh), True, is_explicit)
 
     for prop in scene_spec.objetos:
@@ -613,6 +617,10 @@ def _foot_anchors(ch: Any, t: float, root_state: dict[str, float]) -> dict[str, 
             return {key: track.at(moment) for key, track in ch.tracks.items()}
 
         foot_joints = ch.walking_joints(t, walk, root_state, sample_root)
+    elif ch.stance == "deitado":
+        foot_joints = ch.lying_legs(joints["torso"])
+    elif ch.stance == "sentado" and ch.view == "profile":
+        foot_joints = ch.seated_profile_legs(joints["torso"])
     elif ch.actions.get("shield"):
         foot_joints = ch.braced_legs(joints["torso"])
     else:
@@ -684,8 +692,11 @@ def build_engine25d_scene_dict(
         "y": char_y_px,
         "scale": char_scale,
         "pose": char_spec.pose,
+        "still": char_spec.estatico,
         "style": {**char_spec.style, "ground_shadow": False, "view": view},
     }
+    if char_spec.estatico:
+        char_layer["secondary_motion"] = False
     if extra_tracks:
         char_layer.update(extra_tracks)
 
@@ -733,7 +744,8 @@ def export_character_sequence(
         old.unlink()
 
     height_factor = float(char_spec.style.get("height", 1.0))
-    unit_w = BASE_CANVAS_UNITS_W * max(1.0, height_factor)
+    base_canvas_w = 440.0 if char_spec.pose == "deitado" else BASE_CANVAS_UNITS_W
+    unit_w = base_canvas_w * max(1.0, height_factor)
     unit_h = BASE_CANVAS_UNITS_H * height_factor
 
     canvas_h = compute_character_export_height(

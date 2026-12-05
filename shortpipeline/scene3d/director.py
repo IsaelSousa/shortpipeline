@@ -59,7 +59,7 @@ def format_valid_options() -> str:
             f"- hair: {', '.join(STYLE_OPTIONS['hair'])}",
             f"- outfit: {', '.join(STYLE_OPTIONS['outfit'])}",
             f"- accessories: {', '.join(a for a in ACCESSORIES if a != 'guitar')}",
-            "- pose: idle, guard",
+            "- pose: idle, guard, sentado, deitado (estatico: true congela respiração e piscar)",
             f"- acoes: {', '.join(sorted(ACTION_DURATIONS))}",
             f"- camera.movimento: {', '.join(sorted(CAMERA_MOVEMENTS))}",
             f"- objetos.modelo (procedural): {', '.join(PROCEDURAL_MODELS)}",

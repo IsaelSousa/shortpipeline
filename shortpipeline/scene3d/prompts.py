@@ -30,8 +30,8 @@ REGRAS DE DIREÇÃO E SCHEMA (responda SOMENTE com JSON válido):
         "build": "slim|regular|broad",
         "height": 0.95,
         "face": "oval|round|square",
-        "hair": "short|bob|long|spiky|curly|ponytail|bun|bald",
-        "outfit": "jacket|dress|tee|plate_armor|robe|ranger",
+        "hair": "short|bob|long|spiky|curly|ponytail|bun|bald|clown_tufts",
+        "outfit": "jacket|dress|tee|plate_armor|robe|ranger|clown|pajamas",
         "accessories": [],
         "colors": {{"skin": "#hex", "hair": "#hex", "clothes": "#hex", "pants": "#hex", "accent": "#hex", "eyes": "#hex"}}
       }}
@@ -80,7 +80,8 @@ REGRAS DE DIREÇÃO E SCHEMA (responda SOMENTE com JSON válido):
 - Em planos médios ou closes, informe "alvo_personagem" na câmera para o foco (DOF) acompanhar automaticamente o rosto desse personagem.
 - Quando um personagem se deslocar ("movimentos": [{{"inicio": ..., "fim": ..., "marca": "outra_marca"}}]), inclua "acao": "andar" (ou "correr") no mesmo intervalo.
 - Quando a narração representar fala do personagem ou houver diálogo/apresentação em cena, inclua "acao": "falar" no intervalo correspondente (isso ativa o lip-sync pelo áudio).
-- Use ações e expressões ("acenar", "apontar", "maos_rosto", "mao_queixo", "encolher_ombros", "olhar_lado", "olhar_cima", "surpreso", "assustado", "triste", "bravo", "pensativo", "aliviado") sincronizadas com os tempos das palavras.
+- Use ações e expressões ("acenar", "apontar", "maos_rosto", "mao_queixo", "encolher_ombros", "olhar_lado", "olhar_cima", "suando", "surpreso", "assustado", "triste", "bravo", "pensativo", "aliviado") sincronizadas com os tempos das palavras.
+- Personagens suportam "pose": "idle" | "guard" | "sentado" | "deitado", "estatico": true (para estátuas/imóveis sem piscar) e janela "inicio"/"fim" em segundos.
 - Inclua "objetos" procedurais relevantes para a história (anexo "marca" com marca do set, ou anexo "mao" com "left_hand" / "right_hand")."""
 
 REPAIR_PROMPT = """O JSON Cena 3D abaixo falhou na validação do schema:

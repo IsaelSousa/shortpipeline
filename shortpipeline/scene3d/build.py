@@ -633,7 +633,10 @@ def create_character_billboard(
     cns.track_axis = "TRACK_NEGATIVE_Y"
     cns.lock_axis = "LOCK_Z"
 
-    create_contact_shadow(cid, char_cfg, frames_dir, frame_count, fps)
+    if char_cfg.get("pose") != "deitado":
+        shadow_obj = create_contact_shadow(cid, char_cfg, frames_dir, frame_count, fps)
+        apply_prop_window(shadow_obj, char_cfg.get("inicio"), char_cfg.get("fim"), fps, frame_count)
+    apply_prop_window(rig_obj, char_cfg.get("inicio"), char_cfg.get("fim"), fps, frame_count)
     return rig_obj, cns
 
 

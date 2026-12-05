@@ -145,6 +145,10 @@ def _build_blender_job(
                 "id": ch.id,
                 "posicao": list(ch.posicao),
                 "direcao": list(ch.direcao),
+                "pose": ch.pose,
+                "estatico": ch.estatico,
+                "inicio": ch.inicio,
+                "fim": ch.fim,
                 "height": float(ch.style.get("height", 1.0)),
                 "frames_dir": str(exported_dirs[ch.id]),
                 "movimentos": [

@@ -12,7 +12,10 @@ from engine25d.scene import SceneError, load_scene_data
 from .camera import CAMERA_MOVEMENTS
 from .sets import SetError, SetManifest, load_set_manifest, resolve_set_dir, validate_camera_point
 
-PROCEDURAL_MODELS = ("caneca", "lanterna", "livro", "caixa", "celular", "garrafa", "vaso")
+PROCEDURAL_MODELS = (
+    "caneca", "lanterna", "livro", "caixa", "celular", "garrafa", "vaso",
+    "bolsa", "lencol_dobrado", "cadeira", "chave",
+)
 HAND_ANCHORS = ("left_hand", "right_hand", "hand")
 CHARACTER_VIEWS = ("auto", "front", "three_quarter", "profile", "back")
 
@@ -75,6 +78,9 @@ class CharacterSpec:
     movimentos: tuple[CharacterMoveSpec, ...]
     view: str = "auto"
     olhar: tuple[CharacterGazeSpec, ...] = ()
+    estatico: bool = False
+    inicio: float | None = None
+    fim: float | None = None
 
 
 @dataclass(frozen=True)
@@ -263,6 +269,7 @@ def _validate_engine25d_character(char_spec: dict[str, Any], duracao: float, fps
         "y": 0,
         "scale": 1.0,
         "pose": char_spec["pose"],
+        "still": bool(char_spec.get("estatico", False)),
         "style": style,
     }
     events = []
@@ -338,8 +345,18 @@ def _parse_characters(
         style.pop("view", None)
 
         pose = p.get("pose", base_cast.get("pose", "idle"))
-        if not isinstance(pose, str) or pose not in ("idle", "guard"):
-            raise Scene3DError(f"{plabel}.pose inválida ('{pose}'). Use 'idle' ou 'guard'.")
+        if not isinstance(pose, str) or pose not in ("idle", "guard", "sentado", "deitado"):
+            raise Scene3DError(f"{plabel}.pose inválida ('{pose}'). Use 'idle', 'guard', 'sentado' ou 'deitado'.")
+
+        raw_estatico = p.get("estatico", base_cast.get("estatico", False))
+        if type(raw_estatico) is not bool:
+            raise Scene3DError(f"{plabel}.estatico deve ser booleano.")
+        estatico = raw_estatico
+
+        c_inicio = _num(p["inicio"], f"{plabel}.inicio", 0.0, duracao) if p.get("inicio") is not None else None
+        c_fim = _num(p["fim"], f"{plabel}.fim", 0.0, duracao) if p.get("fim") is not None else None
+        if c_inicio is not None and c_fim is not None and c_fim <= c_inicio:
+            raise Scene3DError(f"{plabel}.fim ({c_fim}) deve ser maior que inicio ({c_inicio}).")
 
         raw_actions = p.get("acoes", [])
         if not isinstance(raw_actions, list):
@@ -404,7 +421,7 @@ def _parse_characters(
                 olhar.append(CharacterGazeSpec(inicio=g_ini, fim=g_fim, alvo=g_alvo.strip()))
 
         _validate_engine25d_character(
-            {"id": cid, "pose": pose, "style": style, "acoes": raw_actions_dicts},
+            {"id": cid, "pose": pose, "estatico": estatico, "style": style, "acoes": raw_actions_dicts},
             duracao,
             fps,
             plabel,
@@ -422,6 +439,9 @@ def _parse_characters(
                 movimentos=tuple(movimentos),
                 view=view,
                 olhar=tuple(olhar),
+                estatico=estatico,
+                inicio=c_inicio,
+                fim=c_fim,
             )
         )
     return tuple(chars)

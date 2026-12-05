@@ -192,5 +192,110 @@ def build_prop(helpers: Any, prop_cfg: dict[str, Any]) -> bpy.types.Object:
             )
             _attach_part(leaf, root)
 
+    elif modelo == "bolsa":
+        strap_mat = helpers.make_toon_material(f"PropMat_{prop_id}_Alca", "#382112", "#54321C", "#73482B")
+        brass_mat = helpers.make_toon_material(f"PropMat_{prop_id}_Metal", "#8C6924", "#D4A344", "#F5CF76")
+        paper_mat = helpers.make_toon_material(f"PropMat_{prop_id}_Conta", "#BEB8AA", "#EDE8DA", "#FAF8F2")
+        ink_line_mat = helpers.make_toon_material(f"PropMat_{prop_id}_Linha", "#5E6673", "#858E9E", "#A9B2C2")
+        body = helpers.make_box(
+            f"{prop_id}_Corpo", (0.28, 0.11, 0.21), (0.0, 0.0, 0.105),
+            main_mat, bevel=0.016, outline_thickness=0.0055,
+        )
+        flap = helpers.make_box(
+            f"{prop_id}_Topo", (0.285, 0.085, 0.045), (0.0, -0.018, 0.195),
+            strap_mat, bevel=0.008, rotation=(math.radians(-18), 0.0, 0.0), outline_thickness=0.0045,
+        )
+        zipper = helpers.make_box(
+            f"{prop_id}_Ziper", (0.24, 0.018, 0.014), (0.0, 0.005, 0.212),
+            brass_mat, bevel=0.002, outline_thickness=0.003,
+        )
+        # Shoulder strap arching over the bag
+        for s_name, size, loc, rot in (
+            ("Alca_Esq", (0.024, 0.018, 0.19), (-0.115, 0.0, 0.26), (0.0, math.radians(12), 0.0)),
+            ("Alca_Dir", (0.024, 0.018, 0.19), (0.115, 0.0, 0.26), (0.0, math.radians(-12), 0.0)),
+            ("Alca_Topo", (0.20, 0.018, 0.022), (0.0, 0.0, 0.35), (0.0, 0.0, 0.0)),
+        ):
+            s_part = helpers.make_box(
+                f"{prop_id}_{s_name}", size, loc, strap_mat,
+                bevel=0.004, rotation=rot, outline_thickness=0.0035,
+            )
+            _attach_part(s_part, root)
+        # Folded utility bill peeking out of the open top
+        bill = helpers.make_box(
+            f"{prop_id}_Conta", (0.085, 0.010, 0.075), (-0.045, 0.002, 0.238),
+            paper_mat, bevel=0.002, rotation=(0.0, math.radians(8), math.radians(-6)), outline_thickness=0.003,
+        )
+        bill_bar = helpers.make_box(
+            f"{prop_id}_ContaLinha", (0.052, 0.012, 0.008), (-0.046, 0.002, 0.255),
+            ink_line_mat, bevel=0.001, rotation=(0.0, math.radians(8), math.radians(-6)), outline=False,
+        )
+        # Brass house key ring & shaft peeking out beside the bill
+        key_ring = helpers.make_cylinder(
+            f"{prop_id}_ChaveArgola", 0.018, 0.018, 0.007, (0.058, -0.004, 0.236),
+            brass_mat, segments=16, rotation=(math.radians(90), 0.0, math.radians(-14)), outline_thickness=0.003,
+        )
+        key_blade = helpers.make_box(
+            f"{prop_id}_ChaveHaste", (0.010, 0.006, 0.042), (0.068, -0.004, 0.262),
+            brass_mat, bevel=0.001, rotation=(0.0, math.radians(-14), 0.0), outline_thickness=0.0025,
+        )
+        for p in (body, flap, zipper, bill, bill_bar, key_ring, key_blade):
+            _attach_part(p, root)
+
+    elif modelo == "lencol_dobrado":
+        sheet_mat = helpers.make_toon_material(f"PropMat_{prop_id}_Tecido", "#B8C3D1", "#EDF2F7", "#FFFFFF")
+        fold_mat = helpers.make_toon_material(f"PropMat_{prop_id}_Dobra", "#9AA7B8", "#D7E0EB", "#F2F6FA")
+        for idx, (dz, w, d, h, mat) in enumerate((
+            (0.022, 0.42, 0.30, 0.038, sheet_mat),
+            (0.056, 0.40, 0.28, 0.034, fold_mat),
+            (0.088, 0.38, 0.27, 0.032, sheet_mat),
+        )):
+            layer = helpers.make_box(
+                f"{prop_id}_Camada_{idx}", (w, d, h), (0.0, 0.0, dz),
+                mat, bevel=0.012, outline_thickness=0.005,
+            )
+            _attach_part(layer, root)
+
+    elif modelo == "cadeira":
+        seat = helpers.make_box(
+            f"{prop_id}_Assento", (0.40, 0.38, 0.038), (0.0, 0.0, 0.40),
+            main_mat, bevel=0.008, outline_thickness=0.006,
+        )
+        _attach_part(seat, root)
+        for lx in (-0.16, 0.16):
+            for ly in (-0.15, 0.15):
+                leg = helpers.make_box(
+                    f"{prop_id}_Pe_{lx}_{ly}", (0.038, 0.038, 0.40), (lx, ly, 0.20),
+                    main_mat, bevel=0.004, outline_thickness=0.0045,
+                )
+                _attach_part(leg, root)
+        for sx in (-0.16, 0.16):
+            post = helpers.make_box(
+                f"{prop_id}_Montante_{sx}", (0.038, 0.038, 0.40), (sx, 0.16, 0.60),
+                main_mat, bevel=0.004, outline_thickness=0.0045,
+            )
+            _attach_part(post, root)
+        for sz in (0.58, 0.74):
+            slat = helpers.make_box(
+                f"{prop_id}_Ripa_{sz}", (0.34, 0.028, 0.06), (0.0, 0.16, sz),
+                main_mat, bevel=0.004, outline_thickness=0.0045,
+            )
+            _attach_part(slat, root)
+
+    elif modelo == "chave":
+        bow = helpers.make_cylinder(
+            f"{prop_id}_Argola", 0.022, 0.022, 0.008, (0.0, 0.0, 0.022),
+            main_mat, segments=18, rotation=(math.radians(90), 0.0, 0.0), outline_thickness=0.003,
+        )
+        shaft = helpers.make_box(
+            f"{prop_id}_Haste", (0.011, 0.007, 0.056), (0.0, 0.0, 0.064),
+            main_mat, bevel=0.0015, outline_thickness=0.0025,
+        )
+        tooth = helpers.make_box(
+            f"{prop_id}_Dentes", (0.014, 0.007, 0.016), (0.010, 0.0, 0.080),
+            main_mat, bevel=0.001, outline_thickness=0.0025,
+        )
+        for p in (bow, shaft, tooth):
+            _attach_part(p, root)
+
     root.scale = (escala, escala, escala)
     return root
