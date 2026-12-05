@@ -293,13 +293,13 @@ async function pageChannels(tab) {
         </div>
         <div class="voice-current"><span class="status-dot ${ytc.connected ? "on" : "off"}"></span>
           <div class="grow"><div style="font-weight:550">${ytc.connected ? `YouTube conectado${ytc.channel_title ? `: ${esc(ytc.channel_title)}` : ""}` : "YouTube não conectado"}</div>
-            <div class="small faint">${!ytc.client_secret ? "Falta o client_secret.json (veja Provedores)" : ytc.connected ? (ytc.analytics ? "Upload automático e Analytics liberados" : "Reconecte para liberar o Analytics") : "Conecte para habilitar o upload automático e o Analytics"}</div></div>
+            <div class="small faint">${!ytc.client_secret ? "Falta o client_secret.json (veja Provedores)" : ytc.connected ? (ytc.analytics ? "Envio pela etapa de publicação e Analytics liberados" : "Reconecte para liberar o Analytics") : "Conecte para enviar pela etapa de publicação e usar o Analytics"}</div></div>
           ${ytc.connected ? `<button class="btn sm" id="ytTest">${icon("refresh", "sm")}Testar v3</button><button class="btn sm danger" id="ytOff">Desconectar</button>` : ""}
           <a class="btn sm ${ytc.connected ? "" : "primary"}" href="/api/youtube/connect/${id}">${icon("yt", "sm")}${ytc.connected ? "Reconectar" : "Conectar"}</a></div>
 
         <div class="voice-current" style="margin-top:12px"><span class="status-dot ${igc.configured ? "on" : "off"}"></span>
           <div class="grow"><div style="font-weight:550">${igc.configured ? "Instagram Reels configurado" : "Instagram Reels não configurado"}</div>
-            <div class="small faint">${igc.configured ? "Upload de Reels via Meta Graph API v21.0 liberado" : "Configure o Access Token e Account ID do Instagram em Provedores"}</div></div>
+            <div class="small faint">${igc.configured ? "Envio de Reels pela etapa de publicação liberado" : "Configure o Access Token e Account ID do Instagram em Provedores"}</div></div>
           ${igc.configured ? `<button class="btn sm" id="igTest">${icon("refresh", "sm")}Testar Graph v21</button>` : ""}
         </div>
         <div class="fields" style="margin-top:8px">
