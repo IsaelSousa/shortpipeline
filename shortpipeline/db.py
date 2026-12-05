@@ -150,6 +150,13 @@ def jobs_with_status(*statuses: str) -> list[dict]:
     return [_row(row) for row in rows]
 
 
+def recent_failures(after: float, through: float) -> list[dict]:
+    rows = _conn().execute(
+        "SELECT * FROM jobs WHERE status IN ('failed','interrupted') AND updated_at > ? AND updated_at <= ? "
+        "ORDER BY updated_at", (after, through))
+    return [_row(row) for row in rows]
+
+
 def list_children(parent_id: str) -> list[dict]:
     rows = _conn().execute("SELECT * FROM jobs WHERE parent_id=? ORDER BY created_at", (parent_id,))
     return [_row(r) for r in rows.fetchall()]

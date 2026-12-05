@@ -29,3 +29,16 @@ def test_inbox_and_batch(fresh_config):
     assert render["data"]["approved_render"] is True
     assert review["data"]["upload_mode_override"] == "manual"
     assert all(job["status"] == "queued" for job in (idea, quality, render, review))
+
+
+def test_approvals_feed_reports_new_failures_without_replaying_history(channel):
+    client = TestClient(app)
+    old = db.create_job(channel, "Falha anterior")
+    db.update_job(old["id"], stage="render", status="failed")
+    baseline = client.get("/api/approvals").json()
+    assert baseline["failures"] == []
+    job = db.create_job(channel, "Falha recente")
+    db.update_job(job["id"], stage="render", status="interrupted")
+    update = client.get("/api/approvals", params={"errors_since": baseline["cursor"]}).json()
+    assert job["id"] in {item["id"] for item in update["failures"]}
+    assert old["id"] not in {item["id"] for item in update["failures"]}

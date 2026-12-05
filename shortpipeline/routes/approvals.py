@@ -1,5 +1,7 @@
 """Caixa de entrada de aprovações de todos os canais."""
 
+import time
+
 from fastapi import APIRouter, Body, HTTPException
 
 from .. import approvals, db
@@ -10,7 +12,8 @@ router = APIRouter()
 
 
 @router.get("/api/approvals")
-def inbox():
+def inbox(errors_since: float | None = None):
+    now = time.time()
     items = []
     for job in db.jobs_with_status("waiting_approval"):
         data = job["data"]
@@ -18,13 +21,18 @@ def inbox():
         items.append({
             "id": job["id"], "channel": job["channel"], "kind": job["kind"], "stage": job["stage"],
             "revision": job["updated_at"], "action": action,
+            "approval_started": job["stages"].get(job["stage"], {}).get("started") or job["created_at"],
             "title": (data.get("script") or {}).get("title") or job["topic"] or "Novo",
             "detail": job["stages"].get(job["stage"], {}).get("detail"),
             "ideas": data.get("idea_options") if action == "idea" else None,
             "video": "final.mp4" if action == "review" and data.get("video") else
                      "preview.mp4" if action in ("stage", "render") and data.get("preview") else None,
         })
-    return {"items": items, "count": len(items)}
+    failures = [{"id": job["id"], "stage": job["stage"], "status": job["status"],
+                 "title": (job["data"].get("script") or {}).get("title") or job["topic"] or "Novo",
+                 "at": job["stages"].get(job["stage"], {}).get("ended") or job["updated_at"]}
+                for job in db.recent_failures(errors_since, now)] if errors_since is not None else []
+    return {"items": items, "count": len(items), "failures": failures, "cursor": now}
 
 
 @router.post("/api/approvals/batch")

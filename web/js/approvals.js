@@ -2,10 +2,14 @@
 const APPROVAL_LABELS = { idea: "Escolher pauta", render: "Iniciar render", stage: "Aprovar etapa", review: "Aprovar para baixar" };
 let approvalItems = [];
 let approvalRequest = null;
+let approvalCursor = null;
 
 function refreshApprovals() {
   if (approvalRequest) return approvalRequest;
-  approvalRequest = api("/api/approvals").then(({ items, count }) => {
+  const query = approvalCursor == null ? "" : `?errors_since=${approvalCursor}`;
+  approvalRequest = api(`/api/approvals${query}`).then(({ items, count, failures, cursor }) => {
+    handlePanelAlerts(items, failures);
+    approvalCursor = cursor;
     approvalItems = items;
     const badge = $("#approvalCount");
     badge.textContent = count || "";
