@@ -6,6 +6,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from .. import approvals
 from .. import looks, plugins, render, sound, upload
 from ..providers import ProviderError
 from .core import Ctx, WaitingApproval
@@ -147,7 +148,7 @@ async def stage_som(c: Ctx) -> None:
 
 
 async def stage_render(c: Ctx) -> None:
-    if c.ch.get("review", {}).get("approve_before_render", True):
+    if c.ch.get("review", {}).get("approve_before_render", True) and not approvals.automatic_enabled(c.ch):
         if not c.data.get("approved_render"):
             c.log("Pausado antes do render para conferência da timeline")
             raise WaitingApproval()
@@ -223,7 +224,7 @@ async def stage_render(c: Ctx) -> None:
 
 
 async def stage_revisao(c: Ctx) -> None:
-    if not c.ch["review"].get("require_approval"):
+    if not c.data.get("manual_delivery") and not approvals.automatic_enabled(c.ch) and not c.ch["review"].get("require_approval"):
         c.log("Aprovação desligada para este canal; seguindo direto")
         return
     if c.data.get("approved"):
@@ -261,6 +262,8 @@ def chapters_text(chapters: list[dict]) -> str:
 async def stage_upload(c: Ctx) -> None:
     up = c.ch["upload"]
     mode = c.data.get("upload_mode_override") or up.get("mode") or "manual"
+    if (c.data.get("manual_delivery") or approvals.automatic_enabled(c.ch)) and not c.data.get("explicit_upload"):
+        mode = "manual"
     if mode not in ("auto", "draft"):
         c.save(publish={"mode": "manual", "ready_at": time.time()})
         c.log("Modo manual: vídeo pronto para você baixar e postar")

@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import time
 
-from .. import config, db
+from .. import approvals, config, db
 from ..providers import ProviderError
 from .core import Ctx, WaitingApproval
 from .writing import stage_ideia, stage_roteiro
@@ -42,7 +42,9 @@ async def run_job(job_id: str) -> None:
     cfg = config.load()
     job = db.get_job(job_id)
     c = Ctx(job, cfg)
-    c.job = db.update_job(job_id, status="running", error=None)
+    automatic = approvals.automatic_enabled(c.ch)
+    c.job = db.update_job(job_id, status="running", error=None,
+                          data={"manual_delivery": True} if automatic else {})
     review_after = (c.ch.get("review") or {}).get("after") or {}
     for stage in config.stages_for(c.kind):
         state = c.job["stages"][stage].get("status")
@@ -79,13 +81,14 @@ async def run_job(job_id: str) -> None:
         quality_reason = None
         if c.kind == "animado" and stage == "qualidade":
             qa = c.data.get("qa") or {}
-            minimum = int((c.ch.get("animated") or {}).get("min_score") or 7)
+            minimum = (approvals.automatic_minimum(c.ch) if automatic
+                       else int((c.ch.get("animated") or {}).get("min_score") or 7))
             score = qa.get("score")
             if not qa.get("visual_reviewed") or score is None:
                 quality_reason = "Prévia sem avaliação visual automática. Revise a qualidade no painel."
-            elif score < minimum:
+            elif type(score) not in (int, float) or not minimum <= score <= 10:
                 quality_reason = f"Qualidade {score}/10 abaixo do mínimo {minimum}/10. Revise a prévia no painel."
-        if quality_reason or (stage in config.REVIEW_AFTER_STAGES and review_after.get(stage)):
+        if quality_reason or (not automatic and stage in config.REVIEW_AFTER_STAGES and review_after.get(stage)):
             db.update_job(job_id, status="waiting_approval",
                           stages={stage: {"status": "review_pending", "ended": time.time(),
                                           **({"detail": quality_reason} if quality_reason else {})}})

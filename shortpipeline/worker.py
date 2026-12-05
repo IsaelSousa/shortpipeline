@@ -6,7 +6,7 @@ import asyncio
 import time
 import traceback
 
-from . import config, db, learn, pipeline
+from . import approvals, config, db, learn, pipeline
 
 
 class Worker:
@@ -57,7 +57,13 @@ class Worker:
     def _dispatch(self) -> None:
         if self.paused:
             return
-        limit = max(1, int(config.load()["general"].get("max_parallel_jobs") or 1))
+        cfg = config.load()
+        automatic = {cid: ch for cid, ch in cfg["channels"].items() if approvals.automatic_enabled(ch)}
+        if automatic:
+            for job in db.jobs_with_status("waiting_approval"):
+                if job["channel"] in automatic and job["id"] not in self.running:
+                    approvals.approve_automatically(job, automatic[job["channel"]])
+        limit = max(1, int(cfg["general"].get("max_parallel_jobs") or 1))
         while len(self.running) < limit:
             job = db.next_queued()
             if not job:

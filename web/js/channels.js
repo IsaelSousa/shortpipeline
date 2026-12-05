@@ -269,6 +269,10 @@ async function pageChannels(tab) {
           ${field(ch, "cover.upload_thumbnail", "Enviar como thumbnail", "switch")}
         </div></div>`)}
 
+      ${section("Modo automático", "Escolhe a pauta recomendada, aprova a qualidade quando houver nota suficiente e inicia o render. A revisão final e o envio ficam com você.", `<div class="card-body fields">
+        ${field(ch, "review.automatic", "Ativar neste canal", "switch")}
+        ${field(ch, "review.automatic_min_score", "Nota mínima para aprovar a qualidade (0–10)", "number", 'min="0" max="10" step="0.1"', "Sem nota visual ou abaixo do mínimo, o job aguarda revisão.")}
+      </div>`)}
       ${section("Etapas para revisar", "Defina onde o pipeline deste canal deve esperar pela sua aprovação.", `<div class="card-body stack">
         <div class="row wrap" style="gap:24px">
           ${field(ch, "idea.require_approval", "Aprovar pauta antes do roteiro", "switch")}

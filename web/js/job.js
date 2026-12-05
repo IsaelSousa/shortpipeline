@@ -497,24 +497,25 @@ async function pageJob(id) {
   }
 
   function approveCard(script, ch) {
-    const mode = ch.upload?.mode || "manual";
+    const automatic = job.data.manual_delivery || ch.review?.automatic;
+    const mode = automatic ? "manual" : ch.upload?.mode || "manual";
     return `<div class="card approve" style="margin-top:16px">
       <div class="card-head"><span class="ic">${icon("eye")}</span><h3 class="grow">Revisar e aprovar</h3><span class="small muted">Assista ao vídeo abaixo antes de aprovar</span></div>
       <div class="card-body stack">
         <div class="fields two">
           <label class="field"><span>Título</span><input id="apTitle" value="${esc(script.title || "")}" maxlength="100"></label>
-          <label class="field"><span>Publicação</span><select id="apMode">
+          <label class="field"><span>Publicação</span><select id="apMode" ${automatic ? "disabled" : ""}>
             <option value="manual" ${mode === "manual" ? "selected" : ""}>Manual: eu baixo e posto</option>
             <option value="draft" ${mode === "draft" ? "selected" : ""}>Rascunho: subir privado e terminar no Studio</option>
             <option value="auto" ${mode === "auto" ? "selected" : ""}>Automática: enviar ao YouTube</option></select></label>
         </div>
         <label class="field"><span>Descrição</span><textarea id="apDesc" class="prose">${esc(script.description || "")}</textarea></label>
         <div class="row wrap">
-          <label class="field" style="width:260px"><span>Agendar publicação</span><input id="apWhen" type="datetime-local"><span class="hint">Opcional, só no modo automático</span></label>
+          ${automatic ? '<input id="apWhen" type="hidden">' : '<label class="field" style="width:260px"><span>Agendar publicação</span><input id="apWhen" type="datetime-local"><span class="hint">Opcional, só no modo automático</span></label>'}
           <div class="grow"></div>
           <button class="btn danger" id="apNo">${icon("x")}Rejeitar</button>
-          <button class="btn" id="apDraft" title="Sobe privado, sem avisar inscritos; você termina no YouTube Studio">${icon("yt")}Enviar como rascunho</button>
-          <button class="btn success" id="apOk">${icon("check")}Aprovar</button>
+          ${automatic ? "" : `<button class="btn" id="apDraft" title="Sobe privado, sem avisar inscritos; você termina no YouTube Studio">${icon("yt")}Enviar como rascunho</button>`}
+          <button class="btn success" id="apOk">${icon("check")}${automatic ? "Aprovar para baixar" : "Aprovar"}</button>
         </div>
       </div></div>`;
   }
@@ -544,7 +545,8 @@ async function pageJob(id) {
       document.activeElement?.blur();
       load(true);
     }, "Aprovado");
-    $("#apDraft").onclick = () => act(async () => {
+    const draft = $("#apDraft");
+    if (draft) draft.onclick = () => act(async () => {
       await api(`/api/jobs/${id}/approve`, { method: "POST", body: {
         title: $("#apTitle").value, description: $("#apDesc").value, upload_mode: "draft" } });
       document.activeElement?.blur();

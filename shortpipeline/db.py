@@ -175,7 +175,7 @@ def reset_from(job_id: str, stage: str) -> dict:
     idx = order.index(stage)
     stages = {s: {"status": "pending", "error": None, "started": None, "ended": None, "detail": None}
               for s in order[idx:]}
-    data = {}
+    data = {"explicit_upload": False} if "upload" in order and idx < order.index("upload") else {}
     if "render" in order and idx <= order.index("render"):
         data["approved_render"] = False
     return update_job(job_id, stages=stages, status="queued", stage=None, error=None, data=data)
