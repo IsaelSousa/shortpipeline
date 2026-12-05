@@ -27,7 +27,7 @@ async function pageJob(id) {
       logs = logs.concat(r.logs);
       lastLogId = r.logs[r.logs.length - 1].id;
     }
-    const sig = JSON.stringify([job.status, job.stages, job.data, job.topic, children.map((c) => [c.id, c.status, c.stage])]);
+    const sig = JSON.stringify([job.status, job.stages, job.data, job.topic, job.error, children.map((c) => [c.id, c.status, c.stage])]);
     const editing = $("#scriptEdit") && !$("#scriptEdit").hidden;
     const typing = document.activeElement && TYPING.includes(document.activeElement.id);
     if (force || (sig !== lastSig && !editing && !typing)) {
@@ -117,6 +117,7 @@ async function pageJob(id) {
         </div>
         <div class="row detail-actions">
           <select id="retryFrom" style="width:auto" title="Refazer a partir de">${order.map((s) => `<option value="${s}" ${s === firstPending ? "selected" : ""}>A partir de: ${META.stage_labels[s]}</option>`).join("")}</select>
+          ${job.status === "interrupted" && job.stage !== "upload" ? `<button class="btn primary" id="resumeJob">${icon("play")}Retomar</button>` : ""}
           <button class="btn" id="retry">${icon("refresh")}Refazer</button>
           ${["running", "queued"].includes(job.status) ? `<button class="btn" id="cancel">${icon("x")}Cancelar</button>` : ""}
           <button class="btn danger icon" id="del" title="Excluir">${icon("trash")}</button>
@@ -124,7 +125,7 @@ async function pageJob(id) {
       </div>
 
       <div class="card">${stepper(job)}</div>
-      ${job.error ? `<div class="banner err" style="margin-top:16px"><span class="ic">${icon("alert")}</span><div><b>Falha na etapa ${esc(META.stage_labels[job.stage] || "")}</b><div class="small muted" style="margin-top:2px;overflow-wrap:anywhere">${esc(job.error)}</div></div></div>` : ""}
+      ${jobErrorBanner(job)}
       ${publishedBanner(job)}
       ${stageReview ? `<section class="card stack" style="margin-top:16px;padding:16px">
         <h2>Revisar ${esc(META.stage_labels[job.stage])}</h2>
@@ -161,6 +162,11 @@ async function pageJob(id) {
         </div>
       </div>`;
 
+    const resume = $("#resumeJob");
+    if (resume) resume.onclick = () => act(async () => {
+      await api(`/api/jobs/${id}/resume`, { method: "POST" });
+      await load(true);
+    }, "Processamento retomado");
     $("#retry").onclick = () => act(async () => { await api(`/api/jobs/${id}/retry`, { method: "POST", body: { from_stage: $("#retryFrom").value } }); load(true); }, "Refazendo a partir da etapa escolhida");
     $("#cancel") && ($("#cancel").onclick = () => act(async () => { await api(`/api/jobs/${id}/cancel`, { method: "POST" }); load(true); }, "Cancelado"));
     $("#del").onclick = () => confirm(`Excluir este ${what} e todos os arquivos?`) && act(async () => { await api(`/api/jobs/${id}`, { method: "DELETE" }); location.hash = parent ? `#job/${parent.id}` : "#painel"; }, "Excluído");
@@ -635,4 +641,19 @@ async function learnBox(cid, el) {
     el.querySelector(".grow").textContent = "Analisando o Analytics… (leva 1 a 2 minutos)";
     act(async () => { try { await api(`/api/learn/${cid}`, { method: "POST" }); } finally { await learnBox(cid, el); } }, "Aprendizado atualizado");
   };
+}
+
+
+function jobErrorBanner(job) {
+  if (!job.error) return "";
+  const short = job.error.split("\n")[0];
+  const detail = job.data.error_details || (job.error.length > 220 || job.error.includes("\n") ? job.error : "");
+  const interrupted = job.status === "interrupted";
+  const label = META.stage_labels[job.stage];
+  return `<div class="banner ${interrupted ? "" : "err"} job-error"><span class="ic">${icon("alert")}</span>
+    <div><b>${interrupted ? "Processamento interrompido" : label ? `Falha em ${esc(label)}` : "Falha no processamento"}</b>
+      <p class="small">${esc(short.length > 220 ? short.slice(0, 217) + "…" : short)}</p>
+      ${interrupted && job.stage === "upload" ? '<p class="small">Confira a publicação no destino antes de reenviar.</p>' : ""}
+      ${detail ? `<details><summary>Detalhes</summary><pre>${esc(detail)}</pre></details>` : ""}
+    </div></div>`;
 }

@@ -769,3 +769,9 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14p
 
 .approval-row { padding: 16px; }
 .approval-row video { display: block; max-width: 100%; max-height: 55vh; margin-top: 8px; }
+
+.badge.interrupted, .st.interrupted .node { color: var(--warn); }
+.badge.interrupted .dot, .seg.interrupted { background: var(--warn); }
+.job-error { margin-top: 16px; overflow-wrap: anywhere; }
+.job-error > div { min-width: 0; }
+.job-error pre { font-size: 12px; white-space: pre-wrap; max-height: 240px; overflow: auto; }

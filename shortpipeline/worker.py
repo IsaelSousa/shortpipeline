@@ -6,7 +6,7 @@ import asyncio
 import time
 import traceback
 
-from . import approvals, config, db, learn, pipeline
+from . import approvals, config, db, failures, learn, pipeline
 
 
 class Worker:
@@ -39,9 +39,9 @@ class Worker:
 
     async def loop(self) -> None:
         self._loop = asyncio.get_running_loop()
-        n = db.recover_interrupted()
+        n = failures.recover()
         if n:
-            print(f"[worker] {n} job(s) interrompido(s) voltaram para a fila")
+            print(f"[worker] {n} job(s) interrompido(s) aguardam retomada")
         while True:
             try:
                 self._schedule_tick()
@@ -79,7 +79,9 @@ class Worker:
             pass
         except Exception as e:
             traceback.print_exc()
-            db.update_job(job_id, status="failed", error=f"Erro interno: {e}")
+            job = db.get_job(job_id)
+            if job and job["status"] == "running":
+                failures.record(job_id, job["stage"], e)
         finally:
             self.running.pop(job_id, None)
             self.wake()

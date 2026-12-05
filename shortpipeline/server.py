@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, looks, plugins
+from . import config, db, looks, plugins
 from .providers import resolve_bin, ProviderError
 from .routes import approvals, channels, characters, integrations, jobs, sets, timeline
 from .routes.common import PORT
@@ -24,10 +24,16 @@ WEB_DIR = config.ROOT / "web"
 async def lifespan(app: FastAPI):
     config.load()
     task = asyncio.create_task(worker.loop())
-    yield
-    task.cancel()
-    for t in list(worker.running.values()):
-        t.cancel()
+    try:
+        yield
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        db.recover_interrupted()
+        jobs_running = list(worker.running.values())
+        for running in jobs_running:
+            running.cancel()
+        await asyncio.gather(*jobs_running, return_exceptions=True)
 
 
 app = FastAPI(title="ShortPipeline", lifespan=lifespan)

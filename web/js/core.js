@@ -4,7 +4,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const icon = (name, cls = "") => `<svg class="i ${cls}"><use href="#i-${name}"/></svg>`;
 
-const STATUS = { queued: "Na fila", running: "Rodando", waiting_approval: "Aguardando aprovação", done: "Pronto", failed: "Falhou", canceled: "Cancelado" };
+const STATUS = { queued: "Na fila", running: "Rodando", waiting_approval: "Aguardando aprovação", done: "Pronto", failed: "Falhou", interrupted: "Interrompido", canceled: "Cancelado" };
 const STAGE_ICON = { ideia: "bulb", roteiro: "file", critica: "check", narracao: "mic", imagens: "image", capa: "cover", legendas: "cc", som: "volume", render: "film", revisao: "eye", upload: "send",
   download: "download", transcricao: "wave", selecao: "wand", recorte: "scissors" };
 const stagesOf = (job) => META.kind_stages[job.kind || "short"] || META.stages;

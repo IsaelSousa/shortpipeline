@@ -270,6 +270,21 @@ async def reject(job_id: str):
     return {"ok": True}
 
 
+@router.post("/api/jobs/{job_id}/resume")
+async def resume_job(job_id: str):
+    job = _job_or_404(job_id)
+    if job_id in worker.running:
+        raise HTTPException(409, "A etapa ainda está encerrando. Tente novamente em instantes.")
+    if job["stage"] == "upload" and job["stages"].get("upload", {}).get("status") == "interrupted":
+        raise HTTPException(409, "Confira a publicação no destino antes de reenviar.")
+    try:
+        db.resume_interrupted(job)
+    except db.JobChanged as exc:
+        raise HTTPException(409, "Este job não está interrompido") from exc
+    worker.wake()
+    return {"ok": True}
+
+
 @router.post("/api/jobs/{job_id}/retry")
 async def retry(job_id: str, body: dict = Body(default={})):
     job = _job_or_404(job_id)

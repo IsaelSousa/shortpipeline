@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,
     channel TEXT NOT NULL,
     topic TEXT,
-    status TEXT NOT NULL,          -- queued | running | waiting_approval | done | failed | canceled
+    status TEXT NOT NULL,          -- queued | running | waiting_approval | done | failed | interrupted | canceled
     stage TEXT,                    -- etapa atual
     stages TEXT NOT NULL,          -- json {etapa: {status, started, ended, error, detail}}
     data TEXT NOT NULL,            -- json com roteiro, caminhos, resultado do upload...
@@ -178,7 +178,7 @@ def reset_from(job_id: str, stage: str) -> dict:
     data = {"explicit_upload": False} if "upload" in order and idx < order.index("upload") else {}
     if "render" in order and idx <= order.index("render"):
         data["approved_render"] = False
-    return update_job(job_id, stages=stages, status="queued", stage=None, error=None, data=data)
+    return update_job(job_id, stages=stages, status="queued", stage=None, error=None, data={**data, "error_details": None})
 
 
 def delete_job(job_id: str) -> None:
@@ -188,10 +188,33 @@ def delete_job(job_id: str) -> None:
 
 
 def recover_interrupted() -> int:
-    """Jobs que estavam rodando quando o servidor caiu voltam para a fila."""
-    with _tx() as c:
-        cur = c.execute("UPDATE jobs SET status='queued' WHERE status='running'")
-        return cur.rowcount
+    """Marca jobs em execução na última parada, conservando arquivos e aprovações."""
+    count = 0
+    for job in jobs_with_status("running"):
+        stage = job["stage"]
+        current = job["stages"].get(stage, {})
+        message = "O servidor parou durante o processamento."
+        stages = {stage: {"status": "interrupted", "error": message, "ended": time.time()}} \
+            if current.get("status") == "running" else {}
+        try:
+            update_job(job["id"], expected_revision=job["updated_at"], status="interrupted", error=message, stages=stages)
+        except (JobChanged, KeyError):
+            continue
+        log(job["id"], message, "warn", stage)
+        count += 1
+    return count
+
+
+def resume_interrupted(job: dict) -> None:
+    if job["status"] != "interrupted":
+        raise JobChanged(job["id"])
+    stage = next((name for name, state in job["stages"].items() if state["status"] != "done"), None)
+    current = job["stages"].get(stage, {})
+    stages = {stage: {"status": "pending", "error": None, "started": None, "ended": None, "detail": None}} \
+        if current.get("status") == "interrupted" else {}
+    update_job(job["id"], expected_revision=job["updated_at"], status="queued", stage=stage, error=None,
+               stages=stages, data={"error_details": None})
+    log(job["id"], "Processamento retomado", stage=stage)
 
 
 def log(job_id: str, message: str, level: str = "info", stage: str | None = None) -> None:

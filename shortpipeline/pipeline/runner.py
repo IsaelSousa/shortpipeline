@@ -6,8 +6,7 @@ from __future__ import annotations
 import asyncio
 import time
 
-from .. import approvals, config, db
-from ..providers import ProviderError
+from .. import approvals, config, db, failures
 from .core import Ctx, WaitingApproval
 from .writing import stage_ideia, stage_roteiro
 from .media import stage_capa, stage_imagens, stage_legendas, stage_narracao
@@ -64,14 +63,15 @@ async def run_job(job_id: str) -> None:
             c.log("Aguardando sua aprovação no painel")
             return
         except asyncio.CancelledError:
-            db.update_job(job_id, status="canceled", stages={stage: {"status": "canceled", "ended": time.time()}})
-            c.log("Cancelado", "warn")
+            latest = db.get_job(job_id)
+            if latest and latest["status"] == "running":
+                db.update_job(job_id, status="canceled", stages={stage: {"status": "canceled", "ended": time.time()}})
+                c.log("Cancelado", "warn")
             raise
         except Exception as e:
-            msg = f"{type(e).__name__}: {e}" if not isinstance(e, ProviderError) else str(e)
-            db.update_job(job_id, status="failed", error=msg,
-                          stages={stage: {"status": "failed", "ended": time.time(), "error": msg}})
-            c.log(msg, "error")
+            status, msg = failures.record(job_id, stage, e)
+            if status == "interrupted":
+                return
             from .. import notify
             try:
                 await notify.notify_event(c.cfg, "error", db.get_job(job_id), {"error": msg})
