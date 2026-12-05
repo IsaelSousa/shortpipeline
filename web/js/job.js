@@ -127,7 +127,8 @@ async function pageJob(id) {
       ${publishedBanner(job)}
       ${stageReview ? `<section class="card stack" style="margin-top:16px;padding:16px">
         <h2>Revisar ${esc(META.stage_labels[job.stage])}</h2>
-        ${job.stage === "qualidade" && job.stages.qualidade.detail ? `<p>${esc(job.stages.qualidade.detail)}</p>` : ""}
+        ${job.stage === "qualidade" ? `<div id="jobQualityReview"></div>
+          ${job.stages.qualidade.detail ? `<p class="small muted">${esc(job.stages.qualidade.detail)}</p>` : ""}` : ""}
         <div class="row wrap" style="gap:8px">
           ${tabs.some(([key]) => key === stageReviewTab) ? '<button class="btn" id="viewStageReview">Ver resultado</button>' : ""}
           <button class="btn primary" id="approveStage">Aprovar e continuar</button>
@@ -176,6 +177,8 @@ async function pageJob(id) {
       load(true);
     }, "Enviando vídeo para o Instagram Reels"));
     if (stageReview) {
+      const quality = $("#jobQualityReview");
+      if (quality) renderQualityReview(quality, job, load);
       const view = $("#viewStageReview");
       if (view) view.onclick = () => { tab = stageReviewTab; renderTab(); $("#tabBody").scrollIntoView({block:"nearest"}); };
       $("#approveStage").onclick = () => act(async () => {

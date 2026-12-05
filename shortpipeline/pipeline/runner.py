@@ -12,6 +12,7 @@ from .writing import stage_ideia, stage_roteiro
 from .media import stage_capa, stage_imagens, stage_legendas, stage_narracao
 from .assembly import stage_render, stage_revisao, stage_som, stage_upload
 from .clips import stage_download, stage_recorte, stage_selecao, stage_transcricao
+from .scene_review import finish_scene_edit, prepare_scene_edit
 from .animated import stage_assets, stage_pesquisa, stage_preview, stage_qualidade, stage_storyboard
 
 STAGE_FUNCS = {
@@ -57,7 +58,12 @@ async def run_job(job_id: str) -> None:
                               stages={stage: {"status": "running", "started": time.time(), "error": None,
                                               "detail": None}})
         try:
-            await STAGE_FUNCS[stage](c)
+            if stage == "preview" and c.data.get("qa_edit"):
+                await prepare_scene_edit(c)
+            if stage == "qualidade" and c.data.get("qa_edit"):
+                finish_scene_edit(c)
+            else:
+                await STAGE_FUNCS[stage](c)
         except WaitingApproval:
             db.update_job(job_id, status="waiting_approval", stages={stage: {"status": "waiting"}})
             c.log("Aguardando sua aprovação no painel")
@@ -88,7 +94,7 @@ async def run_job(job_id: str) -> None:
                 quality_reason = "Prévia sem avaliação visual automática. Revise a qualidade no painel."
             elif type(score) not in (int, float) or not minimum <= score <= 10:
                 quality_reason = f"Qualidade {score}/10 abaixo do mínimo {minimum}/10. Revise a prévia no painel."
-        if quality_reason or (not automatic and stage in config.REVIEW_AFTER_STAGES and review_after.get(stage)):
+        if quality_reason or (not automatic and not c.data.get("qa_edit") and stage in config.REVIEW_AFTER_STAGES and review_after.get(stage)):
             db.update_job(job_id, status="waiting_approval",
                           stages={stage: {"status": "review_pending", "ended": time.time(),
                                           **({"detail": quality_reason} if quality_reason else {})}})

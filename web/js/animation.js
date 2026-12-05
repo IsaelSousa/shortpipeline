@@ -2,19 +2,15 @@
 
 async function renderAnimation(body, job, load) {
   const d = job.data || {};
-  const qa = d.qa || {};
   const research = d.research || {};
   const waitingRender = job.status === "waiting_approval" && job.stage === "render";
   const kindTag = { verified: "verificado", calculation: "cálculo", estimate: "estimativa", illustrative: "ilustração" };
-  const issues = [...(qa.auto || []).map((i) => ({ ...i, who: "checagem" })), ...(qa.ai || []).map((i) => ({ ...i, who: "IA" }))];
   body.innerHTML = `<div class="card-body stack">
     ${waitingRender ? `<div class="banner"><span class="ic">${icon("eye")}</span><div class="grow"><b>Confira o preview antes do render final</b>
       <div class="small muted">O render final usa a resolução cheia (1080×1920, 30 fps). Cenas que não mudaram vêm do cache.</div></div>
       <button class="btn primary" id="animRender">${icon("play", "sm")}Aprovar e renderizar</button></div>` : ""}
     ${d.preview && !d.video ? `<video src="${fileUrl(job, "preview.mp4")}?v=${job.stages.preview?.ended || ""}" controls playsinline preload="metadata" style="max-height:520px;align-self:center;border-radius:12px"></video>` : ""}
-    ${qa.score != null || issues.length ? `<div class="sub-head">Qualidade${qa.score != null ? ` · nota ${esc(qa.score)}/10` : ""}</div>
-      ${issues.length ? `<ul class="small" style="margin:0 0 0 18px">${issues.map((i) => `<li><b>${esc(i.scene)}</b> (${i.who}): ${esc(i.problem || "")}${i.fix ? ` <span class="muted">— ${esc(i.fix)}</span>` : ""}</li>`).join("")}</ul>` : `<p class="small muted">Nenhum problema encontrado.</p>`}
-      ${(qa.fixed || []).length ? `<p class="small">Cenas refeitas automaticamente: ${qa.fixed.map(esc).join(", ")}</p>` : ""}` : ""}
+    ${d.preview && !(job.status === "waiting_approval" && job.stage === "qualidade") ? `<details class="animation-quality"><summary>Revisão de qualidade</summary><div data-animation-quality></div></details>` : ""}
     ${research.facts?.length ? `<div class="sub-head">Pesquisa</div>
       ${research.question ? `<p style="margin:0 0 6px;font-weight:550">${esc(research.question)}</p>` : ""}
       <ul class="small" style="margin:0 0 0 18px">${research.facts.map((f) => `<li><span class="tag">${esc(kindTag[f.kind] || f.kind)}</span> ${esc(f.claim)}${f.assumptions ? ` <span class="muted">(${esc(f.assumptions)})</span>` : ""}</li>`).join("")}</ul>
@@ -24,6 +20,10 @@ async function renderAnimation(body, job, load) {
   </div>`;
   const btn = $("#animRender", body);
   if (btn) btn.onclick = () => act(async () => { await api(`/api/jobs/${job.id}/start-render`, { method: "POST" }); load(true); }, "Renderizando a animação");
+  const quality = $(".animation-quality", body);
+  if (quality) quality.addEventListener("toggle", () => {
+    if (quality.open) renderQualityReview($("[data-animation-quality]", quality), job, load);
+  });
   const box = $("#animScenes", body);
   if (d.scene3d && !d.storyboard) {
     let proj;

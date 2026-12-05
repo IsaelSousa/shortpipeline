@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config, db, looks, plugins
 from .providers import resolve_bin, ProviderError
-from .routes import approvals, channels, characters, integrations, jobs, sets, timeline
+from .routes import approvals, channels, characters, integrations, jobs, quality, sets, timeline
 from .routes.common import PORT
 from .worker import worker
 
@@ -38,7 +38,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="ShortPipeline", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
-for _r in (approvals.router, channels.router, characters.router, jobs.router, sets.router, timeline.router, integrations.router, *plugins.routers()):
+for _r in (approvals.router, channels.router, characters.router, jobs.router, quality.router, sets.router, timeline.router, integrations.router, *plugins.routers()):
     app.include_router(_r)
 
 

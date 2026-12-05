@@ -18,7 +18,7 @@ def guided_retry(job: dict, recipe: str, requested_stage: str | None) -> str:
         raise HTTPException(409, "Aguarde ou cancele o processamento antes de refazer")
 
     folder = config.JOBS_DIR / job["id"]
-    data = {"approved": False, "review_notified": False, "upload_mode_override": "manual", "publish_at": None}
+    data = {"qa_edit": None, "approved": False, "review_notified": False, "upload_mode_override": "manual", "publish_at": None}
     topic = {}
     if stage == "ideia":
         topic["topic"] = None

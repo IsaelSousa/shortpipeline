@@ -780,3 +780,11 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14p
 .retry-option { display: flex; gap: 10px; align-items: flex-start; padding: 10px; cursor: pointer; }
 .retry-option span span { display: block; }
 .retry-form details .stack { margin-top: 8px; }
+
+.quality-sheet { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)); gap: 12px; }
+.quality-scene { display: grid; align-content: start; gap: 8px; padding: 12px; min-width: 0; }
+.quality-frames { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.quality-frames img { min-width: 0; width: calc((100% - 6px) / 2); max-width: 150px; aspect-ratio: 9 / 16; object-fit: contain; border-radius: 6px; background: var(--bg); }
+.quality-issues { padding-left: 20px; font-size: 13px; overflow-wrap: anywhere; }
+.quality-score { margin-bottom: 8px; }
+.quality-scene details form, .animation-quality > div { margin-top: 8px; }
