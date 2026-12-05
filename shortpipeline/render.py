@@ -148,7 +148,7 @@ def build_ass(words: list[dict], video: dict, dest: Path, frame: tuple[int, int]
     landscape = fw > fh
     font = video.get("caption_font") or "Anton"
     size = int(size or video.get("caption_size") or 92)
-    margin_v = 90 if landscape else 600
+    margin_v = 90 if landscape else round(600 * fh / H)
     base = _ass_color(video.get("caption_color") or "#FFFFFF")
     hi = _ass_color(video.get("highlight_color") or "#FFD400")
     upper = video.get("caption_uppercase", True)

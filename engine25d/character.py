@@ -365,8 +365,8 @@ class Character:
                 left = self._reach(-seat * 0.68, shoulder_y + self.upper * 1.15, left_sx, shoulder_y, bend=1)
                 right = self._reach(seat * 0.68, shoulder_y + self.upper * 1.15, right_sx, shoulder_y, bend=-1)
         elif self.stance == "deitado":
-            left = (8.0, 26.0)
-            right = (-10.0, -24.0)
+            left = (5.0, -5.0)
+            right = (11.0, -9.0)
         if self.guitar:
             # The picking elbow sits outside the jacket, with the forearm crossing the guitar.
             stroke = sin(tau * strum) * ease((1 - strum) / 0.25) * strum_strength
@@ -742,12 +742,12 @@ class Character:
         return joints
 
     def lying_legs(self, torso):
-        """Lying down: legs extend rightward (+x) from hips with a slight relaxed knee bend."""
+        """Lying down: legs extend rightward (+x) from hips with a relaxed knee bend."""
         segment = leg_segment(self.legs)
         joints = {}
         for name, hy, thigh_ang, shin_ang in (
-            ("left", -4.0, -96.0, -78.0),
-            ("right", 4.0, -92.0, -82.0),
+            ("left", -3.0, -104.0, -68.0),
+            ("right", 3.0, -100.0, -72.0),
         ):
             hip = torso.attach(0, 4)
             thigh = Pose(hip.x, hip.y + hy, thigh_ang)
