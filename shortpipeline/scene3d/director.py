@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Sequence
@@ -164,14 +165,42 @@ def _fallback_cast(project: dict[str, Any], scene: dict[str, Any], scenes: list[
     return [{"id": cid, "marca": mark, "acoes": []}]
 
 
+CLOSE_MOVES = {"fixa", "aproxima", "afasta"}
+CLOSE_MAX_INTENSITY = 0.12
+
+
+def _mark_at(ch: dict[str, Any], t0: float, t1: float) -> str | None:
+    """Mark where the character stands still for the whole [t0, t1], or None when it walks meanwhile."""
+    mark = ch.get("marca")
+    for mv in sorted((m for m in ch.get("movimentos") or [] if isinstance(m, dict)), key=lambda m: float(m.get("inicio", 0.0))):
+        ini = float(mv.get("inicio", 0.0))
+        fim = float(mv.get("fim", ini))
+        if fim <= t0 + 1e-3:
+            mark = mv.get("marca") if mv.get("marca") else None
+        elif ini < t1 - 1e-3:
+            return None
+    return mark if isinstance(mark, str) else None
+
+
+def _wide_preset(manifest: Any) -> str:
+    for name in ("dois", "aberto"):
+        if name in manifest.cameras:
+            return name
+    return next((n for n in manifest.cameras if not n.startswith("close")), next(iter(manifest.cameras)))
+
+
 def _fix_close_shots(scene: dict[str, Any]) -> None:
-    """Keep close-ups on someone: a close aimed at an empty mark is retargeted, and zoom stays near the preset."""
+    """Close-ups frame a character standing still on its mark, whole and centred.
+
+    A close is re-aimed at the mark the character actually occupies during the shot; when every
+    character is walking it opens to a wide preset. Closes only push in or out a little: pans and
+    orbits slide a face off the narrow vertical frame, and zoom never goes past the preset lens.
+    """
     try:
         manifest = load_set_manifest(resolve_set_dir(str(scene.get("set"))))
     except Exception:
         return
-    marks = {p.get("marca") for p in scene.get("personagens") or [] if isinstance(p, dict)}
-    marks.discard(None)
+    chars = [p for p in scene.get("personagens") or [] if isinstance(p, dict)]
     for cam in scene.get("cameras") or []:
         if not isinstance(cam, dict):
             continue
@@ -182,14 +211,63 @@ def _fix_close_shots(scene: dict[str, Any]) -> None:
                 cam.pop(key, None)
         if not isinstance(name, str) or not name.startswith("close"):
             continue
+        t0 = float(cam.get("inicio", 0.0) or 0.0)
+        t1 = float(cam.get("fim", scene.get("duracao") or t0 + 1.0) or t0 + 1.0)
+        still = [m for m in (_mark_at(ch, t0, t1) for ch in chars) if m]
         target = name[len("close_"):] if name.startswith("close_") else None
-        if target in manifest.marcas and target not in marks:
-            options = [f"close_{m}" for m in marks if f"close_{m}" in manifest.cameras]
-            cam["preset"] = options[0] if options else ("dois" if "dois" in manifest.cameras else "aberto")
+        if target not in still:
+            options = [f"close_{m}" for m in still if f"close_{m}" in manifest.cameras]
+            cam["preset"] = options[0] if options else _wide_preset(manifest)
             name = cam["preset"]
+        if not name.startswith("close"):
+            if cam.get("movimento") == "segue":
+                cam["movimento"] = "fixa"
+            cam.pop("lens", None)
+            continue
+        for key in ("posicao_final", "alvo_final", "deslocamento", "angulo_graus", "alvo_personagem"):
+            cam.pop(key, None)
+        if cam.get("movimento") not in CLOSE_MOVES:
+            cam["movimento"] = "fixa"
+        if cam.get("intensidade") is not None:
+            cam["intensidade"] = round(min(CLOSE_MAX_INTENSITY, max(0.0, float(cam["intensidade"]))), 3)
+        elif cam["movimento"] != "fixa":
+            cam["intensidade"] = CLOSE_MAX_INTENSITY
         preset = manifest.cameras.get(name)
         if preset is not None and cam.get("lens") is not None:
-            cam["lens"] = round(min(float(cam["lens"]), preset.lens * 1.1), 1)
+            cam["lens"] = round(max(preset.lens * 0.85, min(float(cam["lens"]), preset.lens)), 1)
+        mark = manifest.marcas.get(name[len("close_"):]) if name.startswith("close_") else None
+        if preset is not None and mark is not None:
+            _frame_whole_character(cam, preset, mark.posicao, manifest.limites_camera)
+
+
+# Character billboards are BASE_CANVAS_UNITS_H * METERS_PER_UNIT tall (2.08 m with headroom).
+CLOSE_FRAME_HEIGHT_M = 2.08 * 1.08
+CLOSE_SENSOR_MM = 36.0
+
+
+def _frame_whole_character(cam: dict[str, Any], preset: Any, mark_pos: Any, limits: Any) -> None:
+    """Aim the close at the character standing on the mark and back off until it fits the vertical frame
+    head to feet, centred. The preset only contributes its viewing direction and lens."""
+    mx, my = float(mark_pos[0]), float(mark_pos[1])
+    dx, dy = preset.posicao[0] - preset.alvo[0], preset.posicao[1] - preset.alvo[1]
+    mag = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / mag, dy / mag
+    lens = float(cam.get("lens") or preset.lens)
+    push = float(cam.get("intensidade") or 0.0) if cam.get("movimento") == "aproxima" else 0.0
+    # Vertical frame: sensor_fit AUTO puts the 36 mm sensor on the height.
+    dist = CLOSE_FRAME_HEIGHT_M * lens / CLOSE_SENSOR_MM / max(0.5, 1.0 - push)
+    tz = CLOSE_FRAME_HEIGHT_M / 2.0 / 1.08
+    pos = [mx + ux * dist, my + uy * dist, tz + 0.1]
+    for axis, key in ((0, "x"), (1, "y"), (2, "z")):
+        lo, hi = getattr(limits, key)
+        pos[axis] = max(lo, min(hi, pos[axis]))
+    real = math.hypot(pos[0] - mx, pos[1] - my)
+    if real < dist - 1e-3:
+        lens = max(limits.lens[0], CLOSE_SENSOR_MM * real * max(0.5, 1.0 - push) / CLOSE_FRAME_HEIGHT_M)
+    cam["posicao"] = [round(v, 3) for v in pos]
+    cam["alvo"] = [round(mx, 3), round(my, 3), round(tz, 3)]
+    cam["lens"] = round(lens, 1)
+
 
 def _normalize_directed_project(
     data: dict[str, Any],
@@ -420,8 +498,30 @@ def _remap_avoided_scenes(
                 new_objs.append(oo)
             sc["objetos"] = new_objs
 
+        _fix_close_shots(sc)
         remapped.append(sc)
     out["cenas"] = remapped
+    return out
+
+
+def enforce_director_rules(
+    data: dict[str, Any],
+    *,
+    durations: list[float],
+    title: str,
+    width: int = 1080,
+    height: int = 1920,
+    fps: int = 30,
+    avoid_sets: Sequence[str] | None = None,
+    sets_root: Path | None = None,
+) -> dict[str, Any]:
+    """Every rewrite of a project (director, QA repair) goes through the same rules: exact narration
+    timing, fallback cast, close-up framing, no overlapping actions and no recently used sets."""
+    out = _normalize_directed_project(data, durations=durations, title=title, width=width, height=height, fps=fps)
+    all_sets = discover_sets(sets_root)
+    avoid = {str(x).strip() for x in (avoid_sets or ()) if str(x).strip()}
+    if avoid and any(x not in avoid for x in all_sets):
+        out = _remap_avoided_scenes(out, avoid, sets_root=sets_root)
     return out
 
 

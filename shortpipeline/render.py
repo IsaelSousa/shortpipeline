@@ -122,8 +122,22 @@ TRANSITION_PRESETS: dict[str, list[str]] = {
 }
 
 
+_GLYPHLESS = {"\u200d", "\ufe0e", "\ufe0f", "\u20e3"}
+
+
+def strip_glyphless(text: str) -> str:
+    """Remove emoji and pictographic symbols: caption fonts have no glyph for them and draw a box."""
+    import unicodedata
+    out = []
+    for ch in text:
+        if ch in _GLYPHLESS or unicodedata.category(ch) in ("So", "Sk", "Cs", "Co", "Cn"):
+            continue
+        out.append(ch)
+    return " ".join("".join(out).split()) if out else ""
+
+
 def _clean(word: str) -> str:
-    return word.replace("{", "").replace("}", "").replace("\\", "")
+    return strip_glyphless(word.replace("{", "").replace("}", "").replace("\\", ""))
 
 
 def build_ass(words: list[dict], video: dict, dest: Path, frame: tuple[int, int] = (W, H),
@@ -182,7 +196,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 t = _clean(x["text"].upper() if upper else x["text"])
                 if k == j:
                     t_lookup = re.sub(r"[^\w]", "", x["text"].lower())
-                    emoji = EMOJI_KEYWORDS.get(t_lookup, "") if emojis_on else ""
+                    emoji = strip_glyphless(EMOJI_KEYWORDS.get(t_lookup, "")) if emojis_on else ""
                     highlight_word = f"{t} {emoji}".strip() if emoji else t
                     parts.append(f"{{\\c{hi}\\fscx118\\fscy118}}{highlight_word}{{\\c{base}\\fscx100\\fscy100}}")
                 else:

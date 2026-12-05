@@ -302,7 +302,27 @@ def compute_frame_views(
                     side_dot = facing[0] * (-to_cam[1]) + facing[1] * to_cam[0]
                     flip = side_dot < 0.0
         views.append((view, flip))
+    _lock_close_shot_views(scene_spec, views, fps)
     return views
+
+
+def _lock_close_shot_views(scene_spec: SceneSpec, views: list[tuple[str, bool]], fps: int) -> None:
+    """A close-up holds one view for the whole shot: a front/profile crossfade on a face doubles the eyes."""
+    for idx_shot, shot in enumerate(scene_spec.cameras):
+        if not (isinstance(shot.preset, str) and shot.preset.startswith("close")):
+            continue
+        frames = [
+            i for i in range(len(views))
+            if _shot_index_at(scene_spec, min(scene_spec.duracao, i / fps)) == idx_shot
+        ]
+        if not frames:
+            continue
+        counts: dict[tuple[str, bool], int] = {}
+        for i in frames:
+            counts[views[i]] = counts.get(views[i], 0) + 1
+        held = max(counts, key=lambda v: (counts[v], -frames.index(next(i for i in frames if views[i] == v))))
+        for i in frames:
+            views[i] = held
 
 
 def compute_gaze_and_motion_tracks(

@@ -22,7 +22,7 @@ from ..scene3d.director import (
     format_sets_catalog,
     format_valid_options,
 )
-from ..scene3d.director import _fix_close_shots, _resolve_action_overlaps
+from ..scene3d.director import enforce_director_rules
 from ..scene3d.prompts import QA_PROMPT, REPAIR_PROMPT
 from ..scene3d.schema import load_project_data
 from ..scene3d.sets import discover_sets
@@ -261,16 +261,20 @@ async def stage_qualidade(c: Ctx) -> None:
                 ),
                 timeout=LLM_TIMEOUT,
             )
-            fixed_data = llm.extract_json(fixed_raw)
-            for sc in fixed_data.get("cenas") or []:
-                if isinstance(sc, dict):
-                    _fix_close_shots(sc)
-                    for ch in sc.get("personagens") or []:
-                        if isinstance(ch, dict) and isinstance(ch.get("acoes"), list):
-                            ch["acoes"] = _resolve_action_overlaps(ch["acoes"])
-            load_project_data(fixed_data)
+            fixed_data = enforce_director_rules(
+                llm.extract_json(fixed_raw),
+                durations=list(c.data["durations"]),
+                title=str(json.loads(raw_proj).get("titulo") or c.data["script"].get("title") or "Cena 3D"),
+                width=render.W,
+                height=render.H,
+                fps=render.FPS,
+                avoid_sets=avoid,
+            )
+            spec = load_project_data(fixed_data)
             proj_path.with_suffix(".prev.json").write_text(raw_proj, encoding="utf-8")
             proj_path.write_text(json.dumps(fixed_data, ensure_ascii=False, indent=2), encoding="utf-8")
+            sets_list = list(dict.fromkeys(sc.set_name for sc in spec.cenas))
+            c.save(scene3d={**(c.data.get("scene3d") or {}), "sets": sets_list, "scenes": len(spec.cenas)})
             report["fixed"] = sorted({int(x["scene"]) for x in report["ai"] if str(x.get("scene", "")).isdigit()})
             await render_preview(c)
         except (ProviderError, Scene3DError, ValueError) as exc:
