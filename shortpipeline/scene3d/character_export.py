@@ -63,10 +63,21 @@ class ExportedCharacter:
 
 def bleed_transparent_rgb(image: Image.Image, iterations: int = 3) -> Image.Image:
     """Propaga cores RGB de borda para pixels transparentes para evitar halo escuro bilinear."""
+    if iterations <= 0:
+        return image
+    bbox = image.getbbox()
+    if bbox is None:
+        return image
+    w, h = image.size
+    x0 = max(0, bbox[0] - iterations)
+    y0 = max(0, bbox[1] - iterations)
+    x1 = min(w, bbox[2] + iterations)
+    y1 = min(h, bbox[3] + iterations)
+
     arr = np.array(image, dtype=np.uint8)
-    rgb = arr[..., :3]
-    alpha = arr[..., 3]
-    filled = alpha > 0
+    sub = arr[y0:y1, x0:x1]
+    rgb = sub[..., :3]
+    filled = sub[..., 3] > 0
     for _ in range(iterations):
         if filled.all():
             break
@@ -877,7 +888,7 @@ def _write_export_frames(
 
         blended_img = blend_rgba_sprites(weighted_images)
         img = bleed_transparent_rgb(blended_img)
-        img.save(output_dir / f"frame_{frame_num:04d}.png", format="PNG")
+        img.save(output_dir / f"frame_{frame_num:04d}.png", format="PNG", compress_level=1)
 
         anchors_payload = _blend_anchors(weighted_anchors)
         frame_meta: dict[str, Any] = {

@@ -420,9 +420,9 @@ def setup_volumetrics(preset_cfg: dict[str, Any], *, preview: bool = False) -> b
     scene.eevee.volumetric_start = float(vol.get("start", 0.2))
     scene.eevee.volumetric_end = float(vol.get("end", 16.0))
     scene.eevee.volumetric_samples = int(
-        vol.get("preview_samples", 24) if preview else vol.get("samples", 48)
+        vol.get("preview_samples", 20) if preview else vol.get("samples", 32)
     )
-    scene.eevee.volumetric_shadow_samples = int(vol.get("shadow_samples", 16))
+    scene.eevee.volumetric_shadow_samples = int(vol.get("shadow_samples", 8))
     scene.eevee.volumetric_tile_size = str(vol.get("tile_size", "4"))
 
     bmin = tuple(float(v) for v in vol.get("bounds_min", [-3.2, -5.0, -0.1]))
@@ -1296,9 +1296,11 @@ def configure_render(
         scene.render.image_settings.quality = 90
     else:
         scene.render.image_settings.color_mode = "RGB"
+        scene.render.image_settings.compression = 1
+    scene.render.use_sequencer = False
 
     eevee_cfg = (preset_cfg or {}).get("eevee") or {}
-    default_samples = 16 if preview else 32
+    default_samples = 12 if preview else 16
     scene.eevee.taa_render_samples = int(
         eevee_cfg.get("preview_samples", default_samples) if preview else eevee_cfg.get("samples", default_samples)
     )
