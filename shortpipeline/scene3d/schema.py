@@ -41,6 +41,8 @@ class CameraShot:
     alvo_final: tuple[float, float, float] | None
     dof: bool = True
     fstop: float | None = None
+    luz: str | None = None
+    iluminacao: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -107,6 +109,8 @@ class PropSpec:
     luz_ativa: bool
     inicio: float | None = None  # visible from this time (s); None = scene start
     fim: float | None = None  # hidden after this time (s); None = scene end
+    luz_cor: str | None = None
+    luz_energia: float | None = None
 
 
 @dataclass(frozen=True)
@@ -124,6 +128,7 @@ class SceneSpec:
     audio: Path | None = None
     variacao: str | None = None
     word_timings: tuple[dict[str, Any], ...] = ()
+    iluminacao: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -234,6 +239,12 @@ def _parse_cameras(raw_cams: Any, duracao: float, manifest: SetManifest, label: 
         if type(dof) is not bool:
             raise Scene3DError(f"{clabel}.dof deve ser booleano.")
         fstop = _num(c["fstop"], f"{clabel}.fstop", 1.0, 22.0) if c.get("fstop") is not None else None
+        shot_luz = c.get("luz")
+        if shot_luz is not None:
+            if not isinstance(shot_luz, str) or shot_luz not in manifest.presets_luz:
+                avail = ", ".join(sorted(manifest.presets_luz))
+                raise Scene3DError(f"{clabel}.luz '{shot_luz}' não existe no set '{manifest.name}' ({avail}).")
+        shot_ilum = dict(_obj(c["iluminacao"], f"{clabel}.iluminacao")) if c.get("iluminacao") is not None else None
 
         shots.append(
             CameraShot(
@@ -252,6 +263,8 @@ def _parse_cameras(raw_cams: Any, duracao: float, manifest: SetManifest, label: 
                 alvo_final=alvo_final,
                 dof=dof,
                 fstop=fstop,
+                luz=shot_luz,
+                iluminacao=shot_ilum,
             )
         )
     return tuple(shots)
@@ -543,6 +556,8 @@ def _parse_props(
         escala = _num(o.get("escala", 1.0), f"{olabel}.escala", 0.05, 20.0)
         emissivo = bool(o.get("emissivo", False))
         luz_ativa = bool(o.get("luz_ativa", modelo == "lanterna"))
+        luz_cor = str(o["luz_cor"]).strip() if o.get("luz_cor") is not None else None
+        luz_energia = _num(o["luz_energia"], f"{olabel}.luz_energia", 0.0, 10000.0) if o.get("luz_energia") is not None else None
         inicio = _num(o["inicio"], f"{olabel}.inicio", 0.0, 3600.0) if o.get("inicio") is not None else None
         fim = _num(o["fim"], f"{olabel}.fim", 0.0, 3600.0) if o.get("fim") is not None else None
         if inicio is not None and fim is not None and fim <= inicio:
@@ -560,6 +575,8 @@ def _parse_props(
                 luz_ativa=luz_ativa,
                 inicio=inicio,
                 fim=fim,
+                luz_cor=luz_cor,
+                luz_energia=luz_energia,
             )
         )
     return tuple(props)
@@ -617,6 +634,7 @@ def load_project_data(
         if not isinstance(luz, str) or luz not in manifest.presets_luz:
             avail = ", ".join(sorted(manifest.presets_luz))
             raise Scene3DError(f"{slabel}.luz '{luz}' não existe no set '{manifest.name}' ({avail}).")
+        scene_ilum = dict(_obj(s["iluminacao"], f"{slabel}.iluminacao")) if s.get("iluminacao") is not None else None
 
         variacao = s.get("variacao")
         if variacao is not None:
@@ -687,6 +705,7 @@ def load_project_data(
                 audio=audio_path,
                 variacao=variacao,
                 word_timings=tuple(word_timings),
+                iluminacao=scene_ilum,
             )
         )
 

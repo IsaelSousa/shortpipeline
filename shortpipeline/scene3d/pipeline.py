@@ -1,6 +1,7 @@
 """Orquestração do motor Cena 3D: exportação, cache por cena, render paralelo e MP4."""
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import os
@@ -15,6 +16,7 @@ from typing import Any
 
 from .cache import compute_scene_cache_key, is_scene_cached
 from .character_export import export_character_sequence
+from .lighting import merge_lighting_config
 from .schema import ProjectSpec, SceneSpec, load_project_spec
 from .sets import REPO_ROOT, SetError, load_set_manifest, resolve_set_dir, resolve_set_variation
 
@@ -114,6 +116,20 @@ def _build_blender_job(
     preview: bool,
 ) -> dict[str, Any]:
     paleta, props_opcionais = resolve_set_variation(scene.manifest, scene.variacao)
+    scene_preset = merge_lighting_config(scene.manifest.presets_luz[scene.luz], scene.iluminacao)
+    cameras_payload: list[dict[str, Any]] = []
+    for cam in scene.cameras:
+        cam_dict = asdict(cam)
+        if cam.luz is not None or cam.iluminacao is not None:
+            shot_base = (
+                merge_lighting_config(scene.manifest.presets_luz[cam.luz], scene.iluminacao)
+                if cam.luz is not None
+                else scene_preset
+            )
+            cam_dict["shot_lighting"] = merge_lighting_config(shot_base, cam.iluminacao)
+        else:
+            cam_dict["shot_lighting"] = None
+        cameras_payload.append(cam_dict)
     return {
         "mode": "render_scene",
         "scene_id": scene.id,
@@ -138,8 +154,8 @@ def _build_blender_job(
                 "lens": list(scene.manifest.limites_camera.lens),
             },
         },
-        "preset_cfg": scene.manifest.presets_luz[scene.luz],
-        "cameras": [asdict(c) for c in scene.cameras],
+        "preset_cfg": scene_preset,
+        "cameras": cameras_payload,
         "personagens": [
             {
                 "id": ch.id,
@@ -172,6 +188,8 @@ def _build_blender_job(
                 "escala": obj.escala,
                 "emissivo": obj.emissivo,
                 "luz_ativa": obj.luz_ativa,
+                "luz_cor": obj.luz_cor,
+                "luz_energia": obj.luz_energia,
                 "anexo": asdict(obj.anexo),
                 "inicio": obj.inicio,
                 "fim": obj.fim,

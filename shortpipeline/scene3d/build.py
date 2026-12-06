@@ -24,6 +24,11 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from shortpipeline.scene3d.camera import compute_shot_dof, eval_character_world_pos, evaluate_shot_pose  # noqa: E402
+from shortpipeline.scene3d.lighting import (  # noqa: E402
+    eval_light_animation,
+    hex_to_linear_rgba,
+    resolve_character_lighting_for_char,
+)
 from shortpipeline.scene3d.props import build_prop  # noqa: E402
 from shortpipeline.scene3d.sets import CameraLimits  # noqa: E402
 
@@ -32,27 +37,20 @@ INK_HEX = "#271f33"
 
 def hex_to_linear(hex_color: str) -> tuple[float, float, float, float]:
     """Converte cor hex sRGB (#RRGGBB) para RGBA linear do Blender."""
-    h = hex_color.lstrip("#")
-    if len(h) == 8:
-        h = h[:6]
-    r, g, b = (int(h[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
-
-    def srgb_to_lin(c: float) -> float:
-        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-    return (srgb_to_lin(r), srgb_to_lin(g), srgb_to_lin(b), 1.0)
+    return hex_to_linear_rgba(hex_color)
 
 
 class SetHelpers:
     """API auxiliar passada para scripts procedurais de sets e construtores de props."""
 
-    def __init__(self, ink_hex: str = INK_HEX) -> None:
+    def __init__(self, ink_hex: str = INK_HEX, shading_cfg: dict[str, Any] | None = None) -> None:
         self.bpy = bpy
         self.bmesh = bmesh
         self.math = math
         self.Vector = Vector
         self.Euler = Euler
         self.ink_hex = ink_hex
+        self.shading_cfg = dict(shading_cfg or {})
         self._ink_material: bpy.types.Material | None = None
 
     def hex_to_linear(self, hex_color: str) -> tuple[float, float, float, float]:
@@ -119,6 +117,22 @@ class SetHelpers:
         high_hex: str,
         stops: tuple[float, float, float, float] = (0.16, 0.19, 0.54, 0.58),
     ) -> bpy.types.Material:
+        mode = str(self.shading_cfg.get("mode", "toon")).lower()
+        if mode in ("lit", "cinematic_toon"):
+            mat = bpy.data.materials.new(name=name)
+            nt = mat.node_tree
+            nt.nodes.clear()
+            out = nt.nodes.new("ShaderNodeOutputMaterial")
+            out.location = (320, 0)
+            bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+            bsdf.location = (0, 0)
+            bsdf.inputs["Base Color"].default_value = hex_to_linear(mid_hex)
+            bsdf.inputs["Roughness"].default_value = float(self.shading_cfg.get("roughness", 0.80))
+            if "Specular IOR Level" in bsdf.inputs:
+                bsdf.inputs["Specular IOR Level"].default_value = float(self.shading_cfg.get("specular", 0.22))
+            nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+            return mat
+
         mat = bpy.data.materials.new(name=name)
         nt = mat.node_tree
         nt.nodes.clear()
@@ -305,7 +319,55 @@ def load_set_geometry(helpers: SetHelpers, set_cfg: dict[str, Any], preset_cfg: 
         raise RuntimeError(f"builder_kind desconhecido: {kind}")
 
 
-def setup_lighting(preset_cfg: dict[str, Any]) -> None:
+def _orient_light_object(lobj: bpy.types.Object, lcfg: dict[str, Any], ltype: str) -> None:
+    if ltype not in ("AREA", "SPOT", "SUN"):
+        return
+    if "target_location" in lcfg and lcfg["target_location"] is not None:
+        vec = Vector(lcfg["target_location"]) - Vector(lobj.location)
+        if vec.length > 1e-6:
+            lobj.rotation_euler = vec.normalized().to_track_quat("-Z", "Y").to_euler()
+    elif "direction" in lcfg and lcfg["direction"] is not None:
+        ldir = Vector(lcfg["direction"]).normalized()
+        lobj.rotation_euler = ldir.to_track_quat("-Z", "Y").to_euler()
+
+
+def _create_light_object(lname: str, lcfg: dict[str, Any]) -> bpy.types.Object:
+    ltype = lcfg.get("type", "POINT").upper()
+    ldata = bpy.data.lights.new(name=lname, type=ltype)
+    ldata.energy = float(lcfg.get("energy", 20.0))
+    ldata.color = hex_to_linear(lcfg.get("color", "#FFFFFF"))[:3]
+    ldata.use_shadow = bool(lcfg.get("use_shadow", True))
+    if hasattr(ldata, "volume_factor") and "volume_factor" in lcfg:
+        ldata.volume_factor = float(lcfg["volume_factor"])
+    if hasattr(ldata, "diffuse_factor") and "diffuse_factor" in lcfg:
+        ldata.diffuse_factor = float(lcfg["diffuse_factor"])
+    if hasattr(ldata, "specular_factor") and "specular_factor" in lcfg:
+        ldata.specular_factor = float(lcfg["specular_factor"])
+    if ltype == "AREA":
+        ldata.shape = "RECTANGLE"
+        ldata.size = float(lcfg.get("size", 1.0))
+        ldata.size_y = float(lcfg.get("size_y", 1.0))
+    elif ltype == "POINT":
+        ldata.shadow_soft_size = float(lcfg.get("shadow_soft_size", 0.20))
+    elif ltype == "SPOT":
+        ldata.spot_size = math.radians(float(lcfg.get("spot_size_deg", 70.0)))
+        ldata.spot_blend = float(lcfg.get("spot_blend", 0.4))
+        ldata.shadow_soft_size = float(lcfg.get("shadow_soft_size", 0.15))
+    elif ltype == "SUN":
+        ldata.angle = math.radians(float(lcfg.get("angle_deg", 1.0)))
+
+    lobj = bpy.data.objects.new(lname, ldata)
+    lobj.location = tuple(lcfg.get("location", [0.0, 0.0, 2.0]))
+    _orient_light_object(lobj, lcfg, ltype)
+    bpy.context.collection.objects.link(lobj)
+    return lobj
+
+
+def setup_lighting(
+    preset_cfg: dict[str, Any],
+    extra_presets: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Cria mundo, sol e luzes da cena (incluindo luzes exclusivas de planos)."""
     scene = bpy.context.scene
     world = bpy.data.worlds.new("Cena3DWorld")
     scene.world = world
@@ -314,41 +376,245 @@ def setup_lighting(preset_cfg: dict[str, Any]) -> None:
         bg.inputs["Color"].default_value = hex_to_linear(preset_cfg.get("world_color", "#DCE6F0"))
         bg.inputs["Strength"].default_value = float(preset_cfg.get("world_strength", 0.35))
 
+    sun_obj: bpy.types.Object | None = None
+    all_presets = [preset_cfg, *(extra_presets or [])]
     sun_cfg = preset_cfg.get("sun", {})
-    if sun_cfg.get("enabled", True):
+    any_sun = sun_cfg.get("enabled", True) or any(
+        p.get("sun", {}).get("enabled", False) for p in (extra_presets or [])
+    )
+    if any_sun:
         sun_data = bpy.data.lights.new(name="Sol_Principal", type="SUN")
-        sun_data.energy = float(sun_cfg.get("energy", 3.0))
+        sun_data.energy = float(sun_cfg.get("energy", 3.0)) if sun_cfg.get("enabled", True) else 0.0
         sun_data.color = hex_to_linear(sun_cfg.get("color", "#FFF0D8"))[:3]
         sun_data.angle = math.radians(float(sun_cfg.get("angle_deg", 1.0)))
-        sun = bpy.data.objects.new("Sol_Principal", sun_data)
-        sun.location = (0.0, 0.0, 5.0)
+        sun_data.use_shadow = bool(sun_cfg.get("use_shadow", True))
+        if hasattr(sun_data, "volume_factor") and "volume_factor" in sun_cfg:
+            sun_data.volume_factor = float(sun_cfg["volume_factor"])
+        sun_obj = bpy.data.objects.new("Sol_Principal", sun_data)
+        sun_obj.location = (0.0, 0.0, 5.0)
         direction = Vector(sun_cfg.get("direction", [0.76, -0.32, -0.68])).normalized()
-        sun.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
-        bpy.context.collection.objects.link(sun)
+        sun_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        bpy.context.collection.objects.link(sun_obj)
 
-    for idx, lcfg in enumerate(preset_cfg.get("lights", [])):
-        ltype = lcfg.get("type", "POINT").upper()
-        lname = lcfg.get("name", f"Luz_{idx}")
-        ldata = bpy.data.lights.new(name=lname, type=ltype)
-        ldata.energy = float(lcfg.get("energy", 20.0))
-        ldata.color = hex_to_linear(lcfg.get("color", "#FFFFFF"))[:3]
-        if ltype == "AREA":
-            ldata.shape = "RECTANGLE"
-            ldata.size = float(lcfg.get("size", 1.0))
-            ldata.size_y = float(lcfg.get("size_y", 1.0))
-        elif ltype == "POINT":
-            ldata.shadow_soft_size = float(lcfg.get("shadow_soft_size", 0.20))
-        elif ltype == "SPOT":
-            ldata.spot_size = math.radians(float(lcfg.get("spot_size_deg", 70.0)))
-            ldata.spot_blend = float(lcfg.get("spot_blend", 0.4))
-            ldata.shadow_soft_size = float(lcfg.get("shadow_soft_size", 0.15))
+    lights_by_name: dict[str, bpy.types.Object] = {}
+    for pcfg in all_presets:
+        for idx, lcfg in enumerate(pcfg.get("lights", [])):
+            lname = lcfg.get("name", f"Luz_{idx}")
+            if lname in lights_by_name:
+                continue
+            lobj = _create_light_object(lname, lcfg)
+            if pcfg is not preset_cfg:
+                lobj.data.energy = 0.0
+            lights_by_name[lname] = lobj
 
-        lobj = bpy.data.objects.new(lname, ldata)
-        lobj.location = tuple(lcfg.get("location", [0.0, 0.0, 2.0]))
-        if "direction" in lcfg and ltype in ("AREA", "SPOT", "SUN"):
-            ldir = Vector(lcfg["direction"]).normalized()
-            lobj.rotation_euler = ldir.to_track_quat("-Z", "Y").to_euler()
-        bpy.context.collection.objects.link(lobj)
+    return {"world_bg": bg, "sun_obj": sun_obj, "lights_by_name": lights_by_name}
+
+
+def setup_volumetrics(preset_cfg: dict[str, Any], *, preview: bool = False) -> bpy.types.Object | None:
+    """Configura névoa volumétrica limitada a um volume no cenário para raios de luz no Eevee."""
+    vol = preset_cfg.get("volumetrics")
+    if not isinstance(vol, dict) or not vol.get("enabled", False):
+        return None
+    scene = bpy.context.scene
+    scene.eevee.use_volumetric_shadows = bool(vol.get("shadows", True))
+    scene.eevee.volumetric_start = float(vol.get("start", 0.2))
+    scene.eevee.volumetric_end = float(vol.get("end", 16.0))
+    scene.eevee.volumetric_samples = int(
+        vol.get("preview_samples", 24) if preview else vol.get("samples", 48)
+    )
+    scene.eevee.volumetric_shadow_samples = int(vol.get("shadow_samples", 16))
+    scene.eevee.volumetric_tile_size = str(vol.get("tile_size", "4"))
+
+    bmin = tuple(float(v) for v in vol.get("bounds_min", [-3.2, -5.0, -0.1]))
+    bmax = tuple(float(v) for v in vol.get("bounds_max", [3.2, 4.0, 3.6]))
+    mesh = bpy.data.meshes.new("Cena3D_FogDomain_Mesh")
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(
+        bm,
+        vec=(max(0.2, bmax[0] - bmin[0]), max(0.2, bmax[1] - bmin[1]), max(0.2, bmax[2] - bmin[2])),
+        verts=bm.verts,
+    )
+    bm.to_mesh(mesh)
+    bm.free()
+
+    obj = bpy.data.objects.new("Cena3D_FogDomain", mesh)
+    obj.location = ((bmin[0] + bmax[0]) * 0.5, (bmin[1] + bmax[1]) * 0.5, (bmin[2] + bmax[2]) * 0.5)
+    obj.visible_shadow = False
+
+    mat = bpy.data.materials.new("Cena3D_FogVolume")
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    scatter = nt.nodes.new("ShaderNodeVolumeScatter")
+    scatter.inputs["Color"].default_value = hex_to_linear(vol.get("color", "#9BB6DE"))
+    scatter.inputs["Density"].default_value = float(vol.get("density", 0.05))
+    scatter.inputs["Anisotropy"].default_value = float(vol.get("anisotropy", 0.66))
+    nt.links.new(scatter.outputs["Volume"], out.inputs["Volume"])
+    obj.data.materials.append(mat)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def setup_compositor(preset_cfg: dict[str, Any]) -> dict[str, Any]:
+    """Configura Color Management e pós-processamento (Bloom + Color Balance) no Blender 5.3."""
+    scene = bpy.context.scene
+    cm = preset_cfg.get("color_management") or {}
+    view_transform = cm.get("view_transform", preset_cfg.get("view_transform", "Standard"))
+    look = cm.get("look", preset_cfg.get("look", "None"))
+    try:
+        scene.view_settings.view_transform = str(view_transform)
+    except (TypeError, ValueError):
+        scene.view_settings.view_transform = "Standard"
+    try:
+        scene.view_settings.look = str(look)
+    except (TypeError, ValueError):
+        scene.view_settings.look = "None"
+    scene.view_settings.exposure = float(cm.get("exposure", preset_cfg.get("exposure", 0.0)))
+    scene.view_settings.gamma = float(cm.get("gamma", preset_cfg.get("gamma", 1.0)))
+
+    comp = preset_cfg.get("compositor")
+    if not isinstance(comp, dict) or not comp.get("enabled", False):
+        return {}
+
+    eff = scene.compositor_effects.new("Cena3DGrade")
+    ng = bpy.data.node_groups.new("Cena3DGradeTree", "CompositorNodeTree")
+    eff.node_group = ng
+    ng.interface.new_socket(name="Image", in_out="INPUT", socket_type="NodeSocketColor")
+    ng.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    gi = ng.nodes.new("NodeGroupInput")
+    go = ng.nodes.new("NodeGroupOutput")
+    prev_out = gi.outputs["Image"]
+
+    handles: dict[str, Any] = {}
+    glare_cfg = comp.get("glare")
+    if isinstance(glare_cfg, dict) and glare_cfg.get("enabled", True):
+        glare = ng.nodes.new("CompositorNodeGlare")
+        glare.inputs["Type"].default_value = str(glare_cfg.get("type", "Fog Glow"))
+        glare.inputs["Threshold"].default_value = float(glare_cfg.get("threshold", 0.9))
+        glare.inputs["Strength"].default_value = float(glare_cfg.get("strength", 0.35))
+        glare.inputs["Size"].default_value = float(glare_cfg.get("size", 0.7))
+        if "saturation" in glare_cfg:
+            glare.inputs["Saturation"].default_value = float(glare_cfg["saturation"])
+        if "tint" in glare_cfg:
+            glare.inputs["Tint"].default_value = hex_to_linear(glare_cfg["tint"])
+        ng.links.new(prev_out, glare.inputs["Image"])
+        prev_out = glare.outputs["Image"]
+        handles["glare"] = glare
+
+    cb_cfg = comp.get("color_balance")
+    if isinstance(cb_cfg, dict) and cb_cfg.get("enabled", True):
+        cb = ng.nodes.new("CompositorNodeColorBalance")
+        cb.inputs["Type"].default_value = "Lift/Gamma/Gain"
+        for slot in ("Lift", "Gamma", "Gain"):
+            val = cb_cfg.get(slot.lower())
+            if isinstance(val, (list, tuple)) and len(val) >= 3:
+                rgba = [i for i in cb.inputs if i.name == slot and i.type == "RGBA"][0]
+                rgba.default_value = (float(val[0]), float(val[1]), float(val[2]), 1.0)
+        if "factor" in cb_cfg:
+            cb.inputs["Factor"].default_value = float(cb_cfg["factor"])
+        ng.links.new(prev_out, cb.inputs["Image"])
+        prev_out = cb.outputs["Image"]
+        handles["color_balance"] = cb
+
+    ng.links.new(prev_out, go.inputs["Image"])
+    return handles
+
+
+def apply_frame_lighting(
+    *,
+    t: float,
+    shot_cfg: dict[str, Any],
+    rig: dict[str, Any],
+    char_materials: dict[str, bpy.types.Material],
+    comp_handles: dict[str, Any],
+) -> None:
+    """Atualiza luzes animadas, iluminação por plano e materiais 2.5D no instante `t`."""
+    bg = rig.get("world_bg")
+    if bg is not None:
+        bg.inputs["Color"].default_value = hex_to_linear(shot_cfg.get("world_color", "#DCE6F0"))
+        bg.inputs["Strength"].default_value = float(shot_cfg.get("world_strength", 0.35))
+
+    sun_obj = rig.get("sun_obj")
+    if sun_obj is not None:
+        sun_cfg = shot_cfg.get("sun", {})
+        if sun_cfg.get("enabled", True):
+            e, col = eval_light_animation(
+                sun_cfg.get("animacao") or sun_cfg.get("animation"),
+                t,
+                float(sun_cfg.get("energy", 3.0)),
+                sun_cfg.get("color", "#FFF0D8"),
+            )
+            sun_obj.data.energy = e
+            sun_obj.data.color = col
+            sun_obj.data.angle = math.radians(float(sun_cfg.get("angle_deg", 1.0)))
+            direction = Vector(sun_cfg.get("direction", [0.76, -0.32, -0.68])).normalized()
+            sun_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        else:
+            sun_obj.data.energy = 0.0
+
+    active_lights = {
+        lcfg.get("name", f"Luz_{idx}"): lcfg
+        for idx, lcfg in enumerate(shot_cfg.get("lights", []))
+    }
+    for lname, lobj in rig.get("lights_by_name", {}).items():
+        lcfg = active_lights.get(lname)
+        if lcfg is None:
+            lobj.data.energy = 0.0
+            continue
+        win_start = lcfg.get("inicio")
+        win_end = lcfg.get("fim")
+        if (win_start is not None and t < float(win_start)) or (win_end is not None and t > float(win_end)):
+            lobj.data.energy = 0.0
+            continue
+        e, col = eval_light_animation(
+            lcfg.get("animacao") or lcfg.get("animation"),
+            t,
+            float(lcfg.get("energy", 20.0)),
+            lcfg.get("color", "#FFFFFF"),
+        )
+        lobj.data.energy = e
+        lobj.data.color = col
+        if "location" in lcfg:
+            lobj.location = tuple(lcfg["location"])
+        ltype = lobj.data.type
+        _orient_light_object(lobj, lcfg, ltype)
+        if ltype == "SPOT":
+            if "spot_size_deg" in lcfg:
+                lobj.data.spot_size = math.radians(float(lcfg["spot_size_deg"]))
+            if "spot_blend" in lcfg:
+                lobj.data.spot_blend = float(lcfg["spot_blend"])
+            if "shadow_soft_size" in lcfg:
+                lobj.data.shadow_soft_size = float(lcfg["shadow_soft_size"])
+        elif ltype == "POINT" and "shadow_soft_size" in lcfg:
+            lobj.data.shadow_soft_size = float(lcfg["shadow_soft_size"])
+
+    char_lighting = shot_cfg.get(
+        "character_lighting",
+        {"tint_color": "#FFF2DE", "tint_factor": 0.18, "base_brightness": 0.92, "diffuse_mix": 0.14},
+    )
+    for cid, mat in char_materials.items():
+        eff = resolve_character_lighting_for_char(char_lighting, cid)
+        nt = mat.node_tree
+        if "CharTintColor" in nt.nodes:
+            nt.nodes["CharTintColor"].outputs[0].default_value = hex_to_linear(eff.get("tint_color", "#8EA9D6"))
+        if "CharTintFactor" in nt.nodes:
+            nt.nodes["CharTintFactor"].outputs[0].default_value = float(eff.get("tint_factor", 0.22))
+        if "CharAmbientFloor" in nt.nodes:
+            nt.nodes["CharAmbientFloor"].outputs[0].default_value = float(eff.get("ambient_floor", 0.18))
+        if "CharLightGain" in nt.nodes:
+            nt.nodes["CharLightGain"].outputs[0].default_value = float(eff.get("light_gain", 1.15))
+        if "CharBackMix" in nt.nodes:
+            nt.nodes["CharBackMix"].outputs[0].default_value = float(eff.get("back_mix", 0.35))
+
+    cb = comp_handles.get("color_balance")
+    cb_cfg = (shot_cfg.get("compositor") or {}).get("color_balance") if isinstance(shot_cfg.get("compositor"), dict) else None
+    if cb is not None and isinstance(cb_cfg, dict):
+        for slot in ("Lift", "Gamma", "Gain"):
+            val = cb_cfg.get(slot.lower())
+            if isinstance(val, (list, tuple)) and len(val) >= 3:
+                rgba = [i for i in cb.inputs if i.name == slot and i.type == "RGBA"][0]
+                rgba.default_value = (float(val[0]), float(val[1]), float(val[2]), 1.0)
 
 
 def make_character_material(
@@ -357,7 +623,8 @@ def make_character_material(
     frame_count: int,
     char_lighting: dict[str, Any],
 ) -> bpy.types.Material:
-    """Material unlit + resposta sutil (10-15%) às luzes da cena + escurecimento de noite + sombra."""
+    """Material 2.5D: legado (unlit+probe sutil) ou cinematográfico (normal cilíndrica + backlight + rolloff)."""
+    eff_cfg = resolve_character_lighting_for_char(char_lighting, char_id)
     mat = bpy.data.materials.new(name=f"Personagem25D_{char_id}")
     mat.surface_render_method = "BLENDED"
     mat.use_transparent_shadow = True
@@ -380,39 +647,194 @@ def make_character_material(
     tex.image_user.frame_offset = 0
     tex.image_user.use_auto_refresh = True
 
-    tint_color = char_lighting.get("tint_color", "#FFF2DE")
-    tint_factor = float(char_lighting.get("tint_factor", 0.18))
-    base_brightness = float(char_lighting.get("base_brightness", 0.92))
-    diffuse_mix = float(char_lighting.get("diffuse_mix", 0.14))
+    tint_color = eff_cfg.get("tint_color", "#FFF2DE")
+    tint_factor = float(eff_cfg.get("tint_factor", 0.18))
+    mode = str(eff_cfg.get("mode", "legacy")).lower()
 
-    tint = nt.nodes.new("ShaderNodeMix")
-    tint.data_type = "RGBA"
-    tint.blend_type = "MULTIPLY"
-    tint.location = (-160, 180)
-    tint.inputs["Factor"].default_value = tint_factor
-    tint.inputs["B"].default_value = hex_to_linear(tint_color)
+    if mode == "cinematic" or "ambient_floor" in eff_cfg or "light_gain" in eff_cfg:
+        ambient_floor = float(eff_cfg.get("ambient_floor", 0.18))
+        light_gain = float(eff_cfg.get("light_gain", 1.15))
+        back_mix = float(eff_cfg.get("back_mix", 0.35))
+        normal_curve = float(eff_cfg.get("normal_curve", 4.5))
+        rolloff = float(eff_cfg.get("rolloff", 0.25))
 
-    # Amostra sutil da iluminação 3D real da cena (Sol, poste, luminária, lanterna, sombras)
-    diff_probe = nt.nodes.new("ShaderNodeBsdfDiffuse")
-    diff_probe.location = (-460, -140)
-    diff_probe.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
-    diff_probe.inputs["Roughness"].default_value = 0.85
+        tc_node = nt.nodes.new("ShaderNodeRGB")
+        tc_node.name = "CharTintColor"
+        tc_node.outputs[0].default_value = hex_to_linear(tint_color)
 
-    s2rgb = nt.nodes.new("ShaderNodeShaderToRGB")
-    s2rgb.location = (-240, -140)
+        tf_node = nt.nodes.new("ShaderNodeValue")
+        tf_node.name = "CharTintFactor"
+        tf_node.outputs[0].default_value = tint_factor
 
-    light_blend = nt.nodes.new("ShaderNodeMix")
-    light_blend.data_type = "RGBA"
-    light_blend.blend_type = "MIX"
-    light_blend.location = (-20, -80)
-    light_blend.inputs["Factor"].default_value = diffuse_mix
-    light_blend.inputs["A"].default_value = (base_brightness, base_brightness, base_brightness, 1.0)
+        af_node = nt.nodes.new("ShaderNodeValue")
+        af_node.name = "CharAmbientFloor"
+        af_node.outputs[0].default_value = ambient_floor
 
-    lit_mult = nt.nodes.new("ShaderNodeMix")
-    lit_mult.data_type = "RGBA"
-    lit_mult.blend_type = "MULTIPLY"
-    lit_mult.location = (180, 140)
-    lit_mult.inputs["Factor"].default_value = 1.0
+        lg_node = nt.nodes.new("ShaderNodeValue")
+        lg_node.name = "CharLightGain"
+        lg_node.outputs[0].default_value = light_gain
+
+        bm_node = nt.nodes.new("ShaderNodeValue")
+        bm_node.name = "CharBackMix"
+        bm_node.outputs[0].default_value = back_mix
+
+        tint = nt.nodes.new("ShaderNodeMix")
+        tint.data_type = "RGBA"
+        tint.blend_type = "MULTIPLY"
+        tint.location = (-160, 180)
+        nt.links.new(tf_node.outputs[0], tint.inputs["Factor"])
+        nt.links.new(tex.outputs["Color"], tint.inputs["A"])
+        nt.links.new(tc_node.outputs[0], tint.inputs["B"])
+
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc.outputs["UV"], sep.inputs["Vector"])
+
+        sub_x = nt.nodes.new("ShaderNodeMath")
+        sub_x.operation = "SUBTRACT"
+        sub_x.inputs[1].default_value = 0.5
+        nt.links.new(sep.outputs["X"], sub_x.inputs[0])
+
+        mul_x = nt.nodes.new("ShaderNodeMath")
+        mul_x.operation = "MULTIPLY"
+        mul_x.inputs[1].default_value = normal_curve
+        nt.links.new(sub_x.outputs["Value"], mul_x.inputs[0])
+
+        clamp_x = nt.nodes.new("ShaderNodeClamp")
+        clamp_x.inputs["Min"].default_value = -0.85
+        clamp_x.inputs["Max"].default_value = 0.85
+        nt.links.new(mul_x.outputs["Value"], clamp_x.inputs["Value"])
+
+        geom = nt.nodes.new("ShaderNodeNewGeometry")
+        cross_r = nt.nodes.new("ShaderNodeVectorMath")
+        cross_r.operation = "CROSS_PRODUCT"
+        cross_r.inputs[0].default_value = (0.0, 0.0, 1.0)
+        nt.links.new(geom.outputs["Normal"], cross_r.inputs[1])
+
+        scale_r = nt.nodes.new("ShaderNodeVectorMath")
+        scale_r.operation = "SCALE"
+        nt.links.new(cross_r.outputs["Vector"], scale_r.inputs[0])
+        nt.links.new(clamp_x.outputs["Result"], scale_r.inputs["Scale"])
+
+        sub_y = nt.nodes.new("ShaderNodeMath")
+        sub_y.operation = "SUBTRACT"
+        sub_y.inputs[1].default_value = 0.5
+        nt.links.new(sep.outputs["Y"], sub_y.inputs[0])
+
+        mul_y = nt.nodes.new("ShaderNodeMath")
+        mul_y.operation = "MULTIPLY"
+        mul_y.inputs[1].default_value = 0.45
+        nt.links.new(sub_y.outputs["Value"], mul_y.inputs[0])
+
+        comb_z = nt.nodes.new("ShaderNodeCombineXYZ")
+        nt.links.new(mul_y.outputs["Value"], comb_z.inputs["Z"])
+
+        add_n1 = nt.nodes.new("ShaderNodeVectorMath")
+        add_n1.operation = "ADD"
+        nt.links.new(geom.outputs["Normal"], add_n1.inputs[0])
+        nt.links.new(scale_r.outputs["Vector"], add_n1.inputs[1])
+
+        add_n2 = nt.nodes.new("ShaderNodeVectorMath")
+        add_n2.operation = "ADD"
+        nt.links.new(add_n1.outputs["Vector"], add_n2.inputs[0])
+        nt.links.new(comb_z.outputs["Vector"], add_n2.inputs[1])
+
+        norm_n = nt.nodes.new("ShaderNodeVectorMath")
+        norm_n.operation = "NORMALIZE"
+        nt.links.new(add_n2.outputs["Vector"], norm_n.inputs[0])
+
+        diff_probe = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        diff_probe.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+        diff_probe.inputs["Roughness"].default_value = 0.85
+        nt.links.new(norm_n.outputs["Vector"], diff_probe.inputs["Normal"])
+
+        trans_probe = nt.nodes.new("ShaderNodeBsdfTranslucent")
+        trans_probe.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+        nt.links.new(geom.outputs["Normal"], trans_probe.inputs["Normal"])
+
+        mix_probe = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(bm_node.outputs[0], mix_probe.inputs["Fac"])
+        nt.links.new(diff_probe.outputs["BSDF"], mix_probe.inputs[1])
+        nt.links.new(trans_probe.outputs["BSDF"], mix_probe.inputs[2])
+
+        s2rgb = nt.nodes.new("ShaderNodeShaderToRGB")
+        nt.links.new(mix_probe.outputs["Shader"], s2rgb.inputs["Shader"])
+
+        v_gain = nt.nodes.new("ShaderNodeVectorMath")
+        v_gain.operation = "SCALE"
+        nt.links.new(s2rgb.outputs["Color"], v_gain.inputs[0])
+        nt.links.new(lg_node.outputs[0], v_gain.inputs["Scale"])
+
+        v_denom_s = nt.nodes.new("ShaderNodeVectorMath")
+        v_denom_s.operation = "SCALE"
+        v_denom_s.inputs["Scale"].default_value = rolloff
+        nt.links.new(v_gain.outputs["Vector"], v_denom_s.inputs[0])
+
+        v_denom = nt.nodes.new("ShaderNodeVectorMath")
+        v_denom.operation = "ADD"
+        v_denom.inputs[1].default_value = (1.0, 1.0, 1.0)
+        nt.links.new(v_denom_s.outputs["Vector"], v_denom.inputs[0])
+
+        v_comp = nt.nodes.new("ShaderNodeVectorMath")
+        v_comp.operation = "DIVIDE"
+        nt.links.new(v_gain.outputs["Vector"], v_comp.inputs[0])
+        nt.links.new(v_denom.outputs["Vector"], v_comp.inputs[1])
+
+        floor_vec = nt.nodes.new("ShaderNodeCombineXYZ")
+        nt.links.new(af_node.outputs[0], floor_vec.inputs["X"])
+        nt.links.new(af_node.outputs[0], floor_vec.inputs["Y"])
+        nt.links.new(af_node.outputs[0], floor_vec.inputs["Z"])
+
+        v_floor = nt.nodes.new("ShaderNodeVectorMath")
+        v_floor.operation = "ADD"
+        nt.links.new(v_comp.outputs["Vector"], v_floor.inputs[0])
+        nt.links.new(floor_vec.outputs["Vector"], v_floor.inputs[1])
+
+        lit_mult = nt.nodes.new("ShaderNodeMix")
+        lit_mult.data_type = "RGBA"
+        lit_mult.blend_type = "MULTIPLY"
+        lit_mult.location = (180, 140)
+        lit_mult.inputs["Factor"].default_value = 1.0
+        nt.links.new(tint.outputs["Result"], lit_mult.inputs["A"])
+        nt.links.new(v_floor.outputs["Vector"], lit_mult.inputs["B"])
+    else:
+        base_brightness = float(eff_cfg.get("base_brightness", 0.92))
+        diffuse_mix = float(eff_cfg.get("diffuse_mix", 0.14))
+
+        tint = nt.nodes.new("ShaderNodeMix")
+        tint.data_type = "RGBA"
+        tint.blend_type = "MULTIPLY"
+        tint.location = (-160, 180)
+        tint.inputs["Factor"].default_value = tint_factor
+        tint.inputs["B"].default_value = hex_to_linear(tint_color)
+
+        # Amostra sutil da iluminação 3D real da cena (Sol, poste, luminária, lanterna, sombras)
+        diff_probe = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        diff_probe.location = (-460, -140)
+        diff_probe.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+        diff_probe.inputs["Roughness"].default_value = 0.85
+
+        s2rgb = nt.nodes.new("ShaderNodeShaderToRGB")
+        s2rgb.location = (-240, -140)
+
+        light_blend = nt.nodes.new("ShaderNodeMix")
+        light_blend.data_type = "RGBA"
+        light_blend.blend_type = "MIX"
+        light_blend.location = (-20, -80)
+        light_blend.inputs["Factor"].default_value = diffuse_mix
+        light_blend.inputs["A"].default_value = (base_brightness, base_brightness, base_brightness, 1.0)
+
+        lit_mult = nt.nodes.new("ShaderNodeMix")
+        lit_mult.data_type = "RGBA"
+        lit_mult.blend_type = "MULTIPLY"
+        lit_mult.location = (180, 140)
+        lit_mult.inputs["Factor"].default_value = 1.0
+
+        nt.links.new(tex.outputs["Color"], tint.inputs["A"])
+        nt.links.new(diff_probe.outputs["BSDF"], s2rgb.inputs["Shader"])
+        nt.links.new(s2rgb.outputs["Color"], light_blend.inputs["B"])
+        nt.links.new(tint.outputs["Result"], lit_mult.inputs["A"])
+        nt.links.new(light_blend.outputs["Result"], lit_mult.inputs["B"])
 
     emit = nt.nodes.new("ShaderNodeEmission")
     emit.location = (380, 140)
@@ -442,11 +864,6 @@ def make_character_material(
     mix_final = nt.nodes.new("ShaderNodeMixShader")
     mix_final.location = (800, 0)
 
-    nt.links.new(tex.outputs["Color"], tint.inputs["A"])
-    nt.links.new(diff_probe.outputs["BSDF"], s2rgb.inputs["Shader"])
-    nt.links.new(s2rgb.outputs["Color"], light_blend.inputs["B"])
-    nt.links.new(tint.outputs["Result"], lit_mult.inputs["A"])
-    nt.links.new(light_blend.outputs["Result"], lit_mult.inputs["B"])
     nt.links.new(lit_mult.outputs["Result"], emit.inputs["Color"])
 
     nt.links.new(tex.outputs["Alpha"], mix_cam.inputs["Fac"])
@@ -856,8 +1273,15 @@ def build_shot_cameras(
 
 
 def configure_render(
-    *, width: int, height: int, fps: int, frame_count: int, preview: bool, file_format: str = "PNG"
-) -> None:
+    *,
+    width: int,
+    height: int,
+    fps: int,
+    frame_count: int,
+    preview: bool,
+    file_format: str = "PNG",
+    preset_cfg: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = width
@@ -873,11 +1297,15 @@ def configure_render(
     else:
         scene.render.image_settings.color_mode = "RGB"
 
-    scene.eevee.taa_render_samples = 16 if preview else 32
+    eevee_cfg = (preset_cfg or {}).get("eevee") or {}
+    default_samples = 16 if preview else 32
+    scene.eevee.taa_render_samples = int(
+        eevee_cfg.get("preview_samples", default_samples) if preview else eevee_cfg.get("samples", default_samples)
+    )
     scene.eevee.use_shadows = True
 
-    scene.view_settings.view_transform = "Standard"
-    scene.view_settings.look = "None"
+    setup_volumetrics(preset_cfg or {}, preview=preview)
+    return setup_compositor(preset_cfg or {})
 
 
 def render_set_preview(job: dict[str, Any]) -> None:
@@ -885,7 +1313,10 @@ def render_set_preview(job: dict[str, Any]) -> None:
     clear_scene()
     set_cfg = job["set"]
     preset_cfg = job["preset_cfg"]
-    helpers = SetHelpers(ink_hex=set_cfg["paleta"].get("ink", INK_HEX))
+    helpers = SetHelpers(
+        ink_hex=set_cfg["paleta"].get("ink", INK_HEX),
+        shading_cfg=preset_cfg.get("shading"),
+    )
     load_set_geometry(helpers, set_cfg, preset_cfg)
     setup_lighting(preset_cfg)
 
@@ -906,6 +1337,7 @@ def render_set_preview(job: dict[str, Any]) -> None:
         frame_count=1,
         preview=True,
         file_format="JPEG",
+        preset_cfg=preset_cfg,
     )
     out_path = Path(job["output_path"])
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -918,9 +1350,17 @@ def render_scene_job(job: dict[str, Any]) -> None:
     clear_scene()
     set_cfg = job["set"]
     preset_cfg = job["preset_cfg"]
-    helpers = SetHelpers(ink_hex=set_cfg["paleta"].get("ink", INK_HEX))
+    extra_presets = [
+        c["shot_lighting"]
+        for c in job.get("cameras", [])
+        if isinstance(c, dict) and isinstance(c.get("shot_lighting"), dict)
+    ]
+    helpers = SetHelpers(
+        ink_hex=set_cfg["paleta"].get("ink", INK_HEX),
+        shading_cfg=preset_cfg.get("shading"),
+    )
     load_set_geometry(helpers, set_cfg, preset_cfg)
-    setup_lighting(preset_cfg)
+    lighting_rig = setup_lighting(preset_cfg, extra_presets=extra_presets)
 
     fps = int(job["fps"])
     frame_count = int(job["frame_count"])
@@ -937,6 +1377,10 @@ def render_scene_job(job: dict[str, Any]) -> None:
         fps,
         prop_configs=job.get("objetos", []),
     )
+    shot_configs = [
+        (c.get("shot_lighting") if isinstance(c, dict) and isinstance(c.get("shot_lighting"), dict) else preset_cfg)
+        for c in job["cameras"]
+    ]
     first_cam = shots[0][2]
     bpy.context.scene.camera = first_cam
 
@@ -945,19 +1389,31 @@ def render_scene_job(job: dict[str, Any]) -> None:
         {"tint_color": "#FFF2DE", "tint_factor": 0.18, "base_brightness": 0.92, "diffuse_mix": 0.14},
     )
     char_objects: dict[str, bpy.types.Object] = {}
+    char_materials: dict[str, bpy.types.Material] = {}
     char_constraints: list[bpy.types.Constraint] = []
     char_frames_dirs: dict[str, Path] = {}
     for ccfg in job["personagens"]:
+        cid = ccfg["id"]
         obj, cns = create_character_billboard(ccfg, char_lighting, fps, first_cam)
-        char_objects[ccfg["id"]] = obj
+        char_objects[cid] = obj
+        mat = bpy.data.materials.get(f"Personagem25D_{cid}")
+        if mat is not None:
+            char_materials[cid] = mat
         char_constraints.append(cns)
-        char_frames_dirs[ccfg["id"]] = Path(ccfg["frames_dir"])
+        char_frames_dirs[cid] = Path(ccfg["frames_dir"])
 
     for pcfg in job.get("objetos", []):
         prop_obj = attach_prop_to_scene(helpers, pcfg, char_objects, char_frames_dirs, frame_count)
         apply_prop_window(prop_obj, pcfg.get("inicio"), pcfg.get("fim"), fps, frame_count)
 
-    configure_render(width=width, height=height, fps=fps, frame_count=frame_count, preview=preview)
+    comp_handles = configure_render(
+        width=width,
+        height=height,
+        fps=fps,
+        frame_count=frame_count,
+        preview=preview,
+        preset_cfg=preset_cfg,
+    )
 
     out_dir = Path(job["render_frames_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -968,18 +1424,25 @@ def render_scene_job(job: dict[str, Any]) -> None:
     frame_times: list[float] = []
     t_total_0 = time.perf_counter()
 
-    def active_camera_for_frame(fnum: int) -> bpy.types.Object:
-        for f0, f1, cam_obj in shots:
+    def active_shot_for_frame(fnum: int) -> tuple[bpy.types.Object, dict[str, Any]]:
+        for (f0, f1, cam_obj), scfg in zip(shots, shot_configs):
             if f0 <= fnum <= f1:
-                return cam_obj
-        return shots[-1][2]
+                return cam_obj, scfg
+        return shots[-1][2], shot_configs[-1]
 
     for frame_num in range(1, frame_count + 1):
-        cam_obj = active_camera_for_frame(frame_num)
+        cam_obj, active_shot_cfg = active_shot_for_frame(frame_num)
         scene.camera = cam_obj
         for cns in char_constraints:
             cns.target = cam_obj
         scene.frame_set(frame_num)
+        apply_frame_lighting(
+            t=(frame_num - 1) / fps,
+            shot_cfg=active_shot_cfg,
+            rig=lighting_rig,
+            char_materials=char_materials,
+            comp_handles=comp_handles,
+        )
         scene.render.filepath = str(out_dir / f"frame_{frame_num:04d}.png")
         t0 = time.perf_counter()
         bpy.ops.render.render(write_still=True)

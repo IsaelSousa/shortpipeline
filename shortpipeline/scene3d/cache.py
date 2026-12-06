@@ -11,7 +11,10 @@ from .schema import SceneSpec
 
 ENGINE_FILES = (
     Path(__file__).with_name("build.py"),
+    Path(__file__).with_name("lighting.py"),
+    Path(__file__).with_name("pipeline.py"),
     Path(__file__).with_name("props.py"),
+    Path(__file__).with_name("schema.py"),
     Path(__file__).with_name("character_export.py"),
     Path(__file__).with_name("camera.py"),
     Path(__file__).resolve().parents[2] / "engine25d" / "character.py",
@@ -32,6 +35,7 @@ def _serialize_scene(scene: SceneSpec) -> dict[str, Any]:
         "id": scene.id,
         "set_name": scene.set_name,
         "luz": scene.luz,
+        "iluminacao": scene.iluminacao,
         "variacao": scene.variacao,
         "duracao": scene.duracao,
         "word_timings": list(scene.word_timings),

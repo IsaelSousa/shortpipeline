@@ -111,8 +111,8 @@ def build_prop(helpers: Any, prop_cfg: dict[str, Any]) -> bpy.types.Object:
         _attach_part(lens, root)
         if prop_cfg.get("luz_ativa", True):
             spot_data = bpy.data.lights.new(name=f"{prop_id}_Feixe", type="SPOT")
-            spot_data.energy = 85.0
-            spot_data.color = helpers.hex_to_linear("#FFEBC2")[:3]
+            spot_data.energy = float(prop_cfg.get("luz_energia") or 85.0)
+            spot_data.color = helpers.hex_to_linear(prop_cfg.get("luz_cor") or "#FFEBC2")[:3]
             spot_data.spot_size = math.radians(46.0)
             spot_data.spot_blend = 0.45
             spot_data.shadow_soft_size = 0.08
@@ -149,7 +149,8 @@ def build_prop(helpers: Any, prop_cfg: dict[str, Any]) -> bpy.types.Object:
         _attach_part(tape, root)
 
     elif modelo == "celular":
-        screen_mat = helpers.make_emissive_material(f"PropMat_{prop_id}_Tela", "#B5ECFF", strength=1.7)
+        screen_hex = prop_cfg.get("luz_cor") or "#B5ECFF"
+        screen_mat = helpers.make_emissive_material(f"PropMat_{prop_id}_Tela", screen_hex, strength=2.2 if prop_cfg.get("luz_ativa") else 1.7)
         case = helpers.make_box(
             f"{prop_id}_Corpo", (0.076, 0.012, 0.156), (0.0, 0.0, 0.078),
             main_mat, bevel=0.003, outline_thickness=0.0035,
@@ -160,6 +161,17 @@ def build_prop(helpers: Any, prop_cfg: dict[str, Any]) -> bpy.types.Object:
         )
         _attach_part(case, root)
         _attach_part(screen, root)
+        if prop_cfg.get("luz_ativa", False):
+            pt_data = bpy.data.lights.new(name=f"{prop_id}_LuzTela", type="POINT")
+            pt_data.energy = float(prop_cfg.get("luz_energia") or 10.0)
+            pt_data.color = helpers.hex_to_linear(screen_hex)[:3]
+            pt_data.shadow_soft_size = 0.05
+            if hasattr(pt_data, "volume_factor"):
+                pt_data.volume_factor = 0.15
+            pt = bpy.data.objects.new(f"{prop_id}_LuzTela", pt_data)
+            pt.location = (0.0, -0.08, 0.09)
+            bpy.context.collection.objects.link(pt)
+            _attach_part(pt, root)
 
     elif modelo == "garrafa":
         cap_mat = helpers.make_toon_material(f"PropMat_{prop_id}_Tampa", "#7A2E2E", "#BD4848", "#E06B6B")
