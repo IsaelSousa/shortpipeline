@@ -8,13 +8,21 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
-from .cache import compute_scene_cache_key, is_scene_cached
+from .cache import (
+    compute_character_export_cache_key,
+    compute_exported_character_digest,
+    compute_scene_cache_key,
+    is_character_cached,
+    is_scene_cached,
+)
 from .character_export import export_character_sequence
 from .lighting import merge_lighting_config
 from .schema import ProjectSpec, SceneSpec, load_project_spec
@@ -199,6 +207,98 @@ def _build_blender_job(
     }
 
 
+_CHAR_EXPORT_LOCK_GUARD = threading.Lock()
+_CHAR_EXPORT_LOCKS: dict[Path, threading.Lock] = {}
+
+
+def _char_export_lock(char_dir: Path) -> threading.Lock:
+    with _CHAR_EXPORT_LOCK_GUARD:
+        lock = _CHAR_EXPORT_LOCKS.get(char_dir)
+        if lock is None:
+            lock = threading.Lock()
+            _CHAR_EXPORT_LOCKS[char_dir] = lock
+        return lock
+
+
+def _prepare_scene_characters(
+    scene: SceneSpec,
+    *,
+    cache_root: Path,
+    height: int,
+    fps: int,
+    preview: bool,
+    use_cache: bool,
+) -> tuple[dict[str, Path], dict[str, str], int, float, Path | None]:
+    """Exporta ou reaproveita do cache as sequências 2.5D de cada personagem da cena."""
+    t_export_0 = time.perf_counter()
+    frame_count = max(1, int(math.ceil(scene.duracao * fps)))
+    exported_dirs: dict[str, Path] = {}
+    char_digests: dict[str, str] = {}
+
+    if use_cache:
+        chars_cache_root = cache_root / "_characters"
+        chars_cache_root.mkdir(parents=True, exist_ok=True)
+        for ch in scene.personagens:
+            ckey = compute_character_export_cache_key(
+                scene, ch, fps=fps, render_height=height, preview=preview
+            )
+            char_dir = chars_cache_root / f"{ch.id}__{ckey}"
+            with _char_export_lock(char_dir):
+                if is_character_cached(char_dir):
+                    done = json.loads((char_dir / "char_done.json").read_text(encoding="utf-8"))
+                    char_digests[ch.id] = str(done["digest"])
+                    frame_count = int(done["frame_count"])
+                else:
+                    staging = chars_cache_root / f".tmp_{ch.id}__{ckey}_{uuid4().hex[:8]}"
+                    try:
+                        exp = export_character_sequence(
+                            scene,
+                            ch,
+                            staging,
+                            fps=fps,
+                            render_height=height,
+                            preview=preview,
+                        )
+                        digest = compute_exported_character_digest(staging)
+                        (staging / "char_done.json").write_text(
+                            json.dumps(
+                                {
+                                    "cache_key": ckey,
+                                    "digest": digest,
+                                    "frame_count": exp.frame_count,
+                                    "ok": True,
+                                }
+                            ),
+                            encoding="utf-8",
+                        )
+                        if char_dir.exists():
+                            shutil.rmtree(char_dir)
+                        staging.replace(char_dir)
+                        char_digests[ch.id] = digest
+                        frame_count = exp.frame_count
+                    finally:
+                        if staging.exists():
+                            shutil.rmtree(staging, ignore_errors=True)
+            exported_dirs[ch.id] = char_dir
+        return exported_dirs, char_digests, frame_count, time.perf_counter() - t_export_0, None
+
+    staging_root = cache_root / f".tmp_nocache_{scene.id}_{uuid4().hex[:8]}"
+    staging_root.mkdir(parents=True, exist_ok=True)
+    for ch in scene.personagens:
+        exp = export_character_sequence(
+            scene,
+            ch,
+            staging_root / ch.id,
+            fps=fps,
+            render_height=height,
+            preview=preview,
+        )
+        exported_dirs[ch.id] = exp.frames_dir
+        char_digests[ch.id] = compute_exported_character_digest(exp.frames_dir)
+        frame_count = exp.frame_count
+    return exported_dirs, char_digests, frame_count, time.perf_counter() - t_export_0, staging_root
+
+
 def _render_single_scene(
     scene: SceneSpec,
     *,
@@ -209,91 +309,105 @@ def _render_single_scene(
     preview: bool,
     use_cache: bool,
     blender_bin: str,
+    gpu_sem: threading.Semaphore | None = None,
 ) -> SceneRenderReport:
-    key = compute_scene_cache_key(scene, width=width, height=height, fps=fps, preview=preview)
+    exported_dirs, char_digests, frame_count, export_s, nocache_chars_root = _prepare_scene_characters(
+        scene,
+        cache_root=cache_root,
+        height=height,
+        fps=fps,
+        preview=preview,
+        use_cache=use_cache,
+    )
+    key = compute_scene_cache_key(
+        scene,
+        width=width,
+        height=height,
+        fps=fps,
+        preview=preview,
+        character_digests=char_digests,
+    )
     scene_dir = cache_root / f"{scene.id}__{key}"
     mp4_path = scene_dir / "scene.mp4"
     render_frames_dir = scene_dir / "render_frames"
     stats_path = scene_dir / "stats.json"
     done_path = scene_dir / "done.json"
 
-    if use_cache and is_scene_cached(scene_dir):
+    try:
+        if use_cache and is_scene_cached(scene_dir):
+            stats = json.loads(stats_path.read_text(encoding="utf-8")) if stats_path.is_file() else {}
+            return SceneRenderReport(
+                scene_id=scene.id,
+                set_name=scene.set_name,
+                cache_key=key,
+                cache_hit=True,
+                scene_dir=scene_dir,
+                mp4_path=mp4_path,
+                render_frames_dir=render_frames_dir,
+                stats=stats,
+            )
+
+        scene_dir.mkdir(parents=True, exist_ok=True)
+        if nocache_chars_root is not None:
+            chars_root = scene_dir / "characters"
+            if chars_root.exists():
+                shutil.rmtree(chars_root)
+            nocache_chars_root.replace(chars_root)
+            nocache_chars_root = None
+            exported_dirs = {ch.id: chars_root / ch.id for ch in scene.personagens}
+
+        job = _build_blender_job(
+            scene,
+            exported_dirs=exported_dirs,
+            render_frames_dir=render_frames_dir,
+            stats_path=stats_path,
+            width=width,
+            height=height,
+            fps=fps,
+            frame_count=frame_count,
+            preview=preview,
+        )
+        job_path = scene_dir / "job.json"
+        job_path.write_text(json.dumps(job, indent=2, ensure_ascii=False), encoding="utf-8")
+
+        cmd = [
+            blender_bin,
+            "-b",
+            "--factory-startup",
+            "--python-exit-code",
+            "1",
+            "--python",
+            str(BUILD_SCRIPT),
+            "--",
+            "--job",
+            str(job_path),
+        ]
+        if gpu_sem is not None:
+            with gpu_sem:
+                subprocess.run(cmd, check=True)
+        else:
+            subprocess.run(cmd, check=True)
+
+        _encode_scene_mp4(render_frames_dir, mp4_path, fps=fps, crf=21 if preview else 18)
+
         stats = json.loads(stats_path.read_text(encoding="utf-8")) if stats_path.is_file() else {}
+        stats["export_25d_s"] = round(export_s, 3)
+        stats_path.write_text(json.dumps(stats, indent=2, ensure_ascii=False), encoding="utf-8")
+        done_path.write_text(json.dumps({"cache_key": key, "ok": True}), encoding="utf-8")
+
         return SceneRenderReport(
             scene_id=scene.id,
             set_name=scene.set_name,
             cache_key=key,
-            cache_hit=True,
+            cache_hit=False,
             scene_dir=scene_dir,
             mp4_path=mp4_path,
             render_frames_dir=render_frames_dir,
             stats=stats,
         )
-
-    scene_dir.mkdir(parents=True, exist_ok=True)
-    chars_root = scene_dir / "characters"
-    exported_dirs: dict[str, Path] = {}
-    t_export_0 = time.perf_counter()
-    frame_count = max(1, int(math.ceil(scene.duracao * fps)))
-
-    for ch in scene.personagens:
-        exp = export_character_sequence(
-            scene,
-            ch,
-            chars_root / ch.id,
-            fps=fps,
-            render_height=height,
-            preview=preview,
-        )
-        exported_dirs[ch.id] = exp.frames_dir
-        frame_count = exp.frame_count
-    export_s = time.perf_counter() - t_export_0
-
-    job = _build_blender_job(
-        scene,
-        exported_dirs=exported_dirs,
-        render_frames_dir=render_frames_dir,
-        stats_path=stats_path,
-        width=width,
-        height=height,
-        fps=fps,
-        frame_count=frame_count,
-        preview=preview,
-    )
-    job_path = scene_dir / "job.json"
-    job_path.write_text(json.dumps(job, indent=2, ensure_ascii=False), encoding="utf-8")
-
-    cmd = [
-        blender_bin,
-        "-b",
-        "--factory-startup",
-        "--python-exit-code",
-        "1",
-        "--python",
-        str(BUILD_SCRIPT),
-        "--",
-        "--job",
-        str(job_path),
-    ]
-    subprocess.run(cmd, check=True)
-
-    _encode_scene_mp4(render_frames_dir, mp4_path, fps=fps, crf=21 if preview else 18)
-
-    stats = json.loads(stats_path.read_text(encoding="utf-8")) if stats_path.is_file() else {}
-    stats["export_25d_s"] = round(export_s, 3)
-    stats_path.write_text(json.dumps(stats, indent=2, ensure_ascii=False), encoding="utf-8")
-    done_path.write_text(json.dumps({"cache_key": key, "ok": True}), encoding="utf-8")
-
-    return SceneRenderReport(
-        scene_id=scene.id,
-        set_name=scene.set_name,
-        cache_key=key,
-        cache_hit=False,
-        scene_dir=scene_dir,
-        mp4_path=mp4_path,
-        render_frames_dir=render_frames_dir,
-        stats=stats,
-    )
+    finally:
+        if nocache_chars_root is not None and nocache_chars_root.exists():
+            shutil.rmtree(nocache_chars_root, ignore_errors=True)
 
 
 def render_project(
@@ -319,9 +433,11 @@ def render_project(
     cache_root = Path(cache_dir).resolve() if cache_dir else DEFAULT_CACHE_DIR
     cache_root.mkdir(parents=True, exist_ok=True)
 
-    # Medido numa GPU só: 2 Blenders em paralelo rendem mais que 1 ou 3 (3 disputam a GPU).
+    # Medido numa GPU só (16 samples): 1 Blender por vez na GPU rende mais que 2 (1.21 vs 1.33 s/quadro efetivos),
+    # mantendo 2 workers para sobrepor exportação 2.5D (CPU) e encode MP4 (CPU) enquanto a GPU renderiza.
     workers = max_workers or min(len(spec.cenas), max(1, (os.cpu_count() or 2) // 2), 2)
     workers = max(1, workers)
+    gpu_sem = threading.Semaphore(1)
 
     t0 = time.perf_counter()
     results_by_idx: dict[int, SceneRenderReport] = {}
@@ -337,6 +453,7 @@ def render_project(
                 preview=preview,
                 use_cache=use_cache,
                 blender_bin=blender,
+                gpu_sem=gpu_sem,
             ): idx
             for idx, scene in enumerate(spec.cenas)
         }
