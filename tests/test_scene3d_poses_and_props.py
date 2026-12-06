@@ -235,3 +235,21 @@ def test_schema_rejects_invalid_character_window():
     bad = _base_scene([{"id": "a", "marca": "centro", "inicio": 2.0, "fim": 1.0, "style": {"body": "neutral"}}])
     with pytest.raises(Scene3DError):
         load_project_data(bad)
+
+
+@pytest.mark.parametrize("view", ["front", "three_quarter"])
+def test_seated_front_arms_keep_elbows_outside_hands(view):
+    """Seated arms must not cross the chest: each elbow sits outside its own hand."""
+    scene = load_scene_data(
+        {
+            "width": 420, "height": 520, "fps": 10, "duration": 1.0,
+            "layers": [{"type": "character", "id": "p", "x": 0, "y": 200, "pose": "sentado",
+                        "style": {"view": view, "outfit": "clown"}}],
+        },
+        Path(__file__),
+    )
+    joints, *_ = scene.layers[0].pose(0.3)
+    left_elbow = joints["left_forearm"]
+    right_elbow = joints["right_forearm"]
+    assert left_elbow.x < joints["left_hand"].x
+    assert right_elbow.x > joints["right_hand"].x

@@ -362,8 +362,9 @@ class Character:
                 left = self._reach(seat * 0.72, shoulder_y + self.upper * 1.12, left_sx, shoulder_y, bend=1)
                 right = self._reach(-seat * 0.72, shoulder_y + self.upper * 1.12, right_sx, shoulder_y, bend=-1)
             else:
-                left = self._reach(-seat * 0.68, shoulder_y + self.upper * 1.15, left_sx, shoulder_y, bend=1)
-                right = self._reach(seat * 0.68, shoulder_y + self.upper * 1.15, right_sx, shoulder_y, bend=-1)
+                # Mirror of the back view: elbows flare outward, hands rest on the thighs.
+                left = self._reach(-seat * 0.68, shoulder_y + self.upper * 1.15, left_sx, shoulder_y, bend=-1)
+                right = self._reach(seat * 0.68, shoulder_y + self.upper * 1.15, right_sx, shoulder_y, bend=1)
         elif self.stance == "deitado":
             left = (5.0, -5.0)
             right = (11.0, -9.0)
