@@ -724,25 +724,17 @@ def build_engine25d_scene_dict(
     return payload
 
 
-def export_character_sequence(
+def _export_context(
     scene_spec: SceneSpec,
     char_spec: CharacterSpec,
-    output_dir: Path,
     *,
     fps: int,
     render_height: int,
-    preview: bool = False,
-    speech_audio: Path | None = None,
-    word_timings: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None = None,
-) -> ExportedCharacter:
-    """Exporta sequência PNG RGBA + JSON de anchors por quadro para um personagem."""
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    for old in output_dir.glob("frame_*.png"):
-        old.unlink()
-    for old in output_dir.glob("frame_*.json"):
-        old.unlink()
-
+    preview: bool,
+    speech_audio: Path | None,
+    word_timings: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None,
+) -> dict[str, Any]:
+    """Monta tudo o que a exportação precisa (determinístico: cada processo reconstrói igual)."""
     height_factor = float(char_spec.style.get("height", 1.0))
     base_canvas_w = 440.0 if char_spec.pose == "deitado" else BASE_CANVAS_UNITS_W
     unit_w = base_canvas_w * max(1.0, height_factor)
@@ -810,56 +802,78 @@ def export_character_sequence(
             sc = replace(sc, layers=(gated_ch, *sc.layers[1:]))
         scenes_by_view[(view_name, b_flip)] = sc
 
-    def to_anchor_entry(
-        ax: float, ay: float, rot: float, *, flip: bool = False, local_y: float = 0.0
-    ) -> dict[str, Any]:
-        if flip:
-            ax = -ax
-            rot = -rot
-        u = 0.5 + ax / canvas_w
-        v = 0.5 - ay / canvas_h
-        local_x = (u - 0.5) * plane_w
-        local_z = z_bottom + v * plane_h
-        return {
-            "px": [round(canvas_w * u, 2), round(canvas_h * (1.0 - v), 2)],
-            "uv": [round(u, 6), round(v, 6)],
-            "local_m": [round(local_x, 5), round(local_y, 5), round(local_z, 5)],
-            "rotation_deg": round(float(rot), 3),
-        }
+    return {
+        "canvas_w": canvas_w,
+        "canvas_h": canvas_h,
+        "char_scale": char_scale,
+        "plane_w": plane_w,
+        "plane_h": plane_h,
+        "z_bottom": z_bottom,
+        "total": total,
+        "frame_views": frame_views,
+        "frame_blends": frame_blends,
+        "turn_scales": turn_scales,
+        "scenes_by_view": scenes_by_view,
+    }
 
-    def sample_anchors(ch: Any, t: float, *, flip: bool, view_name: str) -> dict[str, dict[str, Any]]:
-        root_state = ch.anchor(t, "root")
-        feet = _foot_anchors(ch, t, root_state)
-        payload = {
-            "root": to_anchor_entry(root_state["x"], root_state["y"], root_state["rotation"], flip=flip),
-            "left_foot": to_anchor_entry(*feet["left_foot"], flip=flip),
-            "right_foot": to_anchor_entry(*feet["right_foot"], flip=flip),
-        }
-        for name in ("head", "hand", "left_hand", "right_hand"):
-            st = ch.anchor(t, name)
-            payload[name] = to_anchor_entry(
-                st["x"], st["y"], st["rotation"], flip=flip, local_y=_hand_depth_m(view_name, name)
-            )
-        return payload
 
-    for idx in range(total):
-        view_name, flip = frame_views[idx]
-        blend_entries = frame_blends[idx]
-        turn_scale = turn_scales[idx]
+def _anchor_entry(
+    ctx: dict[str, Any], ax: float, ay: float, rot: float, *, flip: bool = False, local_y: float = 0.0
+) -> dict[str, Any]:
+    canvas_w, canvas_h = ctx["canvas_w"], ctx["canvas_h"]
+    if flip:
+        ax = -ax
+        rot = -rot
+    u = 0.5 + ax / canvas_w
+    v = 0.5 - ay / canvas_h
+    local_x = (u - 0.5) * ctx["plane_w"]
+    local_z = ctx["z_bottom"] + v * ctx["plane_h"]
+    return {
+        "px": [round(canvas_w * u, 2), round(canvas_h * (1.0 - v), 2)],
+        "uv": [round(u, 6), round(v, 6)],
+        "local_m": [round(local_x, 5), round(local_y, 5), round(local_z, 5)],
+        "rotation_deg": round(float(rot), 3),
+    }
+
+
+def _sample_anchors(ctx: dict[str, Any], ch: Any, t: float, *, flip: bool, view_name: str) -> dict[str, dict[str, Any]]:
+    root_state = ch.anchor(t, "root")
+    feet = _foot_anchors(ch, t, root_state)
+    payload = {
+        "root": _anchor_entry(ctx, root_state["x"], root_state["y"], root_state["rotation"], flip=flip),
+        "left_foot": _anchor_entry(ctx, *feet["left_foot"], flip=flip),
+        "right_foot": _anchor_entry(ctx, *feet["right_foot"], flip=flip),
+    }
+    for name in ("head", "hand", "left_hand", "right_hand"):
+        st = ch.anchor(t, name)
+        payload[name] = _anchor_entry(
+            ctx, st["x"], st["y"], st["rotation"], flip=flip, local_y=_hand_depth_m(view_name, name)
+        )
+    return payload
+
+
+def _write_export_frames(
+    ctx: dict[str, Any], scene_spec: SceneSpec, char_spec: CharacterSpec, output_dir: Path, fps: int,
+    indices: range,
+) -> None:
+    for idx in indices:
+        view_name, flip = ctx["frame_views"][idx]
+        blend_entries = ctx["frame_blends"][idx]
+        turn_scale = ctx["turn_scales"][idx]
         t = min(scene_spec.duracao, idx / fps)
         frame_num = idx + 1
 
         weighted_images: list[tuple[Image.Image, float]] = []
         weighted_anchors: list[tuple[dict[str, dict[str, Any]], float]] = []
         for b_view, b_flip, weight in blend_entries:
-            e25d_scene = scenes_by_view[(b_view, b_flip)]
+            e25d_scene = ctx["scenes_by_view"][(b_view, b_flip)]
             ch = e25d_scene.layers[0]
             t_clamped = min(e25d_scene.duration, t)
             raw_img = render_frame(e25d_scene, t_clamped, transparent=True)
             if b_flip:
                 raw_img = raw_img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
             weighted_images.append((raw_img, weight))
-            weighted_anchors.append((sample_anchors(ch, t_clamped, flip=b_flip, view_name=b_view), weight))
+            weighted_anchors.append((_sample_anchors(ctx, ch, t_clamped, flip=b_flip, view_name=b_view), weight))
 
         blended_img = blend_rgba_sprites(weighted_images)
         img = bleed_transparent_rgb(blended_img)
@@ -885,6 +899,77 @@ def export_character_sequence(
             json.dumps(frame_meta, ensure_ascii=False), encoding="utf-8"
         )
 
+
+def _export_chunk_worker(args: tuple) -> None:
+    scene_spec, char_spec, output_dir, fps, render_height, preview, speech_audio, word_timings, start, stop = args
+    ctx = _export_context(
+        scene_spec, char_spec, fps=fps, render_height=render_height, preview=preview,
+        speech_audio=speech_audio, word_timings=word_timings,
+    )
+    _write_export_frames(ctx, scene_spec, char_spec, Path(output_dir), fps, range(start, stop))
+
+
+def export_workers() -> int:
+    """Processos por exportação de personagem (SHORTPIPELINE_EXPORT_WORKERS sobrescreve)."""
+    import os
+
+    env = os.environ.get("SHORTPIPELINE_EXPORT_WORKERS")
+    if env:
+        try:
+            return max(1, int(env))
+        except ValueError:
+            pass
+    return max(1, min(6, (os.cpu_count() or 2) // 3))
+
+
+def export_character_sequence(
+    scene_spec: SceneSpec,
+    char_spec: CharacterSpec,
+    output_dir: Path,
+    *,
+    fps: int,
+    render_height: int,
+    preview: bool = False,
+    speech_audio: Path | None = None,
+    word_timings: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None = None,
+    workers: int | None = None,
+) -> ExportedCharacter:
+    """Exporta sequência PNG RGBA + JSON de anchors por quadro para um personagem.
+
+    Os quadros são independentes, então são divididos entre processos; o resultado é idêntico
+    ao da exportação serial.
+    """
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for old in output_dir.glob("frame_*.png"):
+        old.unlink()
+    for old in output_dir.glob("frame_*.json"):
+        old.unlink()
+
+    ctx = _export_context(
+        scene_spec, char_spec, fps=fps, render_height=render_height, preview=preview,
+        speech_audio=speech_audio, word_timings=word_timings,
+    )
+    total = ctx["total"]
+    n = workers if workers is not None else export_workers()
+    n = max(1, min(n, total // 24 or 1))
+    if n <= 1:
+        _write_export_frames(ctx, scene_spec, char_spec, output_dir, fps, range(total))
+    else:
+        import multiprocessing as mp
+        from concurrent.futures import ProcessPoolExecutor
+
+        step = math.ceil(total / n)
+        chunks = [
+            (scene_spec, char_spec, str(output_dir), fps, render_height, preview, speech_audio,
+             list(word_timings) if word_timings is not None else None, a, min(total, a + step))
+            for a in range(0, total, step)
+        ]
+        with ProcessPoolExecutor(max_workers=n, mp_context=mp.get_context("spawn")) as pool:
+            for _ in pool.map(_export_chunk_worker, chunks):
+                pass
+
+    canvas_w, canvas_h = ctx["canvas_w"], ctx["canvas_h"]
     meta = {
         "character_id": char_spec.id,
         "fps": fps,
@@ -892,10 +977,10 @@ def export_character_sequence(
         "frame_count": total,
         "width": canvas_w,
         "height": canvas_h,
-        "char_scale": round(char_scale, 5),
-        "plane_w": round(plane_w, 5),
-        "plane_h": round(plane_h, 5),
-        "z_bottom": round(z_bottom, 5),
+        "char_scale": round(ctx["char_scale"], 5),
+        "plane_w": round(ctx["plane_w"], 5),
+        "plane_h": round(ctx["plane_h"], 5),
+        "z_bottom": round(ctx["z_bottom"], 5),
     }
     meta_path = output_dir / "meta.json"
     meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -907,8 +992,8 @@ def export_character_sequence(
         frame_count=total,
         width=canvas_w,
         height=canvas_h,
-        plane_w=plane_w,
-        plane_h=plane_h,
-        z_bottom=z_bottom,
-        char_scale=char_scale,
+        plane_w=ctx["plane_w"],
+        plane_h=ctx["plane_h"],
+        z_bottom=ctx["z_bottom"],
+        char_scale=ctx["char_scale"],
     )
