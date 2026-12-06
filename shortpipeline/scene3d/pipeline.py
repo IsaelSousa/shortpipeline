@@ -319,7 +319,8 @@ def render_project(
     cache_root = Path(cache_dir).resolve() if cache_dir else DEFAULT_CACHE_DIR
     cache_root.mkdir(parents=True, exist_ok=True)
 
-    workers = max_workers or min(len(spec.cenas), max(1, (os.cpu_count() or 2) // 2), 3)
+    # Medido numa GPU só: 2 Blenders em paralelo rendem mais que 1 ou 3 (3 disputam a GPU).
+    workers = max_workers or min(len(spec.cenas), max(1, (os.cpu_count() or 2) // 2), 2)
     workers = max(1, workers)
 
     t0 = time.perf_counter()
