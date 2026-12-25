@@ -193,7 +193,8 @@ def _words(c: Ctx) -> list[dict]:
     return words
 
 
-async def _captioned(c: Ctx, silent: Path, dest: Path, size: tuple[int, int]) -> Path:
+async def _captioned(c: Ctx, silent: Path, dest: Path, size: tuple[int, int], *,
+                     caption_zones: list[dict] | None = None) -> Path:
     opts = c.ch.get("animated") or {}
     if not opts.get("captions", True):
         return silent
@@ -201,8 +202,11 @@ async def _captioned(c: Ctx, silent: Path, dest: Path, size: tuple[int, int]) ->
     video = {**c.ch["video"], "words_per_caption": int(opts.get("caption_words") or 3)}
     scale = size[0] / render.W
     render.build_ass(_words(c), video, ass, size,
-                     size=round(int(video.get("caption_size") or 92) * scale) if scale != 1 else None)
-    await render.ffmpeg(["-i", str(silent), "-vf", f"ass='{ass}':fontsdir='{config.FONTS_DIR}',format=yuv420p",
+                     size=round(int(video.get("caption_size") or 92) * scale) if scale != 1 else None,
+                     caption_zones=caption_zones)
+    # Trim before muxing so B-frames retain their presentation order.
+    total = sum(c.data["durations"])
+    await render.ffmpeg(["-i", str(silent), "-t", f"{total:.3f}", "-vf", f"ass='{ass}':fontsdir='{config.FONTS_DIR}',format=yuv420p",
                          "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-an", str(dest)])
     return dest
 

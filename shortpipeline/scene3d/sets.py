@@ -58,6 +58,30 @@ class SetManifest:
     presets_luz: dict[str, dict[str, Any]]
     preview_path: Path | None
     variacoes: dict[str, dict[str, Any]] = field(default_factory=dict)
+    colisoes: tuple[dict[str, Any], ...] = ()
+
+
+def validate_collision_boxes(value: Any, label: str, *, named: bool = True) -> tuple[dict[str, Any], ...]:
+    """Valida proxies de colisão em metros, com rotação em torno de Z."""
+    if not isinstance(value, list):
+        raise SetError(f"{label} deve ser uma lista de caixas.")
+    result = []
+    for idx, item in enumerate(value):
+        path = f"{label}[{idx}]"
+        box = _as_dict(item, path)
+        identifier = box.get("id")
+        if named and (not isinstance(identifier, str) or not identifier.strip()):
+            raise SetError(f"{path}.id é obrigatório.")
+        center, size = (box.get(key) for key in ("centro", "tamanho"))
+        if any(not isinstance(v, list) or len(v) != 3 for v in (center, size)):
+            raise SetError(f"{path} precisa de centro e tamanho em 3 eixos.")
+        center = _as_vec3(center, f"{path}.centro")
+        size = _as_vec3(size, f"{path}.tamanho")
+        if min(size) <= 0:
+            raise SetError(f"{path}.tamanho precisa ser positivo nos três eixos.")
+        result.append({"id": identifier, "centro": center, "tamanho": size,
+                       "angulo": _as_float(box.get("angulo", 0), f"{path}.angulo")})
+    return tuple(result)
 
 
 def resolve_set_variation(manifest: SetManifest, variacao: str | None = None) -> tuple[dict[str, Any], tuple[str, ...]]:
@@ -304,4 +328,5 @@ def load_set_manifest(set_dir: str | Path) -> SetManifest:
         presets_luz=presets_luz,
         preview_path=preview_path,
         variacoes=variacoes,
+        colisoes=validate_collision_boxes(data.get("colisoes", []), "manifest.colisoes"),
     )

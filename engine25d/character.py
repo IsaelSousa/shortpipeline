@@ -9,32 +9,54 @@ from .kinematics import planar_angles
 from .scene import Layer, SceneError, Track, _asset_path, _color, _image_layer, _json_object, _number, _object, _shape_image, _track, _transform_tracks
 
 ACTION_DURATIONS = {
-    "acenar": 1.5, "apontar": 1.35, "guitarra": 0.38, "falar": 1.6, "andar": 1.6, "levantar_escudo": 1.8,
-    "maos_rosto": 1.5, "mao_queixo": 1.8, "encolher_ombros": 1.3, "correr": 1.2, "pular": 0.9,
-    "olhar_cima": 1.4, "olhar_lado": 1.4, "suando": 3.0,
-    "surpreso": 1.6, "assustado": 1.6, "triste": 1.8, "bravo": 1.6, "pensativo": 1.8, "aliviado": 1.6,
+    "acenar": 1.5, "apontar": 1.35, "tapa_orelha": 1.1, "guitarra": 0.38, "falar": 1.6, "andar": 1.6, "levantar_escudo": 1.8,
+    "maos_rosto": 1.5, "mao_queixo": 1.8, "encolher_ombros": 1.3, "alcancar": 2.0, "correr": 1.2, "pular": 0.9,
+    "apoiar": 2.0, "olhar_cima": 1.4, "olhar_lado": 1.4, "cabecear": 1.8, "suando": 3.0,
+    "puxar": 1.6, "ser_puxado": 1.4, "cair": 1.4, "agarrar": 1.6, "ajoelhar": 1.8,
+    "levantar_objeto": 2.0, "abrir_porta": 1.6, "pegar_objeto": 1.5,
+    "agachar": 2.0, "segurar_perna": 2.2, "erguer_celular": 2.2, "despejar_po": 2.0, "mexer_copo": 2.0, "amarrar_tenis": 2.4,
+    "levantar": 1.6, "segurar_corrimao": 2.0,
+    "surpreso": 1.6, "assustado": 1.6, "triste": 1.8, "bravo": 1.6, "pensativo": 1.8, "aliviado": 1.6, "dormir": 4.0,
 }
 ACTION_CHANNELS = {
-    "acenar": "gesture", "apontar": "gesture", "maos_rosto": "gesture", "mao_queixo": "gesture",
-    "encolher_ombros": "gesture", "guitarra": "guitar", "falar": "speech",
-    "andar": "walk", "correr": "walk", "pular": "jump", "levantar_escudo": "shield",
-    "olhar_cima": "head", "olhar_lado": "head", "suando": "sweat",
+    "acenar": "gesture", "apontar": "gesture", "tapa_orelha": "gesture", "maos_rosto": "gesture", "mao_queixo": "gesture",
+    "encolher_ombros": "gesture", "alcancar": "gesture", "apoiar": "gesture", "guitarra": "guitar", "falar": "speech",
+    "puxar": "gesture", "ser_puxado": "gesture", "cair": "gesture", "agarrar": "gesture",
+    "ajoelhar": "gesture", "levantar_objeto": "gesture", "abrir_porta": "gesture", "pegar_objeto": "gesture",
+    "agachar": "gesture", "segurar_perna": "gesture", "erguer_celular": "gesture",
+    "despejar_po": "gesture", "mexer_copo": "gesture", "amarrar_tenis": "gesture", "segurar_corrimao": "gesture",
+    "andar": "walk", "correr": "walk", "pular": "jump", "levantar_escudo": "shield", "levantar": "stand",
+    "olhar_cima": "head", "olhar_lado": "head", "cabecear": "head", "suando": "sweat",
     "surpreso": "expression", "assustado": "expression", "triste": "expression",
-    "bravo": "expression", "pensativo": "expression", "aliviado": "expression",
+    "bravo": "expression", "pensativo": "expression", "aliviado": "expression", "dormir": "sleep",
 }
+PHYSICAL_LEG_ACTIONS = frozenset({
+    "apoiar", "puxar", "ser_puxado", "cair", "agarrar",
+    "ajoelhar", "levantar_objeto", "abrir_porta", "pegar_objeto",
+    "agachar", "segurar_perna", "amarrar_tenis", "segurar_corrimao",
+})
 ANCHORS = {"root", "head", "hand", "left_hand", "right_hand", "guitar"}
 STYLE_OPTIONS = {
     "build": ("slim", "regular", "broad"), "face": ("oval", "round", "square"),
-    "hair": ("short", "bob", "long", "spiky", "curly", "ponytail", "bun", "bald", "clown_tufts"),
-    "outfit": ("jacket", "dress", "tee", "plate_armor", "robe", "ranger", "clown", "pajamas"),
+    "hair": (
+        "short", "bob", "long", "spiky", "curly", "ponytail", "bun", "bald", "clown_tufts",
+        "pixie", "messy_bun", "wavy_side", "braids",
+    ),
+    "outfit": (
+        "jacket", "dress", "tee", "plate_armor", "robe", "ranger", "clown", "pajamas", "hoodie",
+        "sweater", "vest", "tank", "nightgown",
+    ),
 }
 STYLE_DEFAULTS = {"build": "regular", "face": "oval", "hair": "short", "outfit": "jacket"}
+PANTS_STYLES = ("straight", "jeans", "cargo", "wide", "jogger")
+SHOE_STYLES = ("classic", "sneakers", "boots", "slippers")
 BODIES = ("masculine", "feminine", "neutral")
 VIEWS = ("front", "three_quarter", "profile", "back")
 # Character sprites are rasterized at this density so they stay crisp at scale 2+.
 SPRITE_DENSITY = 2
 ACCESSORIES = (
-    "earrings", "aviators", "guitar", "wizard_hat", "hood", "beard", "long_beard", "elf_ears", "clown_makeup",
+    "earrings", "aviators", "glasses", "freckles", "age_lines", "tired", "tired_heavy", "exhausted",
+    "guitar", "wizard_hat", "hood", "beard", "long_beard", "elf_ears", "clown_makeup", "flat_cap", "wide_hat", "moustache", "headset", "mole", "stubble", "messy_hair",
 )
 STRINGS = (2, -17)
 PICK_REACH = 10
@@ -55,6 +77,7 @@ SHIELD_STRAP = 0.55
 PALETTE = {
     "skin": "#db936d", "hair": "#442a4a", "clothes": "#7955b2", "pants": "#343050",
     "accent": "#ffcb78", "eyes": "#4f3424", "lips": "#b83560", "cloak": "#2f4a3a",
+    "shoes": art.SHOE,
 }
 
 
@@ -133,6 +156,8 @@ class Character:
     secondary_motion: bool = True
     still: bool = False
     face_width: float = 40.0
+    shoulder_width: float | None = None
+    head_scale: float = 1.0
 
     def _mouth_at(self, time):
         talking, speech_progress, speech_strength = self._active("speech", time)
@@ -143,22 +168,212 @@ class Character:
                                   * ease(speech_progress / 0.1) * ease((1 - speech_progress) / 0.1)))
         return mouth
 
+    def _stand_amount(self, time):
+        """Return (stand_k, stand_push) for standing up smoothly from seated stance."""
+        if self.stance != "sentado":
+            return 0.0, 0.0
+        actions = self.actions.get("stand", ())
+        if not actions:
+            return 0.0, 0.0
+        action = None
+        for a in actions:
+            if a.time <= time:
+                action = a
+        if action is None:
+            return 0.0, 0.0
+        if time >= action.time + action.duration:
+            return min(1.0, action.strength), 0.0
+        u = (time - action.time) / max(1e-6, action.duration)
+        k = ease(u) * min(1.0, action.strength)
+        push = sin(pi * u) * ease(u / 0.2) * ease((1.0 - u) / 0.2) * min(1.0, action.strength)
+        return k, push
+
+    def _effective_stance(self, time):
+        if self.stance == "sentado":
+            stand_k, _ = self._stand_amount(time)
+            if stand_k >= 0.98:
+                return "idle"
+        return self.stance
+
+    def _stance_torso_head(self, time, sway):
+        """Base (torso, head_angle) for the character's resting stance."""
+        if self.stance == "deitado":
+            scale_h = self.legs / 139.0
+            return Pose(42.0 * scale_h, -22.0 - 0.8 * sway, -85.0), 10.0 + (0.0 if self.still else 1.5 * sway)
+        if self.stance == "sentado":
+            stand_k, stand_push = self._stand_amount(time)
+            if stand_k > 0.0:
+                seat_y = -self.legs * 0.58 - 0.8 * sway
+                idle_y = -self.legs - 1.9 * sway
+                ty = seat_y + (idle_y - seat_y) * stand_k + 6.0 * stand_push
+                tx = (0.5 + 0.4 * stand_k) * sway
+                lean = (-8.0 if self.view == "back" else 16.0 if self.view == "profile" else 6.0 if self.view == "three_quarter" else 0.0) * stand_push
+                torso = Pose(tx, ty, -(0.8 + 0.7 * stand_k) * sway + lean)
+                head_angle = (0.0 if self.still else (2.0 + 1.0 * stand_k) * sin(tau * (time + self.phase) / 3.6)) - lean * 0.5
+                return torso, head_angle
+            torso = Pose(0.5 * sway, -self.legs * 0.58 - 0.8 * sway, -0.8 * sway)
+            head_angle = 0.0 if self.still else 2.0 * sin(tau * (time + self.phase) / 3.6)
+            return torso, head_angle
+        if self.stance == "agachado":
+            x_shift = -8.0 if self.view == "profile" else -4.0 if self.view == "three_quarter" else 0.0
+            lean = 26.0 if self.view == "profile" else 13.0 if self.view == "three_quarter" else -13.0 if self.view == "back" else 0.0
+            torso = Pose(x_shift + 0.5 * sway, -self.legs * 0.44 - 0.9 * sway, lean - 0.8 * sway)
+            head_angle = (-lean * 0.55) + (0.0 if self.still else 1.6 * sin(tau * (time + self.phase) / 3.6))
+            return torso, head_angle
+        torso = Pose(0.9 * sway, -self.legs - 1.9 * sway, -1.5 * sway)
+        head_angle = 0.0 if self.still else 3 * sin(tau * (time + self.phase) / 3.6)
+        return torso, head_angle
+
+    def _gesture_blend(self, time, name, progress, gesture_strength):
+        """Return (torso_k, left_k, right_k, has_prev, has_next) with smooth action handoffs."""
+        action = self._action_at("gesture", time)
+        actions = self.actions.get("gesture", ())
+        has_prev = False
+        has_next = False
+        if action is not None and action in actions:
+            idx = actions.index(action)
+            if name == "despejar_po" and idx + 1 < len(actions):
+                nxt = actions[idx + 1]
+                if nxt.name == "mexer_copo" and nxt.time - (action.time + action.duration) <= 0.12:
+                    has_next = True
+            elif name == "mexer_copo" and idx > 0:
+                prv = actions[idx - 1]
+                if prv.name == "despejar_po" and action.time - (prv.time + prv.duration) <= 0.12:
+                    has_prev = True
+            elif name == "agachar" and idx + 1 < len(actions):
+                nxt = actions[idx + 1]
+                if nxt.name == "levantar_objeto" and nxt.time - (action.time + action.duration) <= 0.12:
+                    has_next = True
+            elif name == "levantar_objeto" and idx > 0:
+                prv = actions[idx - 1]
+                if prv.name == "agachar" and action.time - (prv.time + prv.duration) <= 0.12:
+                    has_prev = True
+        in_win = 0.10 if name in ("despejar_po", "mexer_copo") else 0.04 if name == "segurar_corrimao" else 0.25
+        out_win = 0.12 if name in ("despejar_po", "mexer_copo") else 0.04 if name == "segurar_corrimao" else 0.25
+        b_in = 1.0 if has_prev else ease(progress / in_win)
+        b_out = 1.0 if has_next else ease((1 - progress) / out_win)
+        k = b_in * b_out * gesture_strength
+        return k, k, k, has_prev, has_next
+
+    def _gesture_torso_head(self, torso, head_angle, name, progress, gesture_strength, k_override=None, *, time=0.0, has_prev=False, has_next=False):
+        """Apply gesture torso/head motion shared by `_driver_poses_at` and `pose`."""
+        if not name:
+            return torso, head_angle
+        blend = ease(progress / 0.25) * ease((1 - progress) / 0.25)
+        k = k_override if k_override is not None else blend * gesture_strength
+        eff_stance = self._effective_stance(time) if time is not None else self.stance
+        if name == "maos_rosto":
+            head_angle += 4 * k if self.view == "back" else -4 * k
+        elif name == "apoiar":
+            lean = self._brace_lean(k)
+            torso = torso.attach(0, 0, lean)
+            head_angle -= lean * .6
+        elif name == "puxar":
+            lean = (12 if self.view == "back" else -12) * k
+            torso = Pose(torso.x, torso.y + 8 * k, torso.angle).attach(0, 0, lean)
+            head_angle -= lean * 0.5
+        elif name == "ser_puxado":
+            lean = (-15 if self.view == "back" else 15) * k
+            torso = Pose(torso.x + (10 if self.view != "back" else -10) * k, torso.y + 10 * k, torso.angle).attach(0, 0, lean)
+            head_angle -= lean * 0.6
+        elif name == "cair":
+            drop = 0.56 * self.legs * ease(min(1.0, progress / 0.55)) * gesture_strength
+            lean = (-18 if self.view == "back" else 22 if self.view == "profile" else 14) * k
+            torso = Pose(torso.x, torso.y + drop, torso.angle).attach(0, 0, lean)
+            head_angle -= lean * 0.4
+        elif name == "ajoelhar":
+            drop = 0.44 * self.legs * k
+            lean = (-6 if self.view == "back" else 8) * k
+            torso = Pose(torso.x, torso.y + drop, torso.angle).attach(0, 0, lean)
+            head_angle -= lean * 0.5
+        elif name == "agachar":
+            base_frac = 0.44 if self.stance == "agachado" else 1.0
+            target_frac = 0.40
+            if has_next and progress > 0.65:
+                u = ease((progress - 0.65) / 0.35)
+                target_frac = 0.40 + (0.36 - 0.40) * u
+            drop = max(0.0, base_frac - target_frac) * self.legs * k
+            x_shift = (-10.0 if self.view == "profile" else -5.0 if self.view == "three_quarter" else 0.0) * k
+            lean = (-16 if self.view == "back" else 34 if self.view == "profile" else 14 if self.view == "three_quarter" else 0) * k
+            torso = Pose(torso.x + x_shift, torso.y + drop, torso.angle).attach(0, 0, lean)
+            head_angle += (-16.0 if self.view == "profile" else -6.0 if self.view == "three_quarter" else 8.0 if self.view == "back" else 4.0) * k
+        elif name == "segurar_perna":
+            if eff_stance == "sentado":
+                lean = (-6 if self.view == "back" else 8 if self.view == "profile" else 4) * k
+                torso = Pose(torso.x, torso.y + 4 * k, torso.angle).attach(0, 0, lean)
+                head_angle += (-8 if self.view == "back" else 12) * k
+            else:
+                lean = (-8 if self.view == "back" else 10) * k
+                torso = Pose(torso.x, torso.y + 10 * k, torso.angle).attach(0, 0, lean)
+                head_angle += (-6 if self.view == "back" else 12) * k
+        elif name == "erguer_celular":
+            head_angle += (-6 if self.view == "back" else 8 if self.view == "profile" else 5) * k
+        elif name in ("despejar_po", "mexer_copo"):
+            lean = (-4 if self.view == "back" else 5 if self.view == "profile" else 2) * k
+            torso = torso.attach(0, 0, lean)
+            head_angle += (-6 if self.view == "back" else 7) * k
+        elif name == "amarrar_tenis":
+            if eff_stance == "sentado":
+                if self.view == "profile":
+                    torso = Pose(torso.x + 8 * k, torso.y + 24 * k, torso.angle).attach(0, 0, 46.0 * k)
+                    head_angle += 14.0 * k
+                elif self.view == "three_quarter":
+                    torso = Pose(torso.x + 3 * k, torso.y + 22 * k, torso.angle).attach(0, 0, 16.0 * k)
+                    head_angle += 14.0 * k
+                elif self.view == "back":
+                    torso = Pose(torso.x, torso.y + 18 * k, torso.angle).attach(0, 0, -14.0 * k)
+                    head_angle -= 10.0 * k
+                else:
+                    torso = Pose(torso.x, torso.y + 24 * k, torso.angle)
+                    head_angle += 12.0 * k
+            else:
+                base_frac = 0.44 if self.stance == "agachado" else 1.0
+                drop = max(0.0, base_frac - 0.42) * self.legs * k
+                lean = (-16 if self.view == "back" else 42 if self.view == "profile" else 18 if self.view == "three_quarter" else 0) * k
+                torso = Pose(torso.x, torso.y + drop, torso.angle).attach(0, 0, lean)
+                head_angle += (-10 if self.view == "back" else 14) * k
+        elif name == "levantar_objeto":
+            lift_k = ease(min(1.0, progress / 0.72)) if has_prev else ease(max(0.0, (progress - 0.15) / 0.65))
+            start_drop = 0.64 if has_prev else 0.36
+            drop = (start_drop - (start_drop - (0.0 if has_prev else 0.12)) * lift_k) * self.legs * k
+            lean_base = -10 if self.view == "back" else (14 - 8 * lift_k) if self.view == "profile" else (7 - 4 * lift_k) if self.view == "three_quarter" else 0.0
+            lean = lean_base * k
+            torso = Pose(torso.x, torso.y + drop, torso.angle).attach(0, 0, lean)
+            head_angle -= lean * 0.5
+        elif name == "segurar_corrimao":
+            lean = (-4 if self.view == "back" else 4 if self.view == "profile" else 0) * k
+            torso = torso.attach(0, 0, lean)
+            head_angle += (-4 if self.view == "back" else 5) * k
+        elif name == "pegar_objeto":
+            dip = sin(pi * max(0.0, min(1.0, progress)))
+            drop = 0.28 * self.legs * dip * gesture_strength
+            lean = (-10 if self.view == "back" else 16) * dip * gesture_strength
+            torso = Pose(torso.x, torso.y + drop, torso.angle).attach(0, 0, lean)
+            head_angle -= lean * 0.4
+        elif name in ("agarrar", "abrir_porta"):
+            lean = (-7 if self.view == "back" else 7) * k
+            torso = torso.attach(0, 0, lean)
+            head_angle -= lean * 0.4
+        elif name == "mao_queixo":
+            head_angle += (-7 if self.view == "back" else -5 if self.view == "profile" else 7) * k
+        elif name == "encolher_ombros":
+            head_angle += (-5 if self.view == "back" else 5) * blend * gesture_strength
+        else:
+            head_angle += (-6 if self.view == "profile" else -8 if self.view == "back" else 8) * blend * gesture_strength
+        return torso, head_angle
+
     def _driver_poses_at(self, time, sample_root=None):
         """Fast torso and head world poses at `time` (skips arm/leg IK) for deterministic secondary motion."""
         root = sample_root(time) if sample_root is not None else {k: tr.at(time) for k, tr in self.tracks.items()}
         sway = 0.0 if self.still else sin(tau * (time + self.phase) / 2.5)
-        if self.stance == "deitado":
-            scale_h = self.legs / 139.0
-            torso = Pose(42.0 * scale_h, -22.0 - 0.8 * sway, -85.0)
-            head_angle = 10.0 + (0.0 if self.still else 1.5 * sway)
-        elif self.stance == "sentado":
-            torso = Pose(0.5 * sway, -self.legs * 0.58 - 0.8 * sway, -0.8 * sway)
-            head_angle = 0.0 if self.still else 2.0 * sin(tau * (time + self.phase) / 3.6)
-        else:
-            torso = Pose(0.9 * sway, -self.legs - 1.9 * sway, -1.5 * sway)
-            head_angle = 0.0 if self.still else 3 * sin(tau * (time + self.phase) / 3.6)
+        torso, head_angle = self._stance_torso_head(time, sway)
         mouth = self._mouth_at(time)
         head_angle += 3 * mouth
+        sleep = self._action_at("sleep", time)
+        if sleep and sleep.strength:
+            # Eyes shut and the head resting on the neighbour's shoulder; a sleeper does not bob around.
+            doze = min(1.0, sleep.strength) * ease((sleep.time + sleep.duration - time) / 0.25)
+            head_angle = head_angle * (1 - doze) + 15.0 * doze
         shield = self.shield_amount(time)
         side = -1 if self.shield_hand == "left_hand" else 1
         if self.view == "back":
@@ -168,27 +383,33 @@ class Character:
             head_angle -= side * 6 * shield
         name, progress, gesture_strength = self._active("gesture", time)
         guitar, strum, strum_strength = self._active("guitar", time)
-        if name:
-            blend = ease(progress / 0.25) * ease((1 - progress) / 0.25)
-            k = blend * gesture_strength
-            if name == "maos_rosto":
-                head_angle += 4 * k if self.view == "back" else -4 * k
-            elif name == "mao_queixo":
-                head_angle += (-7 if self.view == "back" else -5 if self.view == "profile" else 7) * k
-            elif name == "encolher_ombros":
-                head_angle += (-5 if self.view == "back" else 5) * blend * gesture_strength
-            else:
-                head_angle += (-6 if self.view == "profile" else -8 if self.view == "back" else 8) * blend * gesture_strength
+        gk = None
+        has_prev = False
+        has_next = False
+        if name in ("despejar_po", "mexer_copo", "agachar", "levantar_objeto", "segurar_corrimao"):
+            gk, _, _, has_prev, has_next = self._gesture_blend(time, name, progress, gesture_strength)
+        torso, head_angle = self._gesture_torso_head(
+            torso, head_angle, name, progress, gesture_strength,
+            k_override=gk, time=time, has_prev=has_prev, has_next=has_next,
+        )
         if guitar:
             head_angle += 17 * sin(strum * pi) ** 2 * strum_strength
         walk = self._action_at("walk", time)
         if walk and walk.strength:
             torso = Pose(torso.x, torso.y + self._walk_hip_bob(time, walk), torso.angle)
+            if walk.name == "correr":
+                run_lean = 14.0 if self.view == "profile" else 7.0 if self.view == "three_quarter" else 0.0
+                torso = torso.attach(0, 0, run_lean * walk.strength)
+                head_angle -= run_lean * 0.55 * walk.strength
         head_act = self._action_at("head", time)
         if head_act and head_act.strength:
             hp = max(0.0, min(1.0, (time - head_act.time) / head_act.duration))
-            hb = ease(hp / 0.25) * ease((1 - hp) / 0.25) * head_act.strength
-            head_angle += (-18 if head_act.name == "olhar_cima" else 14) * hb
+            if head_act.name == "cabecear":
+                nod = (ease(hp / 0.72) if hp < 0.72 else (1.0 - ease((hp - 0.72) / 0.22))) * head_act.strength
+                head_angle += 24.0 * nod
+            else:
+                hb = ease(hp / 0.25) * ease((1 - hp) / 0.25) * head_act.strength
+                head_angle += (-18 if head_act.name == "olhar_cima" else 14) * hb
         jump = self._action_at("jump", time)
         if jump and jump.strength:
             jp = max(0.0, min(1.0, (time - jump.time) / jump.duration))
@@ -283,21 +504,12 @@ class Character:
 
     def pose(self, time):
         sway = 0.0 if self.still else sin(tau * (time + self.phase) / 2.5)
-        scale_h = self.legs / 139.0
+        torso, head_angle = self._stance_torso_head(time, sway)
         if self.stance == "deitado":
-            torso = Pose(42.0 * scale_h, -22.0 - 0.8 * sway, -85.0)
-            head_angle = 10.0 + (0.0 if self.still else 1.5 * sway)
             expr_act = self._action_at("expression", time)
-            awake = expr_act is not None and expr_act.name in ("surpreso", "assustado") and expr_act.strength > 0
+            awake = expr_act is not None and expr_act.strength > 0
             blink = 0.0 if awake else 1.0
-        elif self.stance == "sentado":
-            torso = Pose(0.5 * sway, -self.legs * 0.58 - 0.8 * sway, -0.8 * sway)
-            head_angle = 0.0 if self.still else 2.0 * sin(tau * (time + self.phase) / 3.6)
-            blink_time = (time + self.phase) % 3.15 - 1.05
-            blink = 0.0 if self.still else ease(1 - abs(blink_time) / 0.11)
         else:
-            torso = Pose(0.9 * sway, -self.legs - 1.9 * sway, -1.5 * sway)
-            head_angle = 0.0 if self.still else 3 * sin(tau * (time + self.phase) / 3.6)
             blink_time = (time + self.phase) % 3.15 - 1.05
             blink = 0.0 if self.still else ease(1 - abs(blink_time) / 0.11)
 
@@ -305,12 +517,20 @@ class Character:
         guitar, strum, strum_strength = self._active("guitar", time)
         talking, speech_progress, speech_strength = self._active("speech", time)
         gesture = 0
+        cheek_contact = 0.0
+        brace_palm = 0.0
         mouth = max((track.at(time) for track in self.speech), default=0)
         if talking:
             pulse = abs(sin(tau * speech_progress * 3.4))
             mouth = max(mouth, min(1, pulse * speech_strength
                                   * ease(speech_progress / 0.1) * ease((1 - speech_progress) / 0.1)))
         head_angle += 3 * mouth
+        sleep = self._action_at("sleep", time)
+        if sleep and sleep.strength:
+            # Eyes shut and the head resting on the neighbour's shoulder; a sleeper does not bob around.
+            doze = min(1.0, sleep.strength) * ease((sleep.time + sleep.duration - time) / 0.25)
+            blink = max(blink, doze)
+            head_angle = head_angle * (1 - doze) + 15.0 * doze
         if "head_angle" in self.gaze_tracks:
             head_angle += self.gaze_tracks["head_angle"].at(time)
         shield = self.shield_amount(time)
@@ -322,21 +542,22 @@ class Character:
             torso = Pose(torso.x + side * 4 * shield, torso.y + 5 * shield, torso.angle + side * 2 * shield)
             head_angle -= side * 6 * shield
 
-        seat = self.width + 3
+        seat_base = self.shoulder_width if self.shoulder_width is not None else self.width
+        seat = seat_base + 3
         if self.view == "profile":
-            seat = self.width * 0.14
-            pick_shoulder = -self.width * 0.12 if self.guitar else -self.width * 0.10
+            seat = seat_base * 0.14
+            pick_shoulder = -seat_base * 0.12 if self.guitar else -seat_base * 0.10
             left = (4 + 2 * sway, -12.0)
             right = (-5 - 2 * sway, -14.0)
         elif self.view == "three_quarter":
-            seat = self.width * 0.86 + 2
+            seat = seat_base * 0.86 + 2
             pick_shoulder = -seat - 2 if self.guitar else -seat * 0.88
             left = (10 + 2 * sway, 10.0)
             right = (-11 + 2 * sway, -12.0)
         elif self.view == "back":
             pick_shoulder = seat + 3 if self.guitar else seat
-            left = (-14 - 2 * sway, -12.0)
-            right = (13 - 2 * sway, 13.0)
+            left = (-7 - 1.5 * sway, -4.0)
+            right = (7 - 1.5 * sway, 4.0)
         else:
             pick_shoulder = -seat - 3 if self.guitar else -seat
             left = (13 + 2 * sway, 13.0)
@@ -344,6 +565,10 @@ class Character:
         left_sx = pick_shoulder
         right_sx = -seat if self.view == "back" else seat
         shoulder_y = -self.torso + 19
+        if self.view == "profile":
+            # The far hand rests behind the near one; a little apart, it pokes out below the hem like bare skin.
+            near = Pose(right_sx, shoulder_y, right[0]).attach(0, self.upper, right[1]).attach(0, self.lower)
+            left = self._reach(near.x, near.y, left_sx, shoulder_y, bend=-1)
         if self.stance == "guard":
             if self.view == "profile":
                 left = self._reach(26, shoulder_y + self.upper * 1.25, left_sx, shoulder_y, bend=-1)
@@ -355,6 +580,8 @@ class Character:
                 left = self._reach(-seat - 9, shoulder_y + self.upper * 1.62, left_sx, shoulder_y, bend=-1)
                 right = self._reach(seat + 19, shoulder_y + self.upper * 1.60, right_sx, shoulder_y, bend=1)
         elif self.stance == "sentado":
+            stand_k, stand_push = self._stand_amount(time)
+            idle_left, idle_right = left, right
             if self.view == "profile":
                 left = self._reach(32, -8, left_sx, shoulder_y, bend=-1)
                 right = self._reach(38, -6, right_sx, shoulder_y, bend=-1)
@@ -365,6 +592,25 @@ class Character:
                 # Mirror of the back view: elbows flare outward, hands rest on the thighs.
                 left = self._reach(-seat * 0.68, shoulder_y + self.upper * 1.15, left_sx, shoulder_y, bend=-1)
                 right = self._reach(seat * 0.68, shoulder_y + self.upper * 1.15, right_sx, shoulder_y, bend=1)
+            if stand_k > 0.0:
+                left = self._blend_arm(left, idle_left, stand_k)
+                right = self._blend_arm(right, idle_right, stand_k)
+                if stand_push > 0.0 and self.view != "profile":
+                    sign_b = 1 if self.view == "back" else -1
+                    p_l = self._reach(sign_b * seat * 0.62, shoulder_y + self.upper * 1.35, left_sx, shoulder_y, bend=sign_b)
+                    p_r = self._reach(-sign_b * seat * 0.62, shoulder_y + self.upper * 1.35, right_sx, shoulder_y, bend=-sign_b)
+                    left = self._blend_arm(left, p_l, stand_push * 0.55)
+                    right = self._blend_arm(right, p_r, stand_push * 0.55)
+        elif self.stance == "agachado":
+            if self.view == "profile":
+                left = self._reach(38, shoulder_y + 62, left_sx, shoulder_y, bend=-1)
+                right = self._reach(44, shoulder_y + 66, right_sx, shoulder_y, bend=-1)
+            elif self.view == "back":
+                left = self._reach(seat * 0.75, shoulder_y + 64, left_sx, shoulder_y, bend=1)
+                right = self._reach(-seat * 0.75, shoulder_y + 64, right_sx, shoulder_y, bend=-1)
+            else:
+                left = self._reach(-seat * 0.75, shoulder_y + 64, left_sx, shoulder_y, bend=-1)
+                right = self._reach(seat * 0.75, shoulder_y + 64, right_sx, shoulder_y, bend=1)
         elif self.stance == "deitado":
             left = (5.0, -5.0)
             right = (11.0, -9.0)
@@ -401,20 +647,21 @@ class Character:
             blend = ease(progress / 0.25) * ease((1 - progress) / 0.25)
             k = blend * gesture_strength
             if name == "maos_rosto":
-                # Wrists beside the jaw, elbows out: the palms rise over the cheeks.
-                face_x = 33
-                jaw_y = -self.torso - 24
+                # Keep the elbows outside the chest as the wrists rise. In profile
+                # only the near arm comes forward; the far arm remains behind the torso.
+                jaw_y = -self.torso - 20 * self.head_scale
+                cheek = 32 * self.head_scale
+                cheek_contact = k
                 if self.view == "back":
-                    left = tuple(r + (g - r) * k for r, g in zip(
-                        left, self._reach(face_x, jaw_y, left_sx, shoulder_y, bend=-1)))
-                    right = tuple(r + (g - r) * k for r, g in zip(
-                        right, self._reach(-face_x, jaw_y, right_sx, shoulder_y, bend=1)))
+                    left = self._blend_arm(left, self._reach(cheek, jaw_y, left_sx, shoulder_y, bend=-1), k)
+                    right = self._blend_arm(right, self._reach(-cheek, jaw_y, right_sx, shoulder_y, bend=1), k)
                     head_angle += 4 * k
+                elif self.view == "profile":
+                    right = self._blend_arm(right, self._reach(cheek + 9, jaw_y, right_sx, shoulder_y, bend=-1), k)
+                    head_angle -= 4 * k
                 else:
-                    left = tuple(r + (g - r) * k for r, g in zip(
-                        left, self._reach(-face_x, jaw_y, left_sx, shoulder_y, bend=1)))
-                    right = tuple(r + (g - r) * k for r, g in zip(
-                        right, self._reach(face_x, jaw_y, right_sx, shoulder_y, bend=-1)))
+                    left = self._blend_arm(left, self._reach(-cheek, jaw_y, left_sx, shoulder_y, bend=1), k)
+                    right = self._blend_arm(right, self._reach(cheek, jaw_y, right_sx, shoulder_y, bend=-1), k)
                     head_angle -= 4 * k
             elif name == "mao_queixo":
                 # Elbow low, forearm up: the wrist sits under the chin so the fist props it.
@@ -437,6 +684,313 @@ class Character:
                     left = tuple(r + (g - r) * blend * gesture_strength for r, g in zip(left, (38, 95)))
                     right = tuple(r + (g - r) * blend * gesture_strength for r, g in zip(right, (-38, -95)))
                     head_angle += 5 * blend * gesture_strength
+            elif name == "apoiar":
+                lean = self._brace_lean(k)
+                torso = torso.attach(0, 0, lean)
+                head_angle -= lean * .6
+                outward = -1 if self.view == "back" else 1
+                # Reach out from the supporting shoulder, with the palm almost upright.
+                goal = self._reach(right_sx + outward * (self.upper + self.lower) * .86,
+                                   shoulder_y + self.lower * .38, right_sx, shoulder_y, bend=-outward)
+                right = self._blend_arm(right, goal, k)
+                brace_palm = -outward * 48 * k
+            elif name == "alcancar":
+                # Arm forward and down, hand at counter height.
+                if self.view == "profile":
+                    goal = self._reach(78, shoulder_y + 58, right_sx, shoulder_y, bend=-1)
+                elif self.view == "back":
+                    goal = (22, 16)
+                else:
+                    goal = (-46, -14)
+                right = tuple(r + (g - r) * k for r, g in zip(right, goal))
+                head_angle += (10 if self.view == "profile" else 4) * k
+            elif name == "puxar":
+                lean = (12 if self.view == "back" else -12) * k
+                torso = Pose(torso.x, torso.y + 8 * k, torso.angle).attach(0, 0, lean)
+                head_angle -= lean * 0.5
+                pull_phase = sin(pi * min(1.0, progress))
+                if self.view == "profile":
+                    tx = 80 - 24 * pull_phase
+                    ty = shoulder_y + 22
+                    left = self._blend_arm(left, self._reach(tx - 6, ty - 4, left_sx, shoulder_y, bend=-1), k)
+                    right = self._blend_arm(right, self._reach(tx, ty, right_sx, shoulder_y, bend=-1), k)
+                elif self.view == "back":
+                    tx, ty = 20, shoulder_y + 20 - 10 * pull_phase
+                    left = self._blend_arm(left, self._reach(tx + 12, ty, left_sx, shoulder_y, bend=1), k)
+                    right = self._blend_arm(right, self._reach(-tx - 12, ty, right_sx, shoulder_y, bend=-1), k)
+                else:
+                    tx, ty = 32, shoulder_y + 26 - 10 * pull_phase
+                    left = self._blend_arm(left, self._reach(-tx, ty, left_sx, shoulder_y, bend=-1), k)
+                    right = self._blend_arm(right, self._reach(tx, ty, right_sx, shoulder_y, bend=1), k)
+            elif name == "ser_puxado":
+                lean = (-15 if self.view == "back" else 15) * k
+                torso = Pose(torso.x + (10 if self.view != "back" else -10) * k, torso.y + 10 * k, torso.angle).attach(0, 0, lean)
+                head_angle -= lean * 0.6
+                if self.view == "profile":
+                    left = self._blend_arm(left, self._reach(64, shoulder_y + 18, left_sx, shoulder_y, bend=-1), k)
+                    right = self._blend_arm(right, self._reach(58, shoulder_y - 10, right_sx, shoulder_y, bend=-1), k)
+                elif self.view == "back":
+                    left = self._blend_arm(left, self._reach(seat + 28, shoulder_y + 12, left_sx, shoulder_y, bend=1), k)
+                    right = self._blend_arm(right, self._reach(-seat - 28, shoulder_y + 20, right_sx, shoulder_y, bend=-1), k)
+                else:
+                    left = self._blend_arm(left, self._reach(-seat - 28, shoulder_y + 12, left_sx, shoulder_y, bend=-1), k)
+                    right = self._blend_arm(right, self._reach(seat + 28, shoulder_y + 20, right_sx, shoulder_y, bend=1), k)
+            elif name == "cair":
+                drop = 0.56 * self.legs * ease(min(1.0, progress / 0.55)) * gesture_strength
+                lean = (-18 if self.view == "back" else 22 if self.view == "profile" else 14) * k
+                torso = Pose(torso.x, torso.y + drop, torso.angle).attach(0, 0, lean)
+                head_angle -= lean * 0.4
+                fall_y = max(shoulder_y + 42, -torso.y - 16)
+                if self.view == "profile":
+                    left = self._blend_arm(left, self._reach(62, fall_y, left_sx, shoulder_y, bend=-1), k)
+                    right = self._blend_arm(right, self._reach(68, fall_y, right_sx, shoulder_y, bend=-1), k)
+                elif self.view == "back":
+                    left = self._blend_arm(left, self._reach(seat + 22, fall_y, left_sx, shoulder_y, bend=1), k)
+                    right = self._blend_arm(right, self._reach(-seat - 22, fall_y, right_sx, shoulder_y, bend=-1), k)
+                else:
+                    left = self._blend_arm(left, self._reach(-seat - 22, fall_y, left_sx, shoulder_y, bend=-1), k)
+                    right = self._blend_arm(right, self._reach(seat + 22, fall_y, right_sx, shoulder_y, bend=1), k)
+            elif name == "ajoelhar":
+                drop = 0.44 * self.legs * k
+                lean = (-6 if self.view == "back" else 8) * k
+                torso = Pose(torso.x, torso.y + drop, torso.angle).attach(0, 0, lean)
+                head_angle -= lean * 0.5
+                if self.view == "profile":
+                    right = self._blend_arm(right, self._reach(46, shoulder_y + 52, right_sx, shoulder_y, bend=-1), k)
+                    left = self._blend_arm(left, self._reach(42, shoulder_y + 50, left_sx, shoulder_y, bend=-1), k)
+                elif self.view == "back":
+                    right = self._blend_arm(right, self._reach(-seat * 0.75, shoulder_y + 54, right_sx, shoulder_y, bend=-1), k)
+                    left = self._blend_arm(left, self._reach(seat * 0.75, shoulder_y + 54, left_sx, shoulder_y, bend=1), k)
+                else:
+                    right = self._blend_arm(right, self._reach(seat * 0.75, shoulder_y + 54, right_sx, shoulder_y, bend=1), k)
+                    left = self._blend_arm(left, self._reach(-seat * 0.75, shoulder_y + 54, left_sx, shoulder_y, bend=-1), k)
+            elif name == "agachar":
+                gk, left_k, right_k, _, has_next_lift = self._gesture_blend(time, name, progress, gesture_strength)
+                torso, head_angle = self._gesture_torso_head(
+                    torso, head_angle, name, progress, gesture_strength,
+                    k_override=gk, time=time, has_next=has_next_lift,
+                )
+                if self.view == "profile":
+                    right = self._blend_arm(right, self._reach(50, shoulder_y + 84, right_sx, shoulder_y, bend=-1), right_k)
+                    left = self._blend_arm(left, self._reach(40, shoulder_y + 64, left_sx, shoulder_y, bend=-1), left_k)
+                elif self.view == "back":
+                    r_x, l_x = -seat * 0.55, seat * 0.78
+                    r_y, l_y = shoulder_y + 86, shoulder_y + 62
+                    if has_next_lift and progress > 0.65:
+                        u = ease((progress - 0.65) / 0.35)
+                        r_x, l_x = r_x + (-30.0 - r_x) * u, l_x + (30.0 - l_x) * u
+                        r_y = l_y = shoulder_y + 82
+                    right = self._blend_arm(right, self._reach(r_x, r_y, right_sx, shoulder_y, bend=-1), right_k)
+                    left = self._blend_arm(left, self._reach(l_x, l_y, left_sx, shoulder_y, bend=1), left_k)
+                elif self.view == "three_quarter":
+                    r_x, l_x = seat * 0.65, -seat * 0.75
+                    r_y, l_y = shoulder_y + 84, shoulder_y + 62
+                    if has_next_lift and progress > 0.65:
+                        u = ease((progress - 0.65) / 0.35)
+                        r_x, l_x = r_x + (30.0 - r_x) * u, l_x + (-30.0 - l_x) * u
+                        r_y, l_y = r_y + (shoulder_y + 82 - r_y) * u, l_y + (shoulder_y + 82 - l_y) * u
+                    right = self._blend_arm(right, self._reach(r_x, r_y, right_sx, shoulder_y, bend=1), right_k)
+                    left = self._blend_arm(left, self._reach(l_x, l_y, left_sx, shoulder_y, bend=-1), left_k)
+                else:
+                    r_x, l_x = seat * 0.55, -seat * 0.78
+                    r_y, l_y = shoulder_y + 86, shoulder_y + 62
+                    if has_next_lift and progress > 0.65:
+                        u = ease((progress - 0.65) / 0.35)
+                        r_x, l_x = r_x + (30.0 - r_x) * u, l_x + (-30.0 - l_x) * u
+                        r_y, l_y = r_y + (shoulder_y + 82 - r_y) * u, l_y + (shoulder_y + 82 - l_y) * u
+                    right = self._blend_arm(right, self._reach(r_x, r_y, right_sx, shoulder_y, bend=1), right_k)
+                    left = self._blend_arm(left, self._reach(l_x, l_y, left_sx, shoulder_y, bend=-1), left_k)
+            elif name == "segurar_perna":
+                torso, head_angle = self._gesture_torso_head(torso, head_angle, name, progress, gesture_strength, time=time)
+                pull = 3.0 * sin(tau * progress * 2.5)
+                if self.view == "profile":
+                    left = self._blend_arm(left, self._reach(32, -5 + pull, left_sx, shoulder_y, bend=-1), k)
+                    right = self._blend_arm(right, self._reach(40, -3 + pull, right_sx, shoulder_y, bend=-1), k)
+                elif self.view == "back":
+                    left = self._blend_arm(left, self._reach(-16, -2 + pull, left_sx, shoulder_y, bend=1), k)
+                    right = self._blend_arm(right, self._reach(-34, 0 + pull, right_sx, shoulder_y, bend=-1), k)
+                elif self.view == "three_quarter":
+                    left = self._blend_arm(left, self._reach(24, -1 + pull, left_sx, shoulder_y, bend=-1), k)
+                    right = self._blend_arm(right, self._reach(42, 1 + pull, right_sx, shoulder_y, bend=1), k)
+                else:
+                    left = self._blend_arm(left, self._reach(16, -1 + pull, left_sx, shoulder_y, bend=-1), k)
+                    right = self._blend_arm(right, self._reach(34, 1 + pull, right_sx, shoulder_y, bend=1), k)
+            elif name == "erguer_celular":
+                torso, head_angle = self._gesture_torso_head(torso, head_angle, name, progress, gesture_strength)
+                if self.view == "profile":
+                    right = self._blend_arm(right, self._reach(52, -self.torso + 2, right_sx, shoulder_y, bend=-1), k)
+                elif self.view == "back":
+                    right = self._blend_arm(right, self._reach(-seat * 0.65, shoulder_y + 10, right_sx, shoulder_y, bend=-1), k)
+                else:
+                    right = self._blend_arm(right, self._reach(seat * 0.65, shoulder_y + 10, right_sx, shoulder_y, bend=1), k)
+            elif name == "despejar_po":
+                gk, left_k, right_k, _, has_next_stir = self._gesture_blend(time, name, progress, gesture_strength)
+                torso, head_angle = self._gesture_torso_head(torso, head_angle, name, progress, gesture_strength, k_override=gk)
+                pour = 0.5 - 0.5 * cos(tau * progress * 2.0)
+                if self.view == "profile":
+                    left = self._blend_arm(left, self._reach(66, shoulder_y + 42, left_sx, shoulder_y, bend=-1), left_k)
+                    r_goal = self._reach(50 + 10 * pour, shoulder_y + 8 + 10 * pour, right_sx, shoulder_y, bend=-1)
+                    if has_next_stir and progress > 0.72:
+                        swap = ease((progress - 0.72) / 0.28)
+                        r_mid = self._reach(68, shoulder_y + 22, right_sx, shoulder_y, bend=-1)
+                        r_goal = (r_goal[0] + (r_mid[0] - r_goal[0]) * swap, r_goal[1] + (r_mid[1] - r_goal[1]) * swap)
+                    right = self._blend_arm(right, r_goal, right_k)
+                elif self.view == "back":
+                    left = self._blend_arm(left, self._reach(16, shoulder_y + 48, left_sx, shoulder_y, bend=1), left_k)
+                    r_goal = self._reach(-14 + 10 * pour, shoulder_y + 16 + 8 * pour, right_sx, shoulder_y, bend=-1)
+                    if has_next_stir and progress > 0.72:
+                        swap = ease((progress - 0.72) / 0.28)
+                        r_mid = self._reach(-2, shoulder_y + 24, right_sx, shoulder_y, bend=-1)
+                        r_goal = (r_goal[0] + (r_mid[0] - r_goal[0]) * swap, r_goal[1] + (r_mid[1] - r_goal[1]) * swap)
+                    right = self._blend_arm(right, r_goal, right_k)
+                else:
+                    left = self._blend_arm(left, self._reach(-16, shoulder_y + 48, left_sx, shoulder_y, bend=-1), left_k)
+                    r_goal = self._reach(14 - 10 * pour, shoulder_y + 16 + 8 * pour, right_sx, shoulder_y, bend=1)
+                    if has_next_stir and progress > 0.72:
+                        swap = ease((progress - 0.72) / 0.28)
+                        r_mid = self._reach(1, shoulder_y + 24, right_sx, shoulder_y, bend=1)
+                        r_goal = (r_goal[0] + (r_mid[0] - r_goal[0]) * swap, r_goal[1] + (r_mid[1] - r_goal[1]) * swap)
+                    right = self._blend_arm(right, r_goal, right_k)
+            elif name == "mexer_copo":
+                gk, left_k, right_k, has_prev_pour, _ = self._gesture_blend(time, name, progress, gesture_strength)
+                torso, head_angle = self._gesture_torso_head(torso, head_angle, name, progress, gesture_strength, k_override=gk)
+                stir_x = 9.0 * cos(tau * progress * 4.0)
+                stir_y = 4.5 * sin(tau * progress * 4.0)
+                if self.view == "profile":
+                    left = self._blend_arm(left, self._reach(66, shoulder_y + 42, left_sx, shoulder_y, bend=-1), left_k)
+                    r_goal = self._reach(60 + stir_x * 0.8, shoulder_y + 22 + stir_y, right_sx, shoulder_y, bend=-1)
+                    if has_prev_pour and progress < 0.16:
+                        swap = ease(progress / 0.16)
+                        r_mid = self._reach(68, shoulder_y + 22, right_sx, shoulder_y, bend=-1)
+                        r_goal = (r_mid[0] + (r_goal[0] - r_mid[0]) * swap, r_mid[1] + (r_goal[1] - r_mid[1]) * swap)
+                    right = self._blend_arm(right, r_goal, right_k)
+                elif self.view == "back":
+                    left = self._blend_arm(left, self._reach(16, shoulder_y + 48, left_sx, shoulder_y, bend=1), left_k)
+                    r_goal = self._reach(8 - stir_x, shoulder_y + 24 + stir_y, right_sx, shoulder_y, bend=-1)
+                    if has_prev_pour and progress < 0.16:
+                        swap = ease(progress / 0.16)
+                        r_mid = self._reach(-2, shoulder_y + 24, right_sx, shoulder_y, bend=-1)
+                        r_goal = (r_mid[0] + (r_goal[0] - r_mid[0]) * swap, r_mid[1] + (r_goal[1] - r_mid[1]) * swap)
+                    right = self._blend_arm(right, r_goal, right_k)
+                else:
+                    left = self._blend_arm(left, self._reach(-16, shoulder_y + 48, left_sx, shoulder_y, bend=-1), left_k)
+                    r_goal = self._reach(-8 + stir_x, shoulder_y + 24 + stir_y, right_sx, shoulder_y, bend=1)
+                    if has_prev_pour and progress < 0.16:
+                        swap = ease(progress / 0.16)
+                        r_mid = self._reach(1, shoulder_y + 24, right_sx, shoulder_y, bend=1)
+                        r_goal = (r_mid[0] + (r_goal[0] - r_mid[0]) * swap, r_mid[1] + (r_goal[1] - r_mid[1]) * swap)
+                    right = self._blend_arm(right, r_goal, right_k)
+            elif name == "amarrar_tenis":
+                eff_stance = self._effective_stance(time)
+                torso, head_angle = self._gesture_torso_head(torso, head_angle, name, progress, gesture_strength, time=time)
+                tie_x = 4.5 * sin(tau * progress * 3.5)
+                tie_y = 2.0 * cos(tau * progress * 3.5)
+                if self.view == "profile":
+                    if eff_stance == "sentado":
+                        segment = leg_segment(self.legs)
+                        hip_x = torso.x + 4.0 * cos(radians(torso.angle)) - 4.0 * sin(radians(torso.angle))
+                        lace_x = hip_x + segment * 0.90 + 2.0 - 6.0 * k + 8.0
+                        lace_y = -21.0
+                        left = self._blend_arm(left, self._reach_root(lace_x - 3.0 - tie_x, lace_y - 1.0 + tie_y, torso, left_sx, shoulder_y, bend=-1), k)
+                        right = self._blend_arm(right, self._reach_root(lace_x + 2.0 + tie_x, lace_y + tie_y, torso, right_sx, shoulder_y, bend=-1), k)
+                    else:
+                        left = self._blend_arm(left, self._reach_root(12.0 - tie_x, -22.0 + tie_y, torso, left_sx, shoulder_y, bend=-1), k)
+                        right = self._blend_arm(right, self._reach_root(18.0 + tie_x, -20.0 + tie_y, torso, right_sx, shoulder_y, bend=-1), k)
+                elif self.view == "back":
+                    lx, rx = (-10, -26) if eff_stance == "sentado" else (-8, -24)
+                    left = self._blend_arm(left, self._reach(lx + tie_x, shoulder_y + 86, left_sx, shoulder_y, bend=1), k)
+                    right = self._blend_arm(right, self._reach(rx - tie_x, shoulder_y + 84, right_sx, shoulder_y, bend=-1), k)
+                elif self.view == "three_quarter":
+                    lx, rx = (22, 38) if eff_stance == "sentado" else (12, 28)
+                    ty = shoulder_y + (94 if eff_stance == "sentado" else 86)
+                    left = self._blend_arm(left, self._reach(lx - tie_x, ty, left_sx, shoulder_y, bend=-1), k)
+                    right = self._blend_arm(right, self._reach(rx + tie_x, ty - 2, right_sx, shoulder_y, bend=1), k)
+                else:
+                    lx, rx = (10, 26) if eff_stance == "sentado" else (8, 24)
+                    left = self._blend_arm(left, self._reach(lx - tie_x, shoulder_y + 88, left_sx, shoulder_y, bend=-1), k)
+                    right = self._blend_arm(right, self._reach(rx + tie_x, shoulder_y + 86, right_sx, shoulder_y, bend=1), k)
+            elif name == "levantar_objeto":
+                gk, left_k, right_k, has_prev_squat, _ = self._gesture_blend(time, name, progress, gesture_strength)
+                torso, head_angle = self._gesture_torso_head(
+                    torso, head_angle, name, progress, gesture_strength,
+                    k_override=gk, time=time, has_prev=has_prev_squat,
+                )
+                lift_k = ease(min(1.0, progress / 0.72)) if has_prev_squat else ease(max(0.0, (progress - 0.15) / 0.65))
+                grip_y = shoulder_y + (82 if has_prev_squat else 68) - (58 if has_prev_squat else 44) * lift_k
+                if self.view == "profile":
+                    left = self._blend_arm(left, self._reach(64, grip_y - 4, left_sx, shoulder_y, bend=-1), left_k)
+                    right = self._blend_arm(right, self._reach(68, grip_y, right_sx, shoulder_y, bend=-1), right_k)
+                elif self.view == "back":
+                    left = self._blend_arm(left, self._reach(30, grip_y, left_sx, shoulder_y, bend=1), left_k)
+                    right = self._blend_arm(right, self._reach(-30, grip_y, right_sx, shoulder_y, bend=-1), right_k)
+                else:
+                    left = self._blend_arm(left, self._reach(-30, grip_y, left_sx, shoulder_y, bend=-1), left_k)
+                    right = self._blend_arm(right, self._reach(30, grip_y, right_sx, shoulder_y, bend=1), right_k)
+            elif name == "segurar_corrimao":
+                gk, left_k, right_k, _, _ = self._gesture_blend(time, name, progress, gesture_strength)
+                torso, head_angle = self._gesture_torso_head(torso, head_angle, name, progress, gesture_strength, k_override=gk, time=time)
+                if self.view == "profile":
+                    left = self._blend_arm(left, self._reach(52, shoulder_y + 68, left_sx, shoulder_y, bend=-1), left_k)
+                    right = self._blend_arm(right, self._reach(60, shoulder_y + 64, right_sx, shoulder_y, bend=-1), right_k)
+                elif self.view == "back":
+                    left = self._blend_arm(left, self._reach(22, shoulder_y + 78, left_sx, shoulder_y, bend=1), left_k)
+                    right = self._blend_arm(right, self._reach(-22, shoulder_y + 56, right_sx, shoulder_y, bend=-1), right_k)
+                elif self.view == "three_quarter":
+                    left = self._blend_arm(left, self._reach(-14, shoulder_y + 76, left_sx, shoulder_y, bend=-1), left_k)
+                    right = self._blend_arm(right, self._reach(24, shoulder_y + 58, right_sx, shoulder_y, bend=1), right_k)
+                else:
+                    left = self._blend_arm(left, self._reach(-22, shoulder_y + 78, left_sx, shoulder_y, bend=-1), left_k)
+                    right = self._blend_arm(right, self._reach(22, shoulder_y + 56, right_sx, shoulder_y, bend=1), right_k)
+            elif name == "pegar_objeto":
+                dip = sin(pi * max(0.0, min(1.0, progress)))
+                drop = 0.28 * self.legs * dip * gesture_strength
+                lean = (-10 if self.view == "back" else 16) * dip * gesture_strength
+                torso = Pose(torso.x, torso.y + drop, torso.angle).attach(0, 0, lean)
+                head_angle -= lean * 0.4
+                grip_y = shoulder_y + 30 + 44 * dip
+                if self.view == "profile":
+                    right = self._blend_arm(right, self._reach(72, grip_y, right_sx, shoulder_y, bend=-1), k)
+                elif self.view == "back":
+                    right = self._blend_arm(right, self._reach(-34, grip_y, right_sx, shoulder_y, bend=-1), k)
+                else:
+                    right = self._blend_arm(right, self._reach(34, grip_y, right_sx, shoulder_y, bend=1), k)
+            elif name in ("agarrar", "abrir_porta"):
+                lean = (-7 if self.view == "back" else 7) * k
+                torso = torso.attach(0, 0, lean)
+                head_angle -= lean * 0.4
+                arc = 18 * sin(pi * progress) if name == "abrir_porta" else 0.0
+                if self.view == "profile":
+                    right = self._blend_arm(right, self._reach(76 - arc, shoulder_y + 26, right_sx, shoulder_y, bend=-1), k)
+                    if name == "agarrar":
+                        left = self._blend_arm(left, self._reach(70, shoulder_y + 22, left_sx, shoulder_y, bend=-1), k)
+                elif self.view == "back":
+                    right = self._blend_arm(right, self._reach(-36 + arc * 0.5, shoulder_y + 28, right_sx, shoulder_y, bend=-1), k)
+                    if name == "agarrar":
+                        left = self._blend_arm(left, self._reach(30, shoulder_y + 28, left_sx, shoulder_y, bend=1), k)
+                else:
+                    right = self._blend_arm(right, self._reach(36 - arc * 0.5, shoulder_y + 28, right_sx, shoulder_y, bend=1), k)
+                    if name == "agarrar":
+                        left = self._blend_arm(left, self._reach(-30, shoulder_y + 28, left_sx, shoulder_y, bend=-1), k)
+            elif name == "tapa_orelha":
+                # Hand swings outward and up directly to the side of the ear (no crossing the chest).
+                ear_x = (16 if self.view == "profile" else -38 if self.view == "back" else 38) * self.head_scale
+                ear_y = -self.torso - 32 * self.head_scale
+                if progress < 0.35:
+                    slap_k = ease(progress / 0.35) * 0.65
+                elif progress < 0.52:
+                    slap_k = 0.65 + 0.35 * ease((progress - 0.35) / 0.17)
+                elif progress < 0.68:
+                    slap_k = 1.0
+                else:
+                    slap_k = 1.0 - ease((progress - 0.68) / 0.32)
+                slap_k *= gesture_strength
+                bend_s = 1 if self.view == "back" else -1
+                rest_h = Pose(right_sx, shoulder_y, right[0]).attach(0, self.upper, right[1]).attach(0, self.lower)
+                arc_out = (-1 if self.view == "back" else 1) * 34.0 * sin(pi * min(1.0, slap_k))
+                hx = rest_h.x + (ear_x - rest_h.x) * slap_k + arc_out
+                hy = rest_h.y + (ear_y - rest_h.y) * slap_k
+                right = self._reach(hx, hy, right_sx, shoulder_y, bend=bend_s)
+                head_angle += (-6 if self.view == "back" else 5) * slap_k
             else:
                 if self.view == "profile":
                     target = (
@@ -450,36 +1004,46 @@ class Character:
                     target = (-76, -82 + 22 * sin(tau * progress * 3.7)) if name == "acenar" else (-91, -5)
                 right = tuple(rest + (goal - rest) * blend * gesture_strength for rest, goal in zip(right, target))
                 head_angle += (-6 if self.view == "profile" else -8 if self.view == "back" else 8) * blend * gesture_strength
-            gesture = ease((blend * gesture_strength - 0.25) / 0.55) if name in ("acenar", "apontar", "maos_rosto") else 0.0
+            gesture = ease((blend * gesture_strength - 0.25) / 0.55) if name in ("acenar", "apontar", "tapa_orelha", "apoiar") else 0.0
         if guitar:
             head_angle += 17 * sin(strum * pi) ** 2 * strum_strength
         walk = self._action_at("walk", time)
         if walk and walk.strength and not name and not self.guitar:
             is_run = walk.name == "correr"
-            period = 0.48 if is_run else 0.8
-            amp = (36 if self.view == "profile" else 34) if is_run else (22 if self.view == "profile" else 19)
+            period = 0.44 if is_run else 0.8
+            amp = (38 if self.view == "profile" else 34) if is_run else (22 if self.view == "profile" else 19)
             phase_arg = tau * (time - walk.time + walk.offset) / period
             if self.view == "profile":
                 # Contralateral arm swing: left leg strikes forward at phase=0 while left arm swings back (+angle).
                 swing = amp * walk.strength * cos(phase_arg)
-                elbow_bend = -22.0 if is_run else -14.0
+                elbow_bend = -68.0 if is_run else -14.0
                 left = (4 + swing, -10.0 + elbow_bend * walk.strength)
                 right = (-4 - swing, -10.0 + elbow_bend * walk.strength)
             elif self.view == "back":
-                swing = amp * walk.strength * sin(phase_arg)
-                left = (left[0] - swing, left[1] - (25 * walk.strength if is_run else 0))
-                right = (right[0] + swing, right[1] + (25 * walk.strength if is_run else 0))
+                swing = (18 if is_run else 10) * walk.strength * sin(phase_arg)
+                elbow_swing = 26 * walk.strength if is_run else 0
+                left = (left[0] - swing, left[1] - elbow_swing)
+                right = (right[0] + swing, right[1] + elbow_swing)
             else:
-                swing = amp * walk.strength * sin(phase_arg)
-                left = (left[0] + swing, left[1] + (25 * walk.strength if is_run else 0))
-                right = (right[0] - swing, right[1] - (25 * walk.strength if is_run else 0))
+                swing = (18 if is_run else 10) * walk.strength * sin(phase_arg)
+                elbow_swing = 26 * walk.strength if is_run else 0
+                left = (left[0] + swing, left[1] + elbow_swing)
+                right = (right[0] - swing, right[1] - elbow_swing)
         if walk and walk.strength:
             torso = Pose(torso.x, torso.y + self._walk_hip_bob(time, walk), torso.angle)
+            if walk.name == "correr":
+                run_lean = 14.0 if self.view == "profile" else 7.0 if self.view == "three_quarter" else 0.0
+                torso = torso.attach(0, 0, run_lean * walk.strength)
+                head_angle -= run_lean * 0.55 * walk.strength
         head_act = self._action_at("head", time)
         if head_act and head_act.strength:
             hp = max(0.0, min(1.0, (time - head_act.time) / head_act.duration))
-            hb = ease(hp / 0.25) * ease((1 - hp) / 0.25) * head_act.strength
-            head_angle += (-18 if head_act.name == "olhar_cima" else 14) * hb
+            if head_act.name == "cabecear":
+                nod = (ease(hp / 0.72) if hp < 0.72 else (1.0 - ease((hp - 0.72) / 0.22))) * head_act.strength
+                head_angle += 24.0 * nod
+            else:
+                hb = ease(hp / 0.25) * ease((1 - hp) / 0.25) * head_act.strength
+                head_angle += (-18 if head_act.name == "olhar_cima" else 14) * hb
         jump = self._action_at("jump", time)
         if jump and jump.strength:
             jp = max(0.0, min(1.0, (time - jump.time) / jump.duration))
@@ -523,13 +1087,23 @@ class Character:
         gy = self.gaze_tracks["gaze_y"].at(time) if "gaze_y" in self.gaze_tracks else 0.0
         gx = max(-2.6, min(2.6, gx))
         gy = max(-1.4, min(1.4, gy))
-        joints["pupils"] = joints["head"].attach(gx, gy)
+        joints["pupils"] = joints["head"].attach(gx * self.head_scale, gy * self.head_scale)
         for s_name, offset, pair in (("left", left_sx, left), ("right", right_sx, right)):
             shoulder = torso.attach(offset, shoulder_y, pair[0])
             elbow = shoulder.attach(0, self.upper, pair[1])
             joints[f"{s_name}_arm"] = shoulder
             joints[f"{s_name}_forearm"] = elbow
-            joints[f"{s_name}_hand"] = elbow.attach(0, self.lower)
+            # Tip the palm toward the temple as it reaches the cheek. Leave hands
+            # on a guitar and the occluded profile arm in their original pose.
+            palm_turn = 0.0
+            if not self.guitar and (self.view != "profile" or s_name == "right"):
+                side = -1 if s_name == "left" else 1
+                if self.view == "back":
+                    side = -side
+                palm_turn = side * WRIST_RANGE * cheek_contact
+            if s_name == "right":
+                palm_turn += brace_palm
+            joints[f"{s_name}_hand"] = elbow.attach(0, self.lower, palm_turn)
         for slot in HAND_SLOTS:
             hand = joints[slot]
             # The wrist can hold the item upright only within its range; past it the item turns with the forearm.
@@ -542,7 +1116,7 @@ class Character:
                 grip = hand.attach(0, 8)
                 joints[f"{slot}_item"] = Pose(grip.x, grip.y, hand.angle - wrist)
         mouth_x = 9 if self.view == "three_quarter" else 21 if self.view == "profile" else 0
-        joints["mouth"] = joints["head"].attach(mouth_x, -11)
+        joints["mouth"] = joints["head"].attach(mouth_x * self.head_scale, -11 * self.head_scale)
         sweat = self._action_at("sweat", time)
         if sweat and sweat.strength:
             cycle = ((time - sweat.time) % 2.6) / 2.6
@@ -550,46 +1124,64 @@ class Character:
             if self.view == "three_quarter":
                 sx += 9.0
             sy = -36.0 + 44.0 * ease(min(1.0, cycle / 0.88))
-            joints["sweat_drop"] = joints["head"].attach(sx, sy)
+            joints["sweat_drop"] = joints["head"].attach(sx * self.head_scale, sy * self.head_scale)
         else:
-            joints["sweat_drop"] = joints["head"].attach(0, -28)
+            joints["sweat_drop"] = joints["head"].attach(0, -28 * self.head_scale)
         return joints, blink, name, gesture, mouth
+
+    def _brace_lean(self, amount):
+        return (-16 if self.view == "back" else 16) * amount
+
+    @staticmethod
+    def _blend_arm(rest, goal, amount):
+        # IK can represent the same orientation on either side of ±180°.
+        # Blend the short arc so a lifted arm never rotates through the trunk.
+        a, b = rest
+        shoulder, elbow = goal
+        delta = (shoulder - a + 180) % 360 - 180
+        return a + amount * delta, b + amount * (elbow - b)
 
     def _reach(self, x, y, shoulder_x, shoulder_y, bend, hand_reach=0):
         dx, dy = x - shoulder_x, y - shoulder_y
         lower = self.lower + hand_reach
         return planar_angles(atan2(-dx, dy), hypot(dx, dy), self.upper, lower, bend, margin=0.01)
 
+    def _reach_root(self, gx, gy, torso, shoulder_x, shoulder_y, bend, hand_reach=0):
+        a = radians(torso.angle)
+        ca, sa = cos(a), sin(a)
+        dx, dy = gx - torso.x, gy - torso.y
+        return self._reach(dx * ca + dy * sa, -dx * sa + dy * ca, shoulder_x, shoulder_y, bend, hand_reach=hand_reach)
+
     def _walk_hip_bob(self, time, action):
         """Subtle double-frequency vertical pelvic bob: highest over mid-stance, lowest at double-support."""
         if action is None or not action.strength or self.view == "front":
             return 0.0
         is_run = action.name == "correr"
-        period = 0.48 if is_run else 0.8
+        period = 0.44 if is_run else 0.8
         scale_h = self.legs / 139.0
         elapsed = time - (action.time - action.offset)
         phase = (elapsed / period) % 1.0
         crest = 0.5 * (1.0 + cos(2.0 * tau * (phase - 0.025)))
         if self.view == "profile":
-            lo = -1.5
-            span = (4.5 if is_run else 3.0) * scale_h
+            lo = -3.0 if is_run else -1.5
+            span = (8.5 if is_run else 3.0) * scale_h
         else:
-            lo = -0.8
-            span = (3.2 if is_run else 2.2) * scale_h
+            lo = -1.6 if is_run else -0.8
+            span = (5.5 if is_run else 2.2) * scale_h
         return (lo + span * crest) * action.strength
 
     def walking_joints(self, time, action, root, sample_root):
         """Place the supported foot in world space and solve each leg back to the hip."""
         is_run = action.name == "correr"
-        period = 0.48 if is_run else 0.8
+        period = 0.44 if is_run else 0.8
         half_leg = leg_segment(self.legs)
         scale_h = self.legs / 139.0
         hip_bob = self._walk_hip_bob(time, action)
         if self.view == "profile":
             elapsed = time - (action.time - action.offset)
-            stride = (32.0 if is_run else 26.0) * scale_h * action.strength
-            lift_amp = (22.0 if is_run else 8.5) * scale_h * action.strength
-            stance_frac = 0.40 if is_run else 0.55
+            stride = (36.0 if is_run else 26.0) * scale_h * action.strength
+            lift_amp = (28.0 if is_run else 8.5) * scale_h * action.strength
+            stance_frac = 0.34 if is_run else 0.55
             joints = {}
             for name, hip_x, phase_offset in (("left", -2.5, 0.0), ("right", 2.5, 0.5)):
                 phase = (elapsed / period + phase_offset) % 1.0
@@ -699,13 +1291,24 @@ class Character:
             joints.update(leg)
         return joints
 
-    def braced_legs(self, torso):
+    def braced_legs(self, torso, *, lift_right=0.0):
         """Keep the ankles planted under the hips and foreshorten the legs when the hips drop."""
         segment = leg_segment(self.legs)
         joints = {}
         if self.view == "profile":
             for name, hx, fx in (("left", -4.0, -5.0), ("right", 4.0, 6.0)):
                 hip = torso.attach(hx, 4)
+                if name == "right" and lift_right > 0.0:
+                    thigh_angle = -108.0 * lift_right
+                    thigh = Pose(hip.x, hip.y, thigh_angle)
+                    knee = thigh.attach(0, segment)
+                    shin_angle = -18.0 * lift_right
+                    shin = Pose(knee.x, knee.y, shin_angle)
+                    foot = shin.attach(0, segment)
+                    joints[f"{name}_thigh"] = thigh
+                    joints[f"{name}_shin"] = shin
+                    joints[f"{name}_foot"] = Pose(foot.x, foot.y, -15.0 * lift_right)
+                    continue
                 foot = Pose(fx, -10)
                 dx, dy = foot.x - hip.x, foot.y - hip.y
                 thigh_angle, shin_rel = planar_angles(atan2(-dx, dy), hypot(dx, dy), segment, segment, bend=1, margin=0.01)
@@ -722,18 +1325,41 @@ class Character:
             joints.update(frontal_leg(name, side, hip, foot, segment))
         return joints
 
-    def seated_profile_legs(self, torso):
+    def seated_profile_legs(self, torso, *, lift_right=0.0, tie_right=0.0):
         """Profile sitting: thighs extend forward along +x, shins drop vertically to planted feet."""
         segment = leg_segment(self.legs)
         joints = {}
         for name, hx in (("left", -3.0), ("right", 4.0)):
             hip = torso.attach(hx, 4)
+            if name == "right" and lift_right > 0.0:
+                knee_x = hip.x + segment * (0.90 - 0.05 * lift_right)
+                knee_y = hip.y + 5.0 - segment * 0.44 * lift_right
+                thigh_angle = degrees(atan2(-(knee_x - hip.x), knee_y - hip.y))
+                thigh = Pose(hip.x, hip.y, thigh_angle)
+                knee = thigh.attach(0, segment)
+                rest_foot = Pose(knee.x + 2.0, -10.0, 0.0)
+                rest_shin_angle = degrees(atan2(-(rest_foot.x - knee.x), rest_foot.y - knee.y))
+                shin_angle = rest_shin_angle * (1.0 - lift_right) + (-26.0) * lift_right
+                shin = Pose(knee.x, knee.y, shin_angle)
+                foot = shin.attach(0, segment)
+                if lift_right < 0.99:
+                    fx = rest_foot.x * (1.0 - lift_right) + foot.x * lift_right
+                    fy = rest_foot.y * (1.0 - lift_right) + foot.y * lift_right
+                    foot = Pose(fx, fy, -14.0 * lift_right)
+                else:
+                    foot = Pose(foot.x, foot.y, -14.0 * lift_right)
+                joints[f"{name}_thigh"] = thigh
+                joints[f"{name}_shin"] = shin
+                joints[f"{name}_foot"] = foot
+                continue
             knee_x = hip.x + segment * 0.90
-            knee_y = hip.y + 5.0
+            knee_y = hip.y + 5.0 - (2.0 * tie_right if name == "right" else 0.0)
             thigh_angle = degrees(atan2(-(knee_x - hip.x), knee_y - hip.y))
             thigh = Pose(hip.x, hip.y, thigh_angle)
             knee = thigh.attach(0, segment)
-            foot = Pose(knee.x + 2.0, -10.0, 0.0)
+            foot_x = knee.x + 2.0 - (6.0 * tie_right if name == "right" else 0.0)
+            foot_y = -10.0
+            foot = Pose(foot_x, foot_y, 0.0)
             shin_angle = degrees(atan2(-(foot.x - knee.x), foot.y - knee.y))
             a = radians(shin_angle)
             shin = Pose(foot.x + segment * sin(a), foot.y - segment * cos(a), shin_angle)
@@ -764,6 +1390,8 @@ class Character:
         if root is None:
             root = {name: track.at(time) for name, track in self.tracks.items()}
         joints, blink, name, gesture, mouth = self.pose(time)
+        _, g_prog, g_str = self._active("gesture", time)
+        gesture_k = ease(g_prog / 0.25) * ease((1 - g_prog) / 0.25) * g_str if name else 0.0
         walk = self._action_at("walk", time)
         walking = walk is not None and walk.strength and root["scale"]
         if walking:
@@ -771,25 +1399,84 @@ class Character:
                 def sample_root(moment):
                     return {key: track.at(moment) for key, track in self.tracks.items()}
             joints.update(self.walking_joints(time, walk, root, sample_root))
-        seated_sprite = (
-            self.stance == "sentado"
+        has_shield = bool(self.actions.get("shield"))
+        stand_k, _ = self._stand_amount(time)
+        eff_stance = self._effective_stance(time)
+        standing_transition = self.stance == "sentado" and 0.02 < stand_k < 0.98
+        squat_sprite = (
+            not walking
             and self.view != "profile"
-            and not walking
-            and not bool(self.actions.get("shield"))
+            and not has_shield
+            and (
+                eff_stance == "agachado"
+                or (
+                    eff_stance in ("idle", "guard")
+                    and gesture_k >= 0.30
+                    and (
+                        name in ("agachar", "amarrar_tenis")
+                        or (name == "levantar_objeto" and joints["torso"].y > -0.68 * self.legs)
+                    )
+                )
+            )
+        )
+        seated_hold_sprite = (
+            not walking
+            and eff_stance == "sentado"
+            and not standing_transition
+            and self.view != "profile"
+            and not has_shield
+            and name == "segurar_perna"
+            and gesture_k >= 0.25
+        )
+        seated_tie_sprite = (
+            not walking
+            and eff_stance == "sentado"
+            and not standing_transition
+            and self.view != "profile"
+            and not has_shield
+            and name == "amarrar_tenis"
+            and gesture_k >= 0.25
+        )
+        seated_sprite = (
+            not walking
+            and eff_stance == "sentado"
+            and not standing_transition
+            and self.view != "profile"
+            and not has_shield
+            and not seated_hold_sprite
+            and not seated_tie_sprite
+        )
+        support = eff_stance in ("idle", "guard") and any(
+            action.name in PHYSICAL_LEG_ACTIONS for action in self.actions.get("gesture", ())
         )
         articulated_legs = (
-            walking
-            or bool(self.actions.get("shield"))
-            or self.stance == "deitado"
-            or (self.stance == "sentado" and self.view == "profile")
+            standing_transition
+            or (support and not squat_sprite)
+            or walking
+            or has_shield
+            or eff_stance == "deitado"
+            or (eff_stance in ("sentado", "agachado") and self.view == "profile")
         )
         if not walking:
-            if self.stance == "deitado":
+            if eff_stance == "deitado":
                 joints.update(self.lying_legs(joints["torso"]))
-            elif self.stance == "sentado" and self.view == "profile":
-                joints.update(self.seated_profile_legs(joints["torso"]))
-            elif bool(self.actions.get("shield")):
+            elif standing_transition:
                 joints.update(self.braced_legs(joints["torso"]))
+            elif eff_stance == "sentado" and self.view == "profile":
+                joints.update(
+                    self.seated_profile_legs(
+                        joints["torso"],
+                        lift_right=gesture_k if name == "segurar_perna" else 0.0,
+                        tie_right=gesture_k if name == "amarrar_tenis" else 0.0,
+                    )
+                )
+            elif (support and not squat_sprite) or has_shield or (eff_stance == "agachado" and self.view == "profile"):
+                joints.update(
+                    self.braced_legs(
+                        joints["torso"],
+                        lift_right=gesture_k if name == "segurar_perna" else 0.0,
+                    )
+                )
         if self.secondary_motion:
             if any(p.joint == "cloak" for p in self.parts):
                 joints["cloak"] = self._secondary_pose(time, joints["torso"], "cloak", sample_root)
@@ -814,12 +1501,36 @@ class Character:
         if sweat_act and sweat_act.strength:
             cycle = ((time - sweat_act.time) % 2.6) / 2.6
             sweat_opacity = min(1.0, sweat_act.strength) * ease(cycle / 0.14) * ease((1.0 - cycle) / 0.15)
-        for part in self.parts:
+        head_joints = {"head", "pupils", "mouth", "hair_front", "hair_back", "hood_front", "hood_back", "sweat_drop"}
+        parts = self.parts
+        if name in (
+            "maos_rosto", "apoiar", "segurar_perna", "erguer_celular", "despejar_po", "mexer_copo",
+            "amarrar_tenis", "agachar", "levantar_objeto", "segurar_corrimao",
+        ) and self.view != "back":
+            # Composite complete chains in front. Moving just the palms across the
+            # face leaves them detached when the arms are occluded by the torso.
+            if name in (
+                "maos_rosto", "segurar_perna", "despejar_po", "mexer_copo",
+                "amarrar_tenis", "agachar", "levantar_objeto", "segurar_corrimao",
+            ) and self.view != "profile":
+                near_sides = ("left", "right")
+            else:
+                near_sides = ("right",)
+            front_joints = {f"{side}_{joint}" for side in near_sides for joint in ("arm", "forearm", "hand", "hand_item")}
+            promoted = tuple(part for part in parts if part.joint in front_joints)
+            parts = tuple(part for part in parts if part.joint not in front_joints) + promoted
+        for part in parts:
             opacity, scale = root["opacity"], root["scale"]
             if (
                 (part.visibility == "walking" and not articulated_legs)
                 or (part.visibility == "seated" and not seated_sprite)
-                or (part.visibility == "standing" and (articulated_legs or seated_sprite))
+                or (part.visibility == "seated_hold_leg" and not seated_hold_sprite)
+                or (part.visibility == "seated_tie_leg" and not seated_tie_sprite)
+                or (part.visibility == "squat" and not squat_sprite)
+                or (
+                    part.visibility == "standing"
+                    and (articulated_legs or seated_sprite or seated_hold_sprite or seated_tie_sprite or squat_sprite)
+                )
             ):
                 continue
             if part.visibility == "sweat":
@@ -849,10 +1560,8 @@ class Character:
                 opacity *= 0 if name in ("mao_queixo", "maos_rosto") else 1
             elif part.visibility == "back_forearm_behind":
                 opacity *= 1 if name in ("mao_queixo", "maos_rosto") else 0
-            elif part.visibility == "hands_on_face":
-                opacity *= 0 if self.view == "back" else (gesture if name == "maos_rosto" else 0)
             elif part.visibility in ("acenar", "apontar"):
-                opacity *= gesture if name == part.visibility else 0
+                opacity *= gesture if (name == part.visibility or (part.visibility == "acenar" and name in ("tapa_orelha", "apoiar"))) else 0
             elif part.visibility == "smile":
                 opacity *= (1 - focus) * (1 - expr_strength) * (1 - ease(mouth / 0.25))
             elif part.visibility == "speaking":
@@ -860,6 +1569,8 @@ class Character:
                 scale *= 0.45 + 0.55 * mouth
             if opacity == 0:
                 continue
+            if part.joint in head_joints:
+                scale *= self.head_scale
             where = transform(joints[part.joint])
             yield part.layer, {**root, "x": where.x, "y": where.y, "rotation": where.angle,
                                "opacity": opacity, "scale": scale}
@@ -874,7 +1585,7 @@ class Character:
         )
         return {
             "root": joints["root"],
-            "head": joints["head"].attach(0, -45),
+            "head": joints["head"].attach(0, -45 * self.head_scale),
             "hand": joints["right_hand"].attach(0, 13),
             **{slot: joints[slot].attach(0, 13) for slot in HAND_SLOTS},
             "guitar": joints["guitar"].attach(*guitar_pos),
@@ -912,13 +1623,22 @@ def load_character(data, label, duration, *, base=None):
     build, face, hairstyle, outfit = (
         _choice(style, key, STYLE_DEFAULTS[key], options, style_label) for key, options in STYLE_OPTIONS.items()
     )
+    pants_style = _choice(style, "pants_style", "straight", PANTS_STYLES, style_label)
+    shoe_style = _choice(style, "shoe_style", "classic", SHOE_STYLES, style_label)
     height = _number(style.get("height", 1), f"{style_label}.height", 0.55, 1.3)
+    proportions = _object(style.get("proportions", {}), f"{style_label}.proportions")
+    leg_ratio = _number(proportions.get("leg_ratio", 1.0), f"{style_label}.proportions.leg_ratio", 0.88, 1.12)
+    shoulder_scale = _number(proportions.get("shoulder_scale", 1.0), f"{style_label}.proportions.shoulder_scale", 0.84, 1.18)
+    waist_scale = _number(proportions.get("waist_scale", 1.0), f"{style_label}.proportions.waist_scale", 0.78, 1.18)
+    hip_scale = _number(proportions.get("hip_scale", 1.0), f"{style_label}.proportions.hip_scale", 0.84, 1.18)
+    arm_scale = _number(proportions.get("arm_scale", 1.0), f"{style_label}.proportions.arm_scale", 0.85, 1.18)
+    head_scale = _number(proportions.get("head_scale", 1.0), f"{style_label}.proportions.head_scale", 0.72, 1.15)
     accessories = style.get("accessories", [])
     if not isinstance(accessories, list) or any(item not in ACCESSORIES for item in accessories):
         raise SceneError(f"{style_label}.accessories aceita {', '.join(ACCESSORIES)}.")
     if "beard" in accessories or "long_beard" in accessories:
         inferred = "masculine"
-    elif outfit == "dress" or "earrings" in accessories or hairstyle in ("long", "bob"):
+    elif outfit in ("dress", "nightgown") or "earrings" in accessories or hairstyle in ("long", "bob", "pixie", "messy_bun", "braids"):
         inferred = "feminine"
     else:
         inferred = "neutral"
@@ -928,7 +1648,7 @@ def load_character(data, label, duration, *, base=None):
     if type(ground_shadow) is not bool:
         raise SceneError(f"{style_label}.ground_shadow deve ser booleano.")
 
-    stance = _choice(data, "pose", "idle", ("idle", "guard", "sentado", "deitado"), label)
+    stance = _choice(data, "pose", "idle", ("idle", "guard", "sentado", "deitado", "agachado"), label)
     still = data.get("still", style.get("still", False))
     if type(still) is not bool:
         raise SceneError(f"{label}.still deve ser booleano.")
@@ -945,7 +1665,7 @@ def load_character(data, label, duration, *, base=None):
         # Canonicalize to avoid passing unvalidated colors into generated geometry.
         rgba = _color(palette_data.get(name, default), f"{style_label}.colors.{name}")
         palette[name] = "#" + bytes(rgba).hex()
-    skin, hair, clothes, pants, accent, eyes, lips, cloak_color = palette.values()
+    skin, hair, clothes, pants, accent, eyes, lips, cloak_color, shoes_color = palette.values()
     if "lips" not in palette_data and body != "feminine":
         lips = art.natural_lips(skin)
     space = _choice(data, "space", "world", ("world", "screen"), label)
@@ -969,25 +1689,55 @@ def load_character(data, label, duration, *, base=None):
         secondary_motion = False
     phase = _number(data.get("idle_offset", 0), f"{label}.idle_offset", 0, 60)
     width = {"slim": 32, "regular": 40, "broad": 48}[build]
-    torso_length, leg_length = 102 * height, 139 * height
+    base_total = 241.0 * height
+    leg_length = 139.0 * height * leg_ratio
+    torso_length = base_total - leg_length
     upper_length, lower_length = 48 * height, 44 * height
+    body_sh = 1.06 if body == "masculine" else 0.91 if body == "feminine" else 1.0
+    body_wa = 0.80 if body == "masculine" else 0.69 if body == "feminine" else 0.80
+    body_hp = 0.88 if body == "masculine" else 0.96 if body == "feminine" else 0.92
+    shoulder_width = width * body_sh * shoulder_scale
+    waist_width = width * body_wa * waist_scale
+    hip_width = width * body_hp * hip_scale
     face_width = {"oval": 39, "round": 44, "square": 42}[face]
     face_art, eye_art, closed_art, glasses, smile, speaking, pupils_art, hair_front_art, earrings_art = art.head(
         hairstyle, face, skin, hair, eyes, lips, accessories, body, view=view, separate_layers=True
     )
     neck = 14 if body == "masculine" else 11 if body == "feminine" else 12
-    thickness = 12 + (width - 32) / 8
+    thickness = (12 + (width - 32) / 8) * arm_scale
     hand_color = "#f2efe9" if outfit == "clown" else skin
-    upper = art.arm(upper_length, thickness, skin if outfit == "dress" else clothes, accent)
+    upper = art.arm(
+        upper_length,
+        thickness,
+        skin if outfit in ("dress", "tank", "nightgown") else clothes,
+        None if outfit in ("tank", "nightgown") else accent,
+    )
     forearm = art.arm(lower_length, thickness - 2, skin)
     hand = art.hand(hand_color, view=view)
-    torso = art.torso(width, torso_length, outfit, clothes, skin, accent, neck, view=view)
-    if outfit == "clown":
+    torso = art.torso(
+        width, torso_length, outfit, clothes, skin, accent, neck, view=view,
+        body=body, shoulder_width=shoulder_width, waist_width=waist_width, hip_width=hip_width,
+    )
+    if outfit == "jacket":
+        upper = art.arm(upper_length, thickness, clothes)
+        forearm = art.arm(lower_length, thickness - 1, clothes, accent)
+    elif outfit == "clown":
         upper = art.arm(upper_length, thickness, clothes)
         forearm = art.arm(lower_length, thickness - 1, clothes, "#f2efe9")
     elif outfit == "pajamas":
         upper = art.arm(upper_length, thickness, clothes)
         forearm = art.arm(lower_length, thickness - 1, clothes, "#fffdf7")
+    elif outfit == "hoodie":
+        upper = art.arm(upper_length, thickness + 1, clothes)
+        forearm = art.arm(lower_length, thickness, clothes, accent)
+    elif outfit == "sweater":
+        rib_cuff = art.mix(clothes, "#000000", 0.16)
+        upper = art.arm(upper_length, thickness + 0.5, clothes)
+        forearm = art.arm(lower_length, thickness - 0.5, clothes, rib_cuff)
+    elif outfit == "vest":
+        shirt_cuff = art.mix(accent, "#000000", 0.14)
+        upper = art.arm(upper_length, thickness, accent)
+        forearm = art.arm(lower_length, thickness - 1, accent, shirt_cuff)
     elif outfit == "plate_armor":
         upper = art.armor_arm(upper_length, thickness, clothes, accent, shoulder=True)
         forearm = art.armor_arm(lower_length, thickness - 2, clothes, accent)
@@ -1006,7 +1756,8 @@ def load_character(data, label, duration, *, base=None):
             view=view)
     if "elf_ears" in accessories:
         if view == "profile":
-            face_art = face_art + fantasy.elf_ears(face_width, skin, view=view)
+            # Over the hair, on the same layer as the ear it replaces.
+            earrings_art = fantasy.elf_ears(face_width, skin, view=view) + earrings_art
         elif view == "back":
             face_art = fantasy.elf_ears(face_width, skin, view=view) + face_art
         elif view == "three_quarter":
@@ -1016,6 +1767,12 @@ def load_character(data, label, duration, *, base=None):
     chin = {"oval": 17, "round": 24, "square": 31}[face]
     if "beard" in accessories or "long_beard" in accessories:
         face_art = face_art + fantasy.beard(face_width, hair, chin, long="long_beard" in accessories, view=view)
+    if "stubble" in accessories:
+        face_art = face_art + art.stubble(face_width, hair, chin, view=view)
+    if "moustache" in accessories:
+        face_art = face_art + art.moustache(face_width, hair, view=view)
+    if "mole" in accessories:
+        face_art = face_art + art.mole(face_width, view=view)
     hair_behind = art.hair_back(hairstyle, face_width, hair, view=view)
     hair_behind_joint = "hair_back"
     hood_front_art = []
@@ -1026,6 +1783,14 @@ def load_character(data, label, duration, *, base=None):
         hood_front_art = fantasy.hood_front(face_width, cloak_color, accent, view=view)
     if "wizard_hat" in accessories:
         wizard_hat_art = fantasy.wizard_hat(face_width, clothes, accent, view=view)
+    if "flat_cap" in accessories:
+        wizard_hat_art = wizard_hat_art + art.flat_cap(face_width, clothes, accent, view=view)
+    if "wide_hat" in accessories:
+        wizard_hat_art = wizard_hat_art + art.wide_hat(face_width, clothes, accent, view=view)
+    if "messy_hair" in accessories:
+        wizard_hat_art = wizard_hat_art + art.messy_tufts(face_width, hair, view=view)
+    if "headset" in accessories:
+        wizard_hat_art = wizard_hat_art + art.headset(face_width, accent, view=view)
     grip = art.grip(hand_color, view=view) if equipment else []
     weapons_by_slot: dict[str, list] = {}
     shields_by_slot: dict[str, list] = {}
@@ -1064,11 +1829,35 @@ def load_character(data, label, duration, *, base=None):
         *(("right_hand", art.gesture_hand(hand_color, gesture), gesture)
           for gesture in ("acenar", "apontar") if "right_hand" not in equipment),
     ]
-    seated_art = (
-        art.seated_legs(width, leg_length, outfit, pants, skin, accent, view=view)
-        if view != "profile"
-        else []
+    leg_art_kw = dict(
+        pants_style=pants_style, shoe_color=shoes_color, shoe_style=shoe_style, hip_scale=hip_scale,
     )
+    seated_art = (
+        art.seated_legs(width, leg_length, outfit, pants, skin, accent, view=view, **leg_art_kw)
+        if view != "profile" else []
+    )
+    seated_hold_art = (
+        art.seated_hold_legs(width, leg_length, outfit, pants, skin, accent, view=view, **leg_art_kw)
+        if view != "profile" else []
+    )
+    seated_tie_art = (
+        art.seated_tie_legs(width, leg_length, outfit, pants, skin, accent, view=view, **leg_art_kw)
+        if view != "profile" else []
+    )
+    squat_art = (
+        art.squat_legs(width, leg_length, outfit, pants, skin, accent, view=view, **leg_art_kw)
+        if view != "profile" else []
+    )
+    standing_art = art.legs(
+        width, leg_length, outfit, pants, skin, accent, view=view, **leg_art_kw,
+    )
+    root_leg_layers = [
+        ("root", standing_art, "standing"),
+        ("root", seated_art, "seated"),
+        ("root", seated_hold_art, "seated_hold_leg"),
+        ("root", seated_tie_art, "seated_tie_leg"),
+        ("root", squat_art, "squat"),
+    ]
     sweat_shapes = art.sweat_drop() if view != "back" else []
     if view == "profile":
         far_arm = [
@@ -1086,8 +1875,7 @@ def load_character(data, label, duration, *, base=None):
             *((("right_hand_item", shields_by_slot["right_hand"], "always"),) if "right_hand" in shields_by_slot else ()),
         ]
         specifications = [
-            ("root", art.legs(width, leg_length, outfit, pants, skin, accent, view=view), "standing"),
-            ("root", seated_art, "seated"),
+            *root_leg_layers,
             (hair_behind_joint, hair_behind, "always"),
             *far_arm,
             ("torso", torso, "always"),
@@ -1112,7 +1900,6 @@ def load_character(data, label, duration, *, base=None):
             ("head", list(glasses), "always"),
             ("hood_front", hood_front_art, "always"),
             ("head", wizard_hat_art, "always"),
-            *((slot, hand, "hands_on_face") for slot in HAND_SLOTS if slot not in equipment),
         ]
     elif view == "back":
         guitar_back_arm_layers = [
@@ -1124,12 +1911,9 @@ def load_character(data, label, duration, *, base=None):
             *right_hand_layers,
         ]
         specifications = [
-            ("root", art.legs(width, leg_length, outfit, pants, skin, accent, view=view), "standing"),
-            ("root", seated_art, "seated"),
+            *root_leg_layers,
             ("guitar", art.guitar(view=view) if "guitar" in accessories else [], "always"),
             *(guitar_back_arm_layers if "guitar" in accessories else [
-                ("left_arm", upper, "always"),
-                ("right_arm", upper, "always"),
                 ("left_forearm", forearm, "back_forearm_behind"),
                 ("right_forearm", forearm, "back_forearm_behind"),
                 ("left_hand", left_hand_layer, "back_forearm_behind"),
@@ -1138,6 +1922,8 @@ def load_character(data, label, duration, *, base=None):
             ("torso", torso, "always"),
             ("torso", art.guitar_strap(width, torso_length) if "guitar" in accessories else [], "always"),
             *(([] if "guitar" in accessories else [
+                ("left_arm", upper, "always"),
+                ("right_arm", upper, "always"),
                 *shields,
                 ("left_forearm", forearm, "back_forearm_front"),
                 ("right_forearm", forearm, "back_forearm_front"),
@@ -1158,8 +1944,7 @@ def load_character(data, label, duration, *, base=None):
             ("left_forearm", forearm, "always"),
         ]
         specifications = [
-            ("root", art.legs(width, leg_length, outfit, pants, skin, accent, view=view), "standing"),
-            ("root", seated_art, "seated"),
+            *root_leg_layers,
             (hair_behind_joint, hair_behind, "always"),
             *far_arm,
             ("right_arm", upper, "always"),
@@ -1191,8 +1976,6 @@ def load_character(data, label, duration, *, base=None):
             ("head", list(glasses), "always"),
             ("hood_front", hood_front_art, "always"),
             ("head", wizard_hat_art, "always"),
-            # Palms over the cheeks: copies of the hands drawn in front of the face during "maos_rosto".
-            *((slot, hand, "hands_on_face") for slot in HAND_SLOTS if slot not in equipment),
         ]
     if outfit == "robe":
         # The skirt hangs from the waist in front of the legs and behind the torso.
@@ -1206,12 +1989,20 @@ def load_character(data, label, duration, *, base=None):
             specifications.insert(insert_at, cloak_shape)
         else:
             specifications.insert(0, cloak_shape)
-    leg_color = skin if outfit == "dress" else clothes if outfit == "pajamas" else pants
+    sleeveless_dress = outfit in ("dress", "nightgown")
+    leg_color = skin if sleeveless_dress else clothes if outfit == "pajamas" else pants
     half_leg = leg_segment(leg_length)
-    thigh = art.arm(half_leg, 12 + width * 0.11, leg_color)
-    shin = art.arm(half_leg, 10 + width * 0.09, leg_color)
-    shoes = {side: art.shoe(1 if (side == "left" and view == "back") else -1 if (side == "right" and view == "back") else (-1 if side == "left" else 1), accent, view=view)
-             for side in ("left", "right")}
+    leg_mult = hip_scale * (1.10 if not sleeveless_dress and pants_style == "wide" else 1.06 if not sleeveless_dress and pants_style == "cargo" else 1.0)
+    shin_mult = hip_scale * (1.12 if not sleeveless_dress and pants_style == "wide" else 0.85 if not sleeveless_dress and pants_style == "jogger" else 1.0)
+    thigh = art.arm(half_leg, (12 + width * 0.11) * leg_mult, leg_color)
+    shin = art.arm(half_leg, (10 + width * 0.09) * shin_mult, leg_color)
+    shoes = {
+        side: art.shoe(
+            1 if (side == "left" and view == "back") else -1 if (side == "right" and view == "back") else (-1 if side == "left" else 1),
+            accent, view=view, color=shoes_color, style=shoe_style,
+        )
+        for side in ("left", "right")
+    }
     specifications[1:1] = [
         (f"{side}_{joint}", artwork, "walking")
         for side in ("left", "right")
@@ -1233,4 +2024,5 @@ def load_character(data, label, duration, *, base=None):
         identifier, tracks, space, tuple(parts), width, torso_length, leg_length,
         upper_length, lower_length, phase, "guitar" in accessories, stance=stance, shield_hand=shield_hand, view=view,
         gaze_tracks=gaze_tracks, secondary_motion=secondary_motion, still=still, face_width=face_width,
+        shoulder_width=shoulder_width, head_scale=head_scale,
     )

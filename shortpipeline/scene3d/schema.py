@@ -10,7 +10,7 @@ from typing import Any
 from engine25d.scene import SceneError, load_scene_data
 
 from .camera import CAMERA_MOVEMENTS
-from .sets import SetError, SetManifest, load_set_manifest, resolve_set_dir, validate_camera_point
+from .sets import SetError, SetManifest, load_set_manifest, resolve_set_dir, validate_camera_point, validate_collision_boxes
 
 PROCEDURAL_MODELS = (
     "caneca", "lanterna", "livro", "caixa", "celular", "garrafa", "vaso",
@@ -111,6 +111,8 @@ class PropSpec:
     fim: float | None = None  # hidden after this time (s); None = scene end
     luz_cor: str | None = None
     luz_energia: float | None = None
+    animacao: tuple[dict[str, Any], ...] = ()
+    dados: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -460,6 +462,28 @@ def _parse_characters(
     return tuple(chars)
 
 
+def _parse_prop_animation(raw: Any, label: str) -> tuple[dict[str, Any], ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        raise Scene3DError(f"{label} deve ser uma lista.")
+    keys: list[dict[str, Any]] = []
+    for idx, entry in enumerate(raw):
+        klabel = f"{label}[{idx}]"
+        k = _obj(entry, klabel)
+        key: dict[str, Any] = {"tempo": _num(k.get("tempo"), f"{klabel}.tempo", 0.0, 3600.0)}
+        if keys and key["tempo"] <= keys[-1]["tempo"]:
+            raise Scene3DError(f"{klabel}.tempo deve ser crescente.")
+        for field in ("posicao", "rotacao_graus"):
+            if k.get(field) is not None:
+                key[field] = _vec3(k[field], f"{klabel}.{field}")
+        if k.get("escala") is not None:
+            esc = k["escala"]
+            key["escala"] = _vec3(esc if isinstance(esc, list) else [esc] * 3, f"{klabel}.escala")
+        keys.append(key)
+    return tuple(keys)
+
+
 def _parse_props(
     raw_props: Any,
     char_ids: set[str],
@@ -562,6 +586,15 @@ def _parse_props(
         fim = _num(o["fim"], f"{olabel}.fim", 0.0, 3600.0) if o.get("fim") is not None else None
         if inicio is not None and fim is not None and fim <= inicio:
             raise Scene3DError(f"{olabel}.fim deve ser maior que inicio.")
+        dados = _obj(o["dados"], f"{olabel}.dados") if o.get("dados") is not None else None
+        if dados is not None and "colisoes" in dados:
+            try:
+                validate_collision_boxes(dados["colisoes"], f"{olabel}.dados.colisoes", named=False)
+            except SetError as exc:
+                raise Scene3DError(str(exc)) from exc
+        animacao = _parse_prop_animation(o.get("animacao"), f"{olabel}.animacao")
+        if animacao and anexo_tipo != "marca":
+            raise Scene3DError(f"{olabel}.animacao só vale para anexo 'marca'.")
         props.append(
             PropSpec(
                 id=oid,
@@ -577,6 +610,8 @@ def _parse_props(
                 fim=fim,
                 luz_cor=luz_cor,
                 luz_energia=luz_energia,
+                animacao=animacao,
+                dados=dados,
             )
         )
     return tuple(props)
@@ -618,6 +653,10 @@ def load_project_data(
     for idx, raw_scene in enumerate(raw_scenes):
         slabel = f"cenas[{idx}]"
         s = _obj(raw_scene, slabel)
+        try:
+            validate_collision_boxes(s.get("colisoes", []), f"{slabel}.colisoes")
+        except SetError as exc:
+            raise Scene3DError(str(exc)) from exc
         sid = str(s.get("id", f"cena_{idx + 1:02d}")).strip() or f"cena_{idx + 1:02d}"
         if sid in seen_scene_ids:
             raise Scene3DError(f"{slabel}.id duplicado: '{sid}'.")

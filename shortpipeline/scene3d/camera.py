@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from typing import Callable
+from typing import Any, Callable
 
 from .sets import CameraLimits, clamp_camera_point
 
@@ -133,6 +133,60 @@ def evaluate_shot_pose(
     pos = clamp_camera_point(pos, limits)
     cur_lens = max(limits.lens[0], min(limits.lens[1], cur_lens))
     return pos, tgt, cur_lens
+
+
+def eval_tremor_intensity(tremor_intervals: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None, t: float) -> float:
+    """Retorna a intensidade efetiva de tremor sísmico no instante `t` (com rampa suave nas bordas)."""
+    if not tremor_intervals:
+        return 0.0
+    total = 0.0
+    for iv in tremor_intervals:
+        inicio = float(iv["inicio"])
+        fim = float(iv["fim"])
+        if t < inicio - 1e-6 or t > fim + 1e-6 or fim <= inicio:
+            continue
+        amp = max(0.0, float(iv.get("intensidade", 1.0)))
+        ramp = min(0.15, (fim - inicio) * 0.25)
+        if ramp > 1e-6:
+            fade = min(1.0, max(0.0, (t - inicio) / ramp), max(0.0, (fim - t) / ramp))
+        else:
+            fade = 1.0
+        total = max(total, amp * fade)
+    return total
+
+
+def eval_tremor_camera_offsets(
+    tremor_intervals: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None,
+    t: float,
+) -> tuple[Vec3, Vec3]:
+    """Calcula deslocamento determinístico (delta_pos, delta_alvo) para shake sísmico da câmera."""
+    amp = eval_tremor_intensity(tremor_intervals, t)
+    if amp <= 1e-6:
+        return (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+    dx = amp * 0.022 * (0.60 * math.sin(t * 37.0) + 0.40 * math.sin(t * 61.3 + 1.1))
+    dy = amp * 0.014 * (0.60 * math.cos(t * 43.0 + 0.5) + 0.40 * math.sin(t * 71.7))
+    dz = amp * 0.026 * (0.65 * math.sin(t * 49.0 + 2.0) + 0.35 * math.cos(t * 79.1))
+    tx = amp * 0.032 * (0.65 * math.sin(t * 41.0 + 0.7) + 0.35 * math.cos(t * 67.0))
+    ty = amp * 0.012 * math.sin(t * 33.0 + 1.9)
+    tz = amp * 0.035 * (0.65 * math.cos(t * 53.0 + 1.4) + 0.35 * math.sin(t * 73.0))
+    return (dx, dy, dz), (tx, ty, tz)
+
+
+_TREMOR_SWAY_INCLUDE = (
+    "abajur", "luminaria", "lamp", "quadro", "poster", "moldura",
+    "prateleira", "pratlivro", "desklivro", "monitor", "janela_travessa",
+)
+_TREMOR_SWAY_EXCLUDE = (
+    "parede", "chao", "teto", "rodape", "ceu", "tapete", "quadro_luz",
+)
+
+
+def is_tremor_sway_object(name: str) -> bool:
+    """Identifica objetos do set (luminárias, quadros, prateleiras) que balançam durante o tremor."""
+    low = str(name or "").lower()
+    if any(tok in low for tok in _TREMOR_SWAY_EXCLUDE):
+        return False
+    return any(tok in low for tok in _TREMOR_SWAY_INCLUDE)
 
 
 def eval_character_world_pos(
@@ -282,6 +336,7 @@ def compute_shot_dof(
     prop_positions: dict[str, Vec3] | None = None,
     dof_enabled: bool = True,
     fstop_override: float | None = None,
+    enquadramento: str | None = None,
 ) -> tuple[bool, float, float]:
     """Calcula (use_dof, aperture_fstop, focus_distance) para focar no falante ou alvo do plano."""
     if not dof_enabled:
@@ -318,7 +373,7 @@ def compute_shot_dof(
     else:
         norm_dist = focus_dist * (36.0 / max(15.0, lens))
         fstop = max(2.4, min(10.0, 1.2 + 1.8 * norm_dist))
-        if preset and preset.startswith("close"):
+        if enquadramento == "close_rosto" or (preset and preset.startswith("close")):
             fstop = min(fstop, 3.5)
         elif preset in ("aberto", "de_cima"):
             fstop = max(fstop, 7.5)

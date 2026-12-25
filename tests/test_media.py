@@ -54,6 +54,26 @@ def test_build_ass_highlights_each_word(tmp_path):
     assert "PlayResX: 1080" in text and "PlayResY: 1920" in text
 
 
+def test_build_ass_respects_caption_zones(tmp_path):
+    dest = tmp_path / "zones.ass"
+    w = [
+        {"text": "inicio", "start": 0.1, "end": 0.6},
+        {"text": "alto.", "start": 0.6, "end": 1.1},
+        {"text": "meio", "start": 1.5, "end": 2.0},
+        {"text": "baixo.", "start": 2.0, "end": 2.5},
+    ]
+    zones = [
+        {"inicio": 0.0, "fim": 1.2, "y": 0.20},
+        {"inicio": 1.2, "fim": 3.0, "y": 0.88},
+    ]
+    render.build_ass(w, {"words_per_caption": 2}, dest, frame=(540, 960), caption_zones=zones)
+    text = dest.read_text()
+    assert "Style: CapTop," in text
+    dialogues = [ln for ln in text.splitlines() if ln.startswith("Dialogue:")]
+    assert any(",CapTop,,0,0,192,," in d for d in dialogues[:2])
+    assert any(",Cap,,0,0,115,," in d for d in dialogues[2:])
+
+
 def test_wrap_cover_text_marks_highlight():
     lines = render.wrap_cover_text("o elevador [parou] no 13")
     assert any(h for _, h in lines)

@@ -152,3 +152,63 @@ def eval_light_animation(
         return base_energy * factor, base_rgb
 
     return base_energy, base_rgb
+
+
+def apply_high_contrast_day_lighting(preset_cfg: dict[str, Any]) -> dict[str, Any]:
+    """Aumenta o contraste da iluminação clara sem reduzir samples nem resolução.
+
+    Reduz a luz ambiente difusa lavada (`world_strength`), reforça a luz direcional (`sun`),
+    ativa AgX Medium High Contrast + color_balance sutil e aumenta a resposta 3D no personagem.
+    """
+    out = copy.deepcopy(preset_cfg)
+
+    ws = float(out.get("world_strength", 0.40))
+    out["world_strength"] = round(min(0.24, max(0.08, ws * 0.55)), 3)
+
+    sun = out.get("sun")
+    if isinstance(sun, dict) and sun.get("enabled", True):
+        sun["energy"] = round(float(sun.get("energy", 3.0)) * 1.22, 3)
+        sun["angle_deg"] = round(min(float(sun.get("angle_deg", 1.0)), 1.0), 3)
+
+    lights = out.get("lights")
+    if isinstance(lights, list):
+        for lcfg in lights:
+            if not isinstance(lcfg, dict):
+                continue
+            ltype = str(lcfg.get("type", "POINT")).upper()
+            energy = float(lcfg.get("energy", 20.0))
+            if ltype == "AREA":
+                # Mantém luz de janela/key definida sem estourar o ambiente.
+                lcfg["energy"] = round(energy * 0.85, 3)
+            elif ltype in ("SPOT", "POINT"):
+                lcfg["energy"] = round(energy * 1.12, 3)
+
+    cm = dict(out.get("color_management") or {})
+    cm.setdefault("view_transform", "AgX")
+    cm.setdefault("look", "AgX - Medium High Contrast")
+    cm["exposure"] = round(min(float(cm.get("exposure", 0.0)), -0.05), 3)
+    cm.setdefault("gamma", 1.0)
+    out["color_management"] = cm
+
+    cl = dict(out.get("character_lighting") or {})
+    if cl.get("mode") == "cinematic" or "ambient_floor" in cl or "light_gain" in cl:
+        cl["ambient_floor"] = round(min(float(cl.get("ambient_floor", 0.18)), 0.15), 3)
+        cl["light_gain"] = round(max(float(cl.get("light_gain", 1.15)), 1.28), 3)
+    else:
+        cl["base_brightness"] = round(min(float(cl.get("base_brightness", 0.92)), 0.86), 3)
+        cl["diffuse_mix"] = round(max(float(cl.get("diffuse_mix", 0.14)), 0.44), 3)
+        cl["tint_factor"] = round(min(float(cl.get("tint_factor", 0.18)), 0.14), 3)
+    out["character_lighting"] = cl
+
+    comp = dict(out.get("compositor") or {})
+    if "color_balance" not in comp:
+        comp["enabled"] = True
+        comp["color_balance"] = {
+            "enabled": True,
+            "lift": [0.95, 0.96, 0.98],
+            "gamma": [0.98, 0.98, 0.99],
+            "gain": [1.04, 1.03, 1.01],
+            "factor": 0.75,
+        }
+    out["compositor"] = comp
+    return out

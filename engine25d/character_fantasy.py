@@ -295,15 +295,14 @@ def beard(w, color, chin, *, long=False, view="front"):
         return []
     tip = 92 if long else 46
     if view == "profile":
+        # Follows the jaw from the sideburn to the chin, leaving the lips clear.
+        shape = ((-w * 0.06, -34), (w * 0.10, -34), (w * 0.14, -22, w * 0.28, -17, w * 0.44, -18), (w * 0.58, -21, w * 0.72, -20, w * 0.80, -18),
+                 (w * 0.88, -15, w * 0.84, -12.5, w * 0.76, -13), (w * 0.64, -14, w * 0.56, -11, w * 0.60, -7), (w * 0.68, -5, w * 0.76, -7, w * 0.80, -3),
+                 (w * 0.90, tip * 0.35, w * 0.82, tip * 0.80, w * 0.58, tip), (w * 0.30, tip * 0.85, -w * 0.04, tip * 0.40, -w * 0.10, -4), (-w * 0.12, -16, -w * 0.10, -26, -w * 0.06, -34))
         return [
-            contour(INK, (-8, -28), (-6, 0, 14, tip * 0.85, w * 0.58, tip),
-                    (w * 0.72, tip * 0.45, w * 0.72, 2, w * 0.64, -14),
-                    (w * 0.36, -14), (w * 0.18, -8), (-2, -16), (-8, -28)),
-            contour(color, (-5, -26), (-4, 0, 14, tip * 0.80, w * 0.54, tip - 4),
-                    (w * 0.66, tip * 0.42, w * 0.66, 2, w * 0.60, -12),
-                    (w * 0.34, -12), (w * 0.16, -6), (-2, -14), (-5, -26)),
-            contour(INK, (w * 0.32, -12), (w * 0.56, -21, w * 0.76, -17, w * 0.80, -10), (w * 0.55, -14, w * 0.36, -14, w * 0.32, -12)),
-            contour(color, (w * 0.34, -12), (w * 0.55, -19, w * 0.72, -16, w * 0.76, -11), (w * 0.54, -13, w * 0.38, -13, w * 0.34, -12)),
+            contour(INK, *shape, weight=4.5),
+            contour(color, *shape),
+            contour("#ffffff20", (w * 0.10, -8), (w * 0.22, tip * 0.4, w * 0.36, tip * 0.6, w * 0.50, tip * 0.8), weight=1.8),
         ]
     shift = 9 if view == "three_quarter" else 0
     art = [

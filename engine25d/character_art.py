@@ -65,6 +65,20 @@ def scaled(data, pivot, k):
     return {"width": data["width"] * k, "height": data["height"] * k, "shapes": shapes}, (pivot[0] * k, pivot[1] * k)
 
 
+def outlined(fill, weight, *points):
+    """Filled shape with an even ink rim around it.
+
+    Thick lines made of many short segments leave hairline gaps, so round dots seal each vertex.
+    """
+    rim = contour(INK, *points, points[0][-2:])
+    half = weight / 2
+    return [
+        contour(INK, *points, points[0][-2:], weight=weight),
+        *(ellipse(INK, (x - half, y - half, x + half, y + half)) for x, y in rim["points"]),
+        contour(fill, *points),
+    ]
+
+
 def mix(a, b, t):
     """Blend two #rrggbb colors (t=0 gives a)."""
     a = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
@@ -82,43 +96,108 @@ SHOE = "#352743"
 GOLD = "#ffd38b"
 
 
-def shoe(side, accent, x=0, y=0, view="front"):
+def shoe(side, accent, x=0, y=0, view="front", color=SHOE, style="classic"):
     """Shoe centred on the ankle: front view turns toe outward; 3/4 and profile face +x; back shows heel."""
+    sole = mix(color, "#000000", 0.45) if style == "boots" else "#f1ede4" if style == "sneakers" else mix(color, "#000000", 0.28)
+    top_y = y - 15 if style == "boots" else y - 8 if style == "slippers" else y - 10
+    top_fill_y = top_y + 2
     if view == "back":
-        return [
-            contour(INK, (x - 12, y - 10), (x + 12, y - 10), (x + 14 + max(0, side) * 2, y + 4),
-                    (x + 13 + max(0, side) * 2, y + 11), (x - 13 - max(0, -side) * 2, y + 11),
-                    (x - 14 - max(0, -side) * 2, y + 4)),
-            contour(SHOE, (x - 9, y - 8), (x + 9, y - 8), (x + 11 + max(0, side) * 2, y + 3),
-                    (x + 10 + max(0, side) * 2, y + 8), (x - 10 - max(0, -side) * 2, y + 8),
-                    (x - 11 - max(0, -side) * 2, y + 3)),
-            contour("#1a1324", (x - 10, y + 5), (x + 10, y + 5), weight=2.2),
-            contour(accent, (x - 4, y - 5), (x + 4, y - 5), weight=2.0),
-            contour("#00000044", (x, y - 7), (x, y + 4), weight=1.5),
+        extra_l = max(0, -side) * 2
+        extra_r = max(0, side) * 2
+        shapes = [
+            contour(INK, (x - 12, top_y), (x + 12, top_y), (x + 14 + extra_r, y + 4),
+                    (x + 13 + extra_r, y + 11), (x - 13 - extra_l, y + 11),
+                    (x - 14 - extra_l, y + 4)),
+            contour(color, (x - 9, top_fill_y), (x + 9, top_fill_y), (x + 11 + extra_r, y + 3),
+                    (x + 10 + extra_r, y + 8), (x - 10 - extra_l, y + 8),
+                    (x - 11 - extra_l, y + 3)),
+            contour(sole, (x - 10, y + 5), (x + 10, y + 5), weight=2.8 if style == "sneakers" else 2.2),
         ]
+        if style == "slippers":
+            cuff = mix(color, "#ffffff", 0.35)
+            shapes.append(contour(cuff, (x - 9, top_fill_y), (x + 9, top_fill_y), weight=3.2))
+        else:
+            shapes.extend([
+                contour(accent, (x - 4, top_fill_y + 3), (x + 4, top_fill_y + 3), weight=2.0),
+                contour("#00000044", (x, top_fill_y + 1), (x, y + 4), weight=1.5),
+            ])
+        return shapes
     if view == "profile":
-        return [
-            contour(INK, (x - 13, y - 10), (x + 10, y - 10), (x + 16, y - 3), (x + 25, y + 1),
+        shapes = [
+            contour(INK, (x - 13, top_y), (x + 10, top_y), (x + 16, y - 3), (x + 25, y + 1),
                     (x + 26, y + 11), (x - 14, y + 11), (x - 15, y + 2)),
-            contour(SHOE, (x - 10, y - 8), (x + 8, y - 8), (x + 13, y - 1), (x + 21, y + 3),
+            contour(color, (x - 10, top_fill_y), (x + 8, top_fill_y), (x + 13, y - 1), (x + 21, y + 3),
                     (x + 22, y + 8), (x - 11, y + 8), (x - 12, y + 2)),
-            contour(accent, (x + 4, y), (x + 14, y + 2), weight=2),
         ]
-    if view == "three_quarter":
-        return [
-            contour(INK, (x - 12, y - 10), (x + 10, y - 10), (x + 15, y - 3), (x + 22, y + 1),
+    elif view == "three_quarter":
+        shapes = [
+            contour(INK, (x - 12, top_y), (x + 10, top_y), (x + 15, y - 3), (x + 22, y + 1),
                     (x + 23, y + 11), (x - 13, y + 11), (x - 14, y + 2)),
-            contour(SHOE, (x - 9, y - 8), (x + 8, y - 8), (x + 12, y - 1), (x + 18, y + 3),
+            contour(color, (x - 9, top_fill_y), (x + 8, top_fill_y), (x + 12, y - 1), (x + 18, y + 3),
                     (x + 19, y + 8), (x - 10, y + 8), (x - 11, y + 2)),
-            contour(accent, (x + 3, y), (x + 11, y + 2), weight=2),
         ]
-    def m(*points):
-        return [tuple(v * side + x if i % 2 == 0 else v + y for i, v in enumerate(point)) for point in points]
-    return [
-        contour(INK, *m((-12, -10), (11, -10), (14, -3), (20, 1), (21, 11), (-14, 11), (-15, 2))),
-        contour(SHOE, *m((-9, -8), (9, -8), (12, -1), (17, 3), (18, 8), (-11, 8), (-12, 2))),
-        contour(accent, *m((2, 0), (10, 2)), weight=2),
-    ]
+    else:
+        def m(*points):
+            return [tuple(v * side + x if i % 2 == 0 else v + y for i, v in enumerate(point)) for point in points]
+        shapes = [
+            contour(INK, *m((-12, top_y), (11, top_y), (14, -3), (20, 1), (21, 11), (-14, 11), (-15, 2))),
+            contour(color, *m((-9, top_fill_y), (9, top_fill_y), (12, -1), (17, 3), (18, 8), (-11, 8), (-12, 2))),
+        ]
+    if style == "sneakers":
+        if view == "front":
+            shapes.extend([
+                contour(sole, *m((-11, 5), (18, 5), (18, 8), (-11, 8))),
+                contour(sole, *m((10, 1), (17, 3), (18, 8), (11, 8))),
+                contour(accent, *m((-3, 0), (6, 3)), weight=2.2),
+                contour(sole, *m((-3, -5), (6, -5)), weight=1.6),
+                contour(sole, *m((-2, -2), (7, -2)), weight=1.6),
+            ])
+        else:
+            toe = 22 if view == "profile" else 19
+            shapes.extend([
+                contour(sole, (x - 11, y + 5), (x + toe, y + 5), (x + toe, y + 8), (x - 11, y + 8)),
+                contour(sole, (x + toe - 7, y + 1), (x + toe - 1, y + 3), (x + toe, y + 8), (x + toe - 6, y + 8)),
+                contour(accent, (x - 2, y), (x + 8, y + 3), weight=2.2),
+                contour(sole, (x + 6, y - 5), (x + 11, y - 6), weight=1.7),
+                contour(sole, (x + 9, y - 3), (x + 14, y - 4), weight=1.7),
+                contour(sole, (x + 12, y - 1), (x + 16, y - 2), weight=1.7),
+                contour(sole, (x + 4, y - 8), (x + 8, y - 7), (x + 11, y - 9), weight=1.5),
+            ])
+    elif style == "boots":
+        if view == "front":
+            shapes.extend([
+                contour(sole, *m((-12, 5), (18, 5), (18, 9), (-12, 9))),
+                contour(accent, *m((-8, top_fill_y + 2), (8, top_fill_y + 2)), weight=2.2),
+                contour("#00000044", *m((1, -4), (6, 2)), weight=1.8),
+            ])
+        else:
+            toe = 22 if view == "profile" else 19
+            shapes.extend([
+                contour(sole, (x - 11, y + 5), (x + toe, y + 5), (x + toe, y + 9), (x - 11, y + 9)),
+                contour(accent, (x - 9, top_fill_y + 2), (x + 7, top_fill_y + 2), weight=2.2),
+                contour("#00000044", (x + 2, y - 5), (x + 8, y + 2), weight=1.8),
+            ])
+    elif style == "slippers":
+        cuff = mix(color, "#ffffff", 0.36)
+        if view == "front":
+            shapes.extend([
+                contour(cuff, *m((-10, top_fill_y), (10, top_fill_y), (9, top_fill_y + 4), (-9, top_fill_y + 4))),
+                contour(sole, *m((-10, 6), (17, 6)), weight=2.4),
+            ])
+        else:
+            toe = 21 if view == "profile" else 18
+            shapes.extend([
+                contour(cuff, (x - 10, top_fill_y), (x + 8, top_fill_y), (x + 7, top_fill_y + 4), (x - 9, top_fill_y + 4)),
+                contour(sole, (x - 10, y + 6), (x + toe, y + 6), weight=2.4),
+            ])
+    else:
+        if view == "front":
+            shapes.append(contour(accent, *m((2, 0), (10, 2)), weight=2))
+        elif view == "profile":
+            shapes.append(contour(accent, (x + 4, y), (x + 14, y + 2), weight=2))
+        else:
+            shapes.append(contour(accent, (x + 3, y), (x + 11, y + 2), weight=2))
+    return shapes
 
 
 def ground_shadow(width):
@@ -140,61 +219,158 @@ def _pajama_stars(points):
     return stars
 
 
-def legs(width, length, outfit, pants, skin, accent, hip_spread=0.44, view="front"):
+def _leg_widths(width, view, pants_style, outfit, hip_scale):
+    if view == "profile":
+        top, ankle = 11 + width * 0.10, 9 + width * 0.08
+    elif view == "three_quarter":
+        top, ankle = 12 + width * 0.11, 10 + width * 0.08
+    else:
+        top, ankle = 12 + width * 0.12, 10 + width * 0.09
+    top *= hip_scale
+    ankle *= hip_scale
+    if outfit not in ("dress", "nightgown"):
+        if pants_style == "wide":
+            top *= 1.12
+            ankle = top * 1.02
+        elif pants_style == "cargo":
+            top *= 1.08
+            ankle *= 1.12
+        elif pants_style == "jogger":
+            top *= 1.04
+            ankle *= 0.80
+        elif pants_style == "jeans":
+            top *= 1.02
+            ankle *= 0.96
+    return top, ankle
+
+
+def _pants_details(pants_style, outfit, leg_color, accent, hip, top, ankle, length, side, view,
+                   foot_x=None, knee_y=None, foot_y=-10):
+    fx = hip if foot_x is None else foot_x
+    fy_off = foot_y - (-10)
+    if outfit in ("dress", "nightgown"):
+        return []
+    if outfit == "pajamas":
+        stars = _pajama_stars(
+            [(fx, (knee_y - 18 + fy_off) * 0.55)] if knee_y is not None
+            else [(hip, -length * 0.72), (hip + side * 2, -length * 0.36)]
+        )
+        return [*stars, contour("#fffdf7aa", (fx - ankle + 3, -18 + fy_off), (fx + ankle - 3, -18 + fy_off), weight=1.8)]
+    if pants_style == "jeans":
+        cuff = mix(leg_color, "#ffffff", 0.22)
+        return [
+            contour(INK, (fx - ankle + 1, -24 + fy_off), (fx + ankle - 1, -24 + fy_off),
+                    (fx + ankle, -15 + fy_off), (fx - ankle, -15 + fy_off)),
+            contour(cuff, (fx - ankle + 3, -23 + fy_off), (fx + ankle - 3, -23 + fy_off),
+                    (fx + ankle - 2, -16 + fy_off), (fx - ankle + 2, -16 + fy_off)),
+        ]
+    if pants_style == "jogger":
+        cuff = mix(leg_color, "#000000", 0.22)
+        return [
+            contour(INK, (fx - ankle, -25 + fy_off), (fx + ankle, -25 + fy_off),
+                    (fx + ankle, -15 + fy_off), (fx - ankle, -15 + fy_off)),
+            contour(cuff, (fx - ankle + 2, -23 + fy_off), (fx + ankle - 2, -23 + fy_off),
+                    (fx + ankle - 2, -16 + fy_off), (fx - ankle + 2, -16 + fy_off)),
+        ]
+    if pants_style == "cargo" and view != "back":
+        pocket = mix(leg_color, "#000000", 0.14)
+        px_out = hip + side * (top - 1) if view == "front" else hip + side * (top - 2)
+        px_in = hip + side * (top * 0.25)
+        x0, x1 = sorted((px_in, px_out))
+        y0 = (knee_y - 26) if knee_y is not None else (-length * 0.66)
+        y1 = (knee_y - 6) if knee_y is not None else (-length * 0.48)
+        return [
+            contour(INK, (x0, y0), (x1, y0), (x1, y1), (x0, y1)),
+            contour(pocket, (x0 + 2, y0 + 2), (x1 - 2, y0 + 2), (x1 - 2, y1 - 2), (x0 + 2, y1 - 2)),
+            contour(INK, (x0 + 1, y0 + 6), (x1 - 1, y0 + 6), weight=1.6),
+        ]
+    if pants_style == "wide":
+        return [
+            contour("#00000024", (fx + side * 2, (knee_y or -length * 0.80)), (fx + side * 2, -20 + fy_off), weight=1.8),
+            contour("#ffffff28", (fx - ankle + 3, -18 + fy_off), (fx + ankle - 3, -18 + fy_off), weight=1.6),
+        ]
+    return []
+
+
+def legs(width, length, outfit, pants, skin, accent, hip_spread=0.44, view="front",
+         pants_style="straight", shoe_color=SHOE, shoe_style="classic", hip_scale=1.0):
     """Standing legs: straight columns from hip to ankle, ankles directly under the hips."""
     art = []
-    leg_color = skin if outfit == "dress" else pants
+    leg_color = skin if outfit in ("dress", "nightgown") else pants
     if view == "profile":
         hips = ((-1, -4.0), (1, 6.0))
-        top = 11 + width * 0.10
-        ankle = 9 + width * 0.08
     elif view == "three_quarter":
         hips = ((-1, -width * hip_spread * 0.72), (1, width * hip_spread * 0.72))
-        top = 12 + width * 0.11
-        ankle = 10 + width * 0.08
     else:
         hips = ((-1, -width * hip_spread), (1, width * hip_spread))
-        top = 12 + width * 0.12
-        ankle = 10 + width * 0.09
+    top, ankle = _leg_widths(width, view, pants_style, outfit, hip_scale)
+    leg_top = -length + 6 if outfit in ("dress", "nightgown") else -length - 11
     for side, hip in hips:
         art.extend([
-            contour(INK, (hip - top, -length - 11), (hip + top, -length - 11),
+            contour(INK, (hip - top, leg_top), (hip + top, leg_top),
                     (hip + ankle, -16), (hip - ankle, -16)),
-            contour(leg_color, (hip - top + 3, -length - 10), (hip + top - 3, -length - 10),
+            contour(leg_color, (hip - top + 3, leg_top + 1), (hip + top - 3, leg_top + 1),
                     (hip + ankle - 3, -14), (hip - ankle + 3, -14)),
             *(([contour("#00000024", (hip + ankle - 4, -length * 0.56), (hip + ankle - 4, -22), weight=2.4),
                 contour("#0000002a", (hip - 6, -length * 0.48), (hip + 6, -length * 0.48), weight=1.6)])
               if view == "back"
               else [contour("#ffffff34", (hip - top + 6, -length * 0.57),
                             (hip - ankle + 5, -23), weight=2.3)]),
-            *(_pajama_stars([(hip, -length * 0.72), (hip + side * 2, -length * 0.36)])
-              if outfit == "pajamas" else ()),
-            *shoe(side, accent, hip, -10, view=view),
+            *_pants_details(pants_style, outfit, leg_color, accent, hip, top, ankle, length, side, view),
+            *shoe(side, accent, hip, -10, view=view, color=shoe_color, style=shoe_style),
         ])
     return art
 
 
-def seated_legs(width, length, outfit, pants, skin, accent, hip_spread=0.44, view="front"):
+def _bent_leg_shapes(leg_color, accent, hip, hip_y, knee_x, knee_y, foot_x, foot_y,
+                     top, ankle, length, side, view, pants_style, outfit, shoe_color, shoe_style):
+    """Draw a foreshortened bent leg (thigh + knee fold + shin + shoe) in front/3q/back."""
+    if view == "back":
+        return [
+            contour(INK, (hip - top, hip_y - 2), (hip + top, hip_y - 2),
+                    (knee_x + top + 1, knee_y + 7), (knee_x - top - 1, knee_y + 7)),
+            contour(leg_color, (hip - top + 3, hip_y), (hip + top - 3, hip_y),
+                    (knee_x + top - 2, knee_y + 4), (knee_x - top + 2, knee_y + 4)),
+            contour(INK, (knee_x - top + 1, knee_y - 2), (knee_x + top - 1, knee_y - 2),
+                    (foot_x + ankle, foot_y - 6), (foot_x - ankle, foot_y - 6)),
+            contour(leg_color, (knee_x - top + 4, knee_y - 1), (knee_x + top - 4, knee_y - 1),
+                    (foot_x + ankle - 3, foot_y - 4), (foot_x - ankle + 3, foot_y - 4)),
+            contour("#0000002c", (knee_x - top + 4, knee_y + 2), (knee_x + top - 4, knee_y + 2), weight=2.0),
+            *_pants_details(pants_style, outfit, leg_color, accent, hip, top, ankle, length, side, view,
+                            foot_x=foot_x, knee_y=knee_y, foot_y=foot_y),
+            *shoe(side, accent, foot_x, foot_y, view=view, color=shoe_color, style=shoe_style),
+        ]
+    return [
+        contour(INK, (hip - top, hip_y), (hip + top, hip_y),
+                (knee_x + top + 1, knee_y + 7), (knee_x - top - 1, knee_y + 7)),
+        contour(leg_color, (hip - top + 3, hip_y + 2), (hip + top - 3, hip_y + 2),
+                (knee_x + top - 2, knee_y + 4), (knee_x - top + 2, knee_y + 4)),
+        contour(INK, (knee_x - top + 1, knee_y - 2), (knee_x + top - 1, knee_y - 2),
+                (foot_x + ankle, foot_y - 6), (foot_x - ankle, foot_y - 6)),
+        contour(leg_color, (knee_x - top + 4, knee_y - 1), (knee_x + top - 4, knee_y - 1),
+                (foot_x + ankle - 3, foot_y - 4), (foot_x - ankle + 3, foot_y - 4)),
+        contour("#0000002e", (knee_x - top + 4, knee_y + 3), (knee_x + top - 4, knee_y + 3), weight=2.2),
+        contour("#ffffff32", (knee_x - top + 6, knee_y + 6), (foot_x - ankle + 5, foot_y - 12), weight=2.1),
+        *_pants_details(pants_style, outfit, leg_color, accent, hip, top, ankle, length, side, view,
+                        foot_x=foot_x, knee_y=knee_y, foot_y=foot_y),
+        *shoe(side, accent, foot_x, foot_y, view=view, color=shoe_color, style=shoe_style),
+    ]
+
+
+def seated_legs(width, length, outfit, pants, skin, accent, hip_spread=0.44, view="front",
+                pants_style="straight", shoe_color=SHOE, shoe_style="classic", hip_scale=1.0):
     """Seated legs in front/3-4/back: foreshortened thighs resting forward on seat, vertical shins to floor."""
     art = []
-    leg_color = skin if outfit == "dress" else pants
+    leg_color = skin if outfit in ("dress", "nightgown") else pants
     seat_y = -length * 0.58
     knee_y = seat_y + length * 0.14
     if view == "three_quarter":
         hips = ((-1, -width * hip_spread * 0.72), (1, width * hip_spread * 0.72))
         kx_off = 18.0
-        top = 12 + width * 0.11
-        ankle = 10 + width * 0.08
-    elif view == "back":
-        hips = ((-1, -width * hip_spread), (1, width * hip_spread))
-        kx_off = 0.0
-        top = 12 + width * 0.12
-        ankle = 10 + width * 0.09
     else:
         hips = ((-1, -width * hip_spread), (1, width * hip_spread))
         kx_off = 0.0
-        top = 12 + width * 0.12
-        ankle = 10 + width * 0.09
+    top, ankle = _leg_widths(width, view, pants_style, outfit, hip_scale)
 
     for side, hip in hips:
         knee_x = hip + kx_off + (side * 2.5 if view != "three_quarter" else 0.0)
@@ -205,45 +381,274 @@ def seated_legs(width, length, outfit, pants, skin, accent, hip_spread=0.44, vie
                         (foot_x + ankle, -16), (foot_x - ankle, -16)),
                 contour(leg_color, (hip - top + 3, seat_y - 10), (hip + top - 3, seat_y - 10),
                         (foot_x + ankle - 3, -14), (foot_x - ankle + 3, -14)),
-                *shoe(side, accent, foot_x, -10, view=view),
+                *_pants_details(pants_style, outfit, leg_color, accent, hip, top, ankle, length, side, view,
+                                foot_x=foot_x, knee_y=knee_y),
+                *shoe(side, accent, foot_x, -10, view=view, color=shoe_color, style=shoe_style),
             ])
             continue
-        # Foreshortened thigh from hip to knee cap
-        art.extend([
-            contour(INK, (hip - top, seat_y - 10), (hip + top, seat_y - 10),
-                    (knee_x + top + 1, knee_y + 7), (knee_x - top - 1, knee_y + 7)),
-            contour(leg_color, (hip - top + 3, seat_y - 8), (hip + top - 3, seat_y - 8),
-                    (knee_x + top - 2, knee_y + 4), (knee_x - top + 2, knee_y + 4)),
-            # Vertical shin from knee down to ankle
-            contour(INK, (knee_x - top + 1, knee_y - 2), (knee_x + top - 1, knee_y - 2),
-                    (foot_x + ankle, -16), (foot_x - ankle, -16)),
-            contour(leg_color, (knee_x - top + 4, knee_y - 1), (knee_x + top - 4, knee_y - 1),
-                    (foot_x + ankle - 3, -14), (foot_x - ankle + 3, -14)),
-            contour("#00000028", (knee_x - top + 4, knee_y + 3), (knee_x + top - 4, knee_y + 3), weight=2.0),
-            contour("#ffffff30", (knee_x - top + 6, knee_y + 6), (foot_x - ankle + 5, -22), weight=2.1),
-            *(_pajama_stars([(knee_x, (knee_y - 18) * 0.55)]) if outfit == "pajamas" else ()),
-            *shoe(side, accent, foot_x, -10, view=view),
-        ])
+        art.extend(_bent_leg_shapes(
+            leg_color, accent, hip, seat_y - 10, knee_x, knee_y, foot_x, -10,
+            top, ankle, length, side, view, pants_style, outfit, shoe_color, shoe_style,
+        ))
     return art
 
 
-def torso(width, height, outfit, clothes, skin, accent, neck=12, view="front"):
+def squat_legs(width, length, outfit, pants, skin, accent, hip_spread=0.44, view="front",
+               pants_style="straight", shoe_color=SHOE, shoe_style="classic", hip_scale=1.0):
+    """Deep squat legs in front/3-4/back: hips low, knees bent outward/forward, feet planted at y=-10."""
+    art = []
+    leg_color = skin if outfit in ("dress", "nightgown") else pants
+    hip_y = -length * 0.44 - 10
+    knee_y = -length * 0.40
+    top, ankle = _leg_widths(width, view, pants_style, outfit, hip_scale)
+    if view == "three_quarter":
+        hips = ((-1, -width * hip_spread * 0.72 - 5.0), (1, width * hip_spread * 0.72 - 5.0))
+        for side, hip in hips:
+            knee_x = hip + (14.0 if side < 0 else 28.0)
+            foot_x = side * width * hip_spread * 0.72
+            art.extend(_bent_leg_shapes(
+                leg_color, accent, hip, hip_y, knee_x, knee_y + (2.0 if side > 0 else -4.0),
+                foot_x, -10, top, ankle, length, side, view, pants_style, outfit, shoe_color, shoe_style,
+            ))
+        return art
+
+    hips = ((-1, -width * hip_spread), (1, width * hip_spread))
+    for side, hip in hips:
+        knee_x = hip + side * (width * 0.24 + 16.0)
+        foot_x = hip
+        art.extend(_bent_leg_shapes(
+            leg_color, accent, hip, hip_y, knee_x, knee_y, foot_x, -10,
+            top, ankle, length, side, view, pants_style, outfit, shoe_color, shoe_style,
+        ))
+    return art
+
+
+def seated_hold_legs(width, length, outfit, pants, skin, accent, hip_spread=0.44, view="front",
+                     pants_style="straight", shoe_color=SHOE, shoe_style="classic", hip_scale=1.0):
+    """Seated legs with right leg lifted under thigh/knee while left leg stays planted."""
+    art = []
+    leg_color = skin if outfit in ("dress", "nightgown") else pants
+    seat_y = -length * 0.58
+    rest_knee_y = seat_y + length * 0.14
+    if view == "three_quarter":
+        hips = ((-1, -width * hip_spread * 0.72), (1, width * hip_spread * 0.72))
+        kx_off = 18.0
+    else:
+        hips = ((-1, -width * hip_spread), (1, width * hip_spread))
+        kx_off = 0.0
+    top, ankle = _leg_widths(width, view, pants_style, outfit, hip_scale)
+
+    lifted_side = -1 if view == "back" else 1
+    for side, hip in hips:
+        if side != lifted_side:
+            knee_x = hip + kx_off + (side * 2.5 if view != "three_quarter" else 0.0)
+            foot_x = knee_x
+            if view == "back":
+                art.extend([
+                    contour(INK, (hip - top, seat_y - 11), (hip + top, seat_y - 11),
+                            (foot_x + ankle, -16), (foot_x - ankle, -16)),
+                    contour(leg_color, (hip - top + 3, seat_y - 10), (hip + top - 3, seat_y - 10),
+                            (foot_x + ankle - 3, -14), (foot_x - ankle + 3, -14)),
+                    *_pants_details(pants_style, outfit, leg_color, accent, hip, top, ankle, length, side, view,
+                                    foot_x=foot_x, knee_y=rest_knee_y),
+                    *shoe(side, accent, foot_x, -10, view=view, color=shoe_color, style=shoe_style),
+                ])
+            else:
+                art.extend(_bent_leg_shapes(
+                    leg_color, accent, hip, seat_y - 10, knee_x, rest_knee_y, foot_x, -10,
+                    top, ankle, length, side, view, pants_style, outfit, shoe_color, shoe_style,
+                ))
+        else:
+            knee_x = hip + kx_off + (14.0 if view == "three_quarter" else side * 14.0)
+            knee_y = seat_y - 15.0
+            foot_x = knee_x + (10.0 if view == "three_quarter" else side * 6.0)
+            foot_y = -36.0
+            art.extend(_bent_leg_shapes(
+                leg_color, accent, hip, seat_y - 10, knee_x, knee_y, foot_x, foot_y,
+                top, ankle, length, side, view, pants_style, outfit, shoe_color, shoe_style,
+            ))
+    return art
+
+
+def seated_tie_legs(width, length, outfit, pants, skin, accent, hip_spread=0.44, view="front",
+                    pants_style="straight", shoe_color=SHOE, shoe_style="classic", hip_scale=1.0):
+    """Seated legs with right foot propped forward/up slightly so hands reach the sneaker laces."""
+    art = []
+    leg_color = skin if outfit in ("dress", "nightgown") else pants
+    seat_y = -length * 0.58
+    rest_knee_y = seat_y + length * 0.14
+    if view == "three_quarter":
+        hips = ((-1, -width * hip_spread * 0.72), (1, width * hip_spread * 0.72))
+        kx_off = 18.0
+    else:
+        hips = ((-1, -width * hip_spread), (1, width * hip_spread))
+        kx_off = 0.0
+    top, ankle = _leg_widths(width, view, pants_style, outfit, hip_scale)
+
+    tie_side = -1 if view == "back" else 1
+    for side, hip in hips:
+        if side != tie_side:
+            knee_x = hip + kx_off + (side * 2.5 if view != "three_quarter" else 0.0)
+            foot_x = knee_x
+            art.extend(_bent_leg_shapes(
+                leg_color, accent, hip, seat_y - 10, knee_x, rest_knee_y, foot_x, -10,
+                top, ankle, length, side, view, pants_style, outfit, shoe_color, shoe_style,
+            ))
+        else:
+            knee_x = hip + kx_off + (5.0 if view == "three_quarter" else side * 7.0)
+            knee_y = seat_y + 1.0
+            foot_x = knee_x - (2.0 if view != "back" else -2.0)
+            foot_y = -28.0
+            art.extend(_bent_leg_shapes(
+                leg_color, accent, hip, seat_y - 10, knee_x, knee_y, foot_x, foot_y,
+                top, ankle, length, side, view, pants_style, outfit, shoe_color, shoe_style,
+            ))
+    return art
+
+
+def _profile_torso(h, outfit, clothes, skin, accent, neck, body, shoulder, waist, hip):
+    """Side view of the trunk: chest and belly on +x, back curving in at the waist on -x.
+
+    The first six shapes are the plain body, like in the other views (robe and ranger reuse them).
+    """
+    w, wa, hp = shoulder * 0.56, waist * 0.60, hip * 0.60
+    hem = 82 if outfit == "nightgown" else 38 if outfit == "dress" else 11
+    hem_w = hp * (1.14 if outfit == "nightgown" else 1.16 if outfit == "dress" else 1.0)
+    bust = w + (6 if body == "feminine" else 3)
+    belly = wa + (5 if body == "masculine" else 2)
+    back_neck, front_neck = -neck - 4, neck * 0.72
+    back = ((back_neck, -h - 5), (-w * 0.80, -h + 1, -w - 3, -h + 12, -w - 3, -h + 30), (-w - 2, -h * 0.52, -wa * 0.82, -h * 0.42, -wa * 0.84, -28),
+            (-wa * 0.90, -14, -hem_w - 1, hem - 14, -hem_w - 1, hem))
+    front = ((hem_w + 2, hem), (hem_w + 2, hem - 14, belly + 1, -14, belly, -30), (belly, -h * 0.46, bust, -h * 0.50, bust, -h * 0.62),
+             (bust, -h + 22, w * 0.72, -h + 6, front_neck + 2, -h - 1))
+    bottom = (-hem_w * 0.5, hem + 8, hem_w * 0.6, hem + 8, hem_w + 2, hem)
+    body_line = (*back, bottom, *front[1:])
+
+    def edges(y):
+        """Back and front x of the trunk at height y."""
+        found = []
+        for side in (contour(INK, *back)["points"], contour(INK, *front)["points"]):
+            found.append(min(side, key=lambda point: abs(point[1] - y))[0])
+        return found
+
+    def band(fill, y0, y1, inset=0.5):
+        (a0, b0), (a1, b1) = edges(y0), edges(y1)
+        return contour(fill, (a0 + inset, y0), (b0 - inset, y0), (b1 - inset, y1), (a1 + inset, y1))
+
+    def across(fill, y, weight):
+        a, b = edges(y)
+        return contour(fill, (a, y), ((a + b) / 2, y + 2), (b, y), weight=weight)
+
+    def along_front(fill, inset, y0, y1, weight):
+        return contour(fill, *((edges(y0 + (y1 - y0) * i / 6)[1] - inset, y0 + (y1 - y0) * i / 6) for i in range(7)), weight=weight)
+
+    nape = ((back_neck - 1, -h - 20), (front_neck - 2, -h - 20), (front_neck + 1, -h - 3), (front_neck + 4, -h + 5),
+            (0, -h + 10, -neck, -h + 3, back_neck, -h - 4))
+    art = [
+        contour(INK, *body_line, body_line[0], weight=7),
+        contour(clothes, *body_line),
+        contour("#ffffff30", (-w + 5, -h + 18), (-w + 3, -h + 34), (-wa * 0.60, -32), weight=2.4),
+        contour("#0000002c", (edges(-34)[1] - 1, -34), (edges(-14)[1] - 1, -14), (hem_w, hem - 2), (hem_w * 0.2, hem + 4), (wa * 0.45, -30)),
+        contour(skin, *nape),
+        contour("#00000026", (back_neck, -h - 20), (front_neck - 2, -h - 20), (front_neck, -h - 10), (0, -h - 7), (back_neck, -h - 13)),
+    ]
+    collar = ((back_neck - 2, -h - 5), (-neck * 0.6, -h + 4, 0, -h + 9, front_neck + 5, -h + 4))
+    hem_shine = contour("#ffffff48", (-hem_w * 0.7, hem + 1), (0, hem + 5, hem_w * 0.5, hem + 4, hem_w * 0.8, hem), weight=2)
+    rib = mix(clothes, "#000000", 0.16)
+    if outfit in ("tank", "nightgown"):
+        strap = 5 if outfit == "tank" else 3
+        art.extend([
+            # Bare shoulder: the garment dips around the arm and hangs from a strap.
+            contour(skin, (back_neck, -h - 4), (-w * 0.78, -h + 2, -w - 2.5, -h + 12, -w - 2.5, -h + 26),
+                    (-w * 0.4, -h + 40, w * 0.5, -h + 40, edges(-h + 26)[1], -h + 26),
+                    (edges(-h + 14)[1], -h + 14), (front_neck + 2, -h)),
+            contour(clothes, (-w * 0.46 - strap, -h + 2), (-w * 0.46 + strap * 0.4, -h), (-w * 0.50, -h + 18, -w * 0.2, -h + 36, 0, -h + 36),
+                    (w * 0.3, -h + 36, w * 0.5, -h + 20, w * 0.42, -h + 4), (w * 0.42 + strap, -h + 6),
+                    (w * 0.7, -h + 18), (edges(-h + 30)[1], -h + 28), (edges(-h + 44)[1], -h + 44), (-w - 2.5, -h + 44), (-w - 2.5, -h + 26)),
+            contour(accent, (w * 0.42 + strap, -h + 6), (w * 0.7, -h + 18), (edges(-h + 30)[1], -h + 28), weight=2.0),
+        ])
+        if outfit == "nightgown":
+            art.append(contour(accent, (-hem_w + 3, hem - 4), (0, hem + 2), (hem_w - 2, hem - 4), weight=2.2))
+        else:
+            art.append(hem_shine)
+        return art
+    if outfit == "dress":
+        art.extend([contour(INK, *collar, weight=2.0), across(accent, -14, 4.0), hem_shine])
+    elif outfit == "jacket":
+        art.extend([
+            along_front(INK, 5, -h + 14, hem - 2, 2.4), along_front(accent, 8, -h + 18, hem - 4, 1.8),
+            contour(INK, *collar, weight=6.5), contour(accent, *collar, weight=3.0), across(INK, hem - 6, 2.2),
+        ])
+    elif outfit == "clown":
+        art.extend([contour(INK, *collar, weight=15), contour("#f2efe9", *collar, weight=10)])
+        for y in (-h * 0.66, -h * 0.45, -h * 0.24):
+            x = edges(y)[1] - 1
+            art.extend([ellipse(INK, (x - 6.5, y - 6.5, x + 6.5, y + 6.5)), ellipse("#b8292f", (x - 4.5, y - 4.5, x + 4.5, y + 4.5)),
+                        ellipse("#f2797e", (x - 2.5, y - 3.0, x - 0.5, y - 1.0))])
+    elif outfit == "pajamas":
+        art.extend([contour(INK, *collar, weight=5.5), contour(clothes, *collar, weight=2.6), along_front("#00000030", 4, -h + 14, hem, 1.5),
+                    *_pajama_stars([(-w * 0.55, -h * 0.66), (-wa * 0.35, -h * 0.28), (wa * 0.45, -h * 0.40)]), hem_shine])
+    elif outfit == "hoodie":
+        # The hood lies folded behind the neck; the pocket opens toward the belly.
+        hood = ((-neck * 0.2, -h + 8), (-w * 0.6, -h + 20, -w - 10, -h + 20, -w - 9, -h + 6), (-w - 6, -h - 8, -neck - 6, -h - 14, back_neck - 2, -h - 10))
+        art.extend([
+            contour(INK, *hood, hood[0], weight=5), contour(rib, *hood),
+            contour(INK, *collar, weight=7), contour(rib, *collar, weight=3.6),
+            along_front(accent, 5, -h + 12, -h + 34, 2.2),
+            contour(INK, (edges(-36)[1], -36), (wa * 0.15, -35), (-wa * 0.10, -14), (edges(-14)[1], -13), weight=2.0),
+            band(rib, hem - 9, hem - 1), across(INK, hem - 10, 2.2),
+        ])
+    elif outfit == "sweater":
+        art.extend([
+            band(accent, -h * 0.54, -h * 0.43), across(INK, -h * 0.54, 1.6), across(INK, -h * 0.43, 1.6),
+            contour(INK, *collar, weight=7.5), contour(rib, *collar, weight=4.2),
+            band(rib, hem - 9, hem - 1), across(INK, hem - 10, 2.2),
+        ])
+    elif outfit == "vest":
+        x = wa * 0.30
+        art.extend([
+            along_front(INK, 4, -h + 12, hem - 2, 2.2),
+            contour(INK, *collar, weight=7.5), contour(accent, *collar, weight=4.2),
+            contour(INK, (x - 8, -38), (x + 7, -38), (x + 7, -15), (x - 8, -15)),
+            contour(rib, (x - 6, -36), (x + 5, -36), (x + 5, -17), (x - 6, -17)),
+            contour(INK, (x - 8, -31), (x + 7, -31), weight=1.6), across(INK, hem - 7, 2.2),
+        ])
+    else:
+        art.extend([contour(INK, *collar, weight=2.0), hem_shine])
+    return art
+
+
+def torso(width, height, outfit, clothes, skin, accent, neck=12, view="front",
+          body="neutral", shoulder_width=None, waist_width=None, hip_width=None):
+    w_scale = 1.0 if view == "back" else 0.58 if view == "profile" else 0.86 if view == "three_quarter" else 1.0
+    base_sh = shoulder_width if shoulder_width is not None else (
+        width * (1.06 if body == "masculine" else 0.91 if body == "feminine" else 1.0)
+    )
+    base_wa = waist_width if waist_width is not None else (
+        width * (0.80 if body == "masculine" else 0.69 if body == "feminine" else 0.80)
+    )
+    base_hp = hip_width if hip_width is not None else (
+        width * (0.88 if body == "masculine" else 0.96 if body == "feminine" else 0.92)
+    )
+    if view == "profile":
+        return _profile_torso(height, outfit, clothes, skin, accent, neck, body, base_sh, base_wa, base_hp)
+    w, wa, hp, h = base_sh * w_scale, base_wa * w_scale, base_hp * w_scale, height
+    hem = 82 if outfit == "nightgown" else 38 if outfit == "dress" else 11
+    hem_w = hp * (1.14 if outfit == "nightgown" else 1.16 if outfit == "dress" else 1.0)
     if view == "back":
-        w, h, n = width, height, neck
-        hem = 38 if outfit == "dress" else 11
-        hem_w = w * (1.08 if outfit == "dress" else 0.92)
+        n = neck
         art = [
             contour(INK, (-w - 7, -h + 20), (-w - 5, -h + 3, -18, -h - 1, -11, -h - 8),
                     (11, -h - 8), (18, -h - 1, w + 5, -h + 3, w + 7, -h + 20),
-                    (w * 0.8, -25), (hem_w + 5, hem), (w * 0.6, hem + 13, -w * 0.6, hem + 13, -hem_w - 5, hem),
-                    (-w * 0.8, -25), (-w - 7, -h + 20)),
+                    (wa, -25), (hem_w + 5, hem), (hem_w * 0.65, hem + 13, -hem_w * 0.65, hem + 13, -hem_w - 5, hem),
+                    (-wa, -25), (-w - 7, -h + 20)),
             contour(clothes, (-w - 3, -h + 20), (-w, -h + 5, -18, -h + 4, -11, -h - 5),
                     (11, -h - 5), (18, -h + 4, w, -h + 5, w + 3, -h + 20),
-                    (w * 0.72, -25), (hem_w + 1, hem - 3),
-                    (w * 0.6, hem + 8, -w * 0.6, hem + 8, -hem_w - 1, hem - 3), (-w * 0.72, -25)),
-            contour("#ffffff28", (-w + 9, -h + 18), (-w * 0.68, -h + 32), (-w * 0.72, -32), weight=2.2),
-            contour("#0000002c", (w * 0.66, -h + 26), (w * 0.54, -35),
-                    (hem_w - 2, hem - 4), (11, hem + 2), (w * 0.21, -30)),
+                    (wa * 0.90, -25), (hem_w + 1, hem - 3),
+                    (hem_w * 0.65, hem + 8, -hem_w * 0.65, hem + 8, -hem_w - 1, hem - 3), (-wa * 0.90, -25)),
+            contour("#ffffff28", (-w + 9, -h + 18), (-w * 0.68, -h + 32), (-wa * 0.90, -32), weight=2.2),
+            contour("#0000002c", (w * 0.66, -h + 26), (wa * 0.68, -35),
+                    (hem_w - 2, hem - 4), (11, hem + 2), (wa * 0.26, -30)),
             # Back of neck and nape shadow (higher collar at the back than on the chest).
             contour(skin, (-n, -h - 20), (n, -h - 20), (n + 1, -h - 2), (0, -h + 2), (-n - 1, -h - 2)),
             contour("#00000024", (-n, -h - 20), (n, -h - 20), (n + 0.5, -h - 11), (0, -h - 7), (-n - 0.5, -h - 11)),
@@ -258,7 +663,7 @@ def torso(width, height, outfit, clothes, skin, accent, neck=12, view="front"):
         elif outfit == "dress":
             art.extend([
                 contour(INK, (-16, -h - 2), (0, -h + 8), (16, -h - 2), weight=2.2),
-                contour(accent, (-w * 0.78, -16), (0, -10), (w * 0.78, -16), weight=4.0),
+                contour(accent, (-wa * 0.95, -16), (0, -10), (wa * 0.95, -16), weight=4.0),
                 contour(INK, (-2, -10), (-11, 6), weight=3.6),
                 contour(accent, (-2, -10), (-11, 6), weight=2.0),
                 contour(INK, (2, -10), (11, 6), weight=3.6),
@@ -279,6 +684,71 @@ def torso(width, height, outfit, clothes, skin, accent, neck=12, view="front"):
                 contour(INK, (-16, -h - 2), (0, -h + 5), (16, -h - 2), weight=2.2),
                 *_pajama_stars([(-w * 0.35, -h * 0.65), (w * 0.32, -h * 0.45), (-w * 0.15, -h * 0.25)]),
             ])
+        elif outfit == "hoodie":
+            hood_shade = mix(clothes, "#000000", 0.22)
+            art.extend([
+                contour(INK, (-w * 0.72, -h + 3), (-w * 0.56, -h + 26, w * 0.56, -h + 26, w * 0.72, -h + 3),
+                        (w * 0.42, -h - 5), (-w * 0.42, -h - 5)),
+                contour(hood_shade, (-w * 0.66, -h + 4), (-w * 0.50, -h + 22, w * 0.50, -h + 22, w * 0.66, -h + 4),
+                        (w * 0.38, -h - 3), (-w * 0.38, -h - 3)),
+                contour(INK, (-hem_w + 3, hem - 8), (0, hem - 5), (hem_w - 3, hem - 8), weight=2.4),
+            ])
+        elif outfit == "sweater":
+            rib_col = mix(clothes, "#000000", 0.16)
+            t1, t2 = (-h * 0.56 - (-h + 20)) / max(1.0, -25 - (-h + 20)), (-h * 0.46 - (-h + 20)) / max(1.0, -25 - (-h + 20))
+            w1 = w + (wa * 0.90 - w) * max(0.0, min(1.0, t1)) - 2
+            w2 = w + (wa * 0.90 - w) * max(0.0, min(1.0, t2)) - 2
+            art.extend([
+                contour(INK, (-18, -h - 4), (0, -h + 8), (18, -h - 4), (14, -h - 9), (-14, -h - 9)),
+                contour(rib_col, (-15, -h - 4), (0, -h + 5), (15, -h - 4), (12, -h - 7), (-12, -h - 7)),
+                contour(accent, (-w1, -h * 0.56), (w1, -h * 0.56), (w2, -h * 0.46), (-w2, -h * 0.46)),
+                contour(rib_col, (-hem_w + 1, hem - 10), (hem_w - 1, hem - 10), (hem_w, hem - 1), (-hem_w, hem - 1)),
+                contour(INK, (-hem_w + 1, hem - 10), (0, hem - 7), (hem_w - 1, hem - 10), weight=2.2),
+            ])
+        elif outfit == "vest":
+            art.extend([
+                contour(INK, (-17, -h - 4), (0, -h + 6), (17, -h - 4), (13, -h - 8), (-13, -h - 8)),
+                contour(accent, (-14, -h - 4), (0, -h + 4), (14, -h - 4), (11, -h - 6), (-11, -h - 6)),
+                contour("#00000024", (-w * 0.78, -h + 28), (w * 0.78, -h + 28), weight=2.0),
+                contour(INK, (-hem_w + 3, hem - 6), (0, hem - 3), (hem_w - 3, hem - 6), weight=2.2),
+            ])
+        elif outfit == "tank":
+            art.extend([
+                # Natural bare upper back/shoulders in skin without horizontal seam across deltoids
+                contour(skin, (-w - 3, -h + 28), (-w - 2, -h + 12, -w, -h + 5, -15, -h + 2),
+                        (-11, -h - 5), (11, -h - 5), (15, -h + 2, w, -h + 5, w + 2, -h + 12),
+                        (w + 3, -h + 28), (w - 4, -h + 38), (-w + 4, -h + 38)),
+                contour(INK, (-w - 3, -h + 22), (-w - 3, -h + 10, -w, -h + 4, -12, -h - 6), weight=2.5),
+                contour(INK, (12, -h - 6), (w, -h + 4, w + 3, -h + 10, w + 3, -h + 22), weight=2.5),
+                # Tank garment with curved armholes and straps
+                contour(clothes, (-w + 1, -h + 33), (-w + 5, -h + 22, -20, -h + 12, -19, -h + 2),
+                        (-13, -h + 2), (-10, -h + 14, 10, -h + 14, 13, -h + 2),
+                        (19, -h + 2), (20, -h + 12, w - 5, -h + 22, w - 1, -h + 33),
+                        (wa * 0.90, -25), (hem_w + 1, hem - 3),
+                        (hem_w * 0.65, hem + 8, -hem_w * 0.65, hem + 8, -hem_w - 1, hem - 3), (-wa * 0.90, -25)),
+                contour(INK, (-w - 1, -h + 33), (-w + 4, -h + 22, -20, -h + 12, -19, -h + 2),
+                        (-13, -h + 2), (-10, -h + 14, 10, -h + 14, 13, -h + 2),
+                        (19, -h + 2), (20, -h + 12, w - 4, -h + 22, w + 1, -h + 33), weight=2.2),
+                contour("#00000018", (-hem_w + 2, hem - 5), (0, hem - 2), (hem_w - 2, hem - 5), weight=2.0),
+            ])
+        elif outfit == "nightgown":
+            art.extend([
+                # Natural bare shoulders & back straps for nightgown
+                contour(skin, (-w - 3, -h + 28), (-w - 2, -h + 12, -w, -h + 5, -15, -h + 2),
+                        (-11, -h - 5), (11, -h - 5), (15, -h + 2, w, -h + 5, w + 2, -h + 12),
+                        (w + 3, -h + 28), (w - 4, -h + 38), (-w + 4, -h + 38)),
+                contour(INK, (-w - 3, -h + 22), (-w - 3, -h + 10, -w, -h + 4, -12, -h - 6), weight=2.5),
+                contour(INK, (12, -h - 6), (w, -h + 4, w + 3, -h + 10, w + 3, -h + 22), weight=2.5),
+                contour(clothes, (-w + 1, -h + 33), (-w + 5, -h + 22, -20, -h + 14, -18, -h + 2),
+                        (-13, -h + 2), (0, -h + 16), (13, -h + 2),
+                        (18, -h + 2), (20, -h + 14, w - 5, -h + 22, w - 1, -h + 33),
+                        (wa * 0.90, -25), (hem_w + 1, hem - 3),
+                        (hem_w * 0.65, hem + 8, -hem_w * 0.65, hem + 8, -hem_w - 1, hem - 3), (-wa * 0.90, -25)),
+                contour(INK, (-w - 1, -h + 33), (-w + 4, -h + 22, -20, -h + 14, -18, -h + 2),
+                        (-13, -h + 2), (0, -h + 16), (13, -h + 2),
+                        (18, -h + 2), (20, -h + 14, w - 4, -h + 22, w + 1, -h + 33), weight=2.2),
+                contour(accent, (-hem_w + 5, hem - 4), (0, hem + 3), (hem_w - 5, hem - 4), weight=2.2),
+            ])
         else:
             art.extend([
                 contour(INK, (-16, -h - 2), (0, -h + 5), (16, -h - 2), weight=2.2),
@@ -286,25 +756,21 @@ def torso(width, height, outfit, clothes, skin, accent, neck=12, view="front"):
                 contour("#ffffff38", (-w * 0.70, hem - 2), (0, hem + 5, w * 0.4, hem + 1, w * 0.70, hem - 2), weight=2),
             ])
         return art
-    w_scale = 0.58 if view == "profile" else 0.86 if view == "three_quarter" else 1.0
-    w, h = width * w_scale, height
     n = neck * (0.85 if view == "profile" else 0.94 if view == "three_quarter" else 1.0)
-    hem = 38 if outfit == "dress" else 11
-    hem_w = w * (1.08 if outfit == "dress" else 0.92)
     shift = 4 if view == "profile" else 2 if view == "three_quarter" else 0
     art = [
         contour(INK, (-w - 7, -h + 20), (-w - 5, -h + 3, -18 * w_scale, -h - 1, -11 * w_scale, -h - 8),
                 (11 * w_scale, -h - 8), (18 * w_scale, -h - 1, w + 5, -h + 3, w + 7, -h + 20),
-                (w * 0.8 + shift, -25), (hem_w + 5, hem), (w * 0.6, hem + 13, -w * 0.6, hem + 13, -hem_w - 5, hem),
-                (-w * 0.8, -25), (-w - 7, -h + 20)),
+                (wa + shift, -25), (hem_w + 5, hem), (hem_w * 0.65, hem + 13, -hem_w * 0.65, hem + 13, -hem_w - 5, hem),
+                (-wa, -25), (-w - 7, -h + 20)),
         contour(clothes, (-w - 3, -h + 20), (-w, -h + 5, -18 * w_scale, -h + 4, -11 * w_scale, -h - 5),
                 (11 * w_scale, -h - 5), (18 * w_scale, -h + 4, w, -h + 5, w + 3, -h + 20),
-                (w * 0.72 + shift, -25), (hem_w + 1, hem - 3),
-                (w * 0.6, hem + 8, -w * 0.6, hem + 8, -hem_w - 1, hem - 3), (-w * 0.72, -25)),
+                (wa * 0.90 + shift, -25), (hem_w + 1, hem - 3),
+                (hem_w * 0.65, hem + 8, -hem_w * 0.65, hem + 8, -hem_w - 1, hem - 3), (-wa * 0.90, -25)),
         contour("#ffffff35", (-w + 8, -h + 20), (-w * 0.65, -h + 31),
-                (-w * 0.70, -33), weight=2.5),
-        contour("#00000032", (w * 0.68, -h + 26), (w * 0.54, -35),
-                (hem_w - 2, hem - 4), (11 * w_scale, hem + 2), (w * 0.21, -30)),
+                (-wa * 0.88, -33), weight=2.5),
+        contour("#00000032", (w * 0.68, -h + 26), (wa * 0.68, -35),
+                (hem_w - 2, hem - 4), (11 * w_scale, hem + 2), (wa * 0.26, -30)),
         contour(skin, (-n, -h - 20), (n, -h - 20), (n + 1, -h - 3), (n + 10 * w_scale, -h + 6),
                 (12 * w_scale, -h + 19, -12 * w_scale, -h + 19, -n - 10 * w_scale, -h + 6), (-n - 1, -h - 3)),
         contour("#00000026", (-n, -h - 20), (n, -h - 20), (n + 0.5, -h - 12), (0, -h - 8), (-n - 0.5, -h - 12)),
@@ -321,7 +787,7 @@ def torso(width, height, outfit, clothes, skin, accent, neck=12, view="front"):
         ])
     elif outfit == "dress":
         art.extend([
-            contour(accent, (-w * 0.78, -15), (shift, -8), (w * 0.78, -15), weight=4),
+            contour(accent, (-wa * 0.96, -15), (shift, -8), (wa * 0.96, -15), weight=4),
             ellipse(GOLD, (shift - 4, -14, shift + 4, -6)),
             contour("#ffffff52", (-hem_w + 8, hem - 6), (-8 * w_scale, hem + 3, 17 * w_scale, hem + 2, hem_w - 7, hem - 6), weight=2),
         ])
@@ -359,10 +825,114 @@ def torso(width, height, outfit, clothes, skin, accent, neck=12, view="front"):
             *_pajama_stars([
                 (-w * 0.45 + px, -h * 0.65),
                 (w * 0.42 + px, -h * 0.54),
-                (-w * 0.30 + px, -h * 0.32),
-                (w * 0.36 + px, -h * 0.24),
+                (-wa * 0.36 + px, -h * 0.32),
+                (wa * 0.42 + px, -h * 0.24),
             ]),
-            contour("#ffffff52", (-w * 0.70, hem - 2), (0, hem + 6, w * 0.4, hem + 1, w * 0.70, hem - 2), weight=2),
+            contour("#ffffff52", (-hem_w * 0.76, hem - 2), (0, hem + 6, hem_w * 0.42, hem + 1, hem_w * 0.76, hem - 2), weight=2),
+        ])
+    elif outfit == "hoodie":
+        hx = shift * 1.3
+        hood_col = mix(clothes, "#000000", 0.16)
+        rib_col = mix(clothes, "#000000", 0.12)
+        art.extend([
+            contour(INK, (-24 * w_scale + hx, -h + 2), (-16 * w_scale + hx, -h + 18, 16 * w_scale + hx, -h + 18, 24 * w_scale + hx, -h + 2),
+                    (16 * w_scale + hx, -h - 4), (-16 * w_scale + hx, -h - 4)),
+            contour(hood_col, (-21 * w_scale + hx, -h + 2), (-14 * w_scale + hx, -h + 15, 14 * w_scale + hx, -h + 15, 21 * w_scale + hx, -h + 2),
+                    (14 * w_scale + hx, -h - 2), (-14 * w_scale + hx, -h - 2)),
+            contour(accent, (-6 * w_scale + hx, -h + 14), (-7 * w_scale + hx, -h + 36), weight=2.2),
+            contour(accent, (6 * w_scale + hx, -h + 14), (7 * w_scale + hx, -h + 34), weight=2.2),
+            ellipse(accent, (-7 * w_scale + hx - 2, -h + 35, -7 * w_scale + hx + 2, -h + 39)),
+            ellipse(accent, (7 * w_scale + hx - 2, -h + 33, 7 * w_scale + hx + 2, -h + 37)),
+            contour(INK, (-wa * 0.65 + hx, -36), (wa * 0.65 + hx, -36), (wa * 0.80 + hx, -14), (-wa * 0.80 + hx, -14), weight=2.0),
+            contour(rib_col, (-hem_w + 1, hem - 10), (hem_w - 1, hem - 10), (hem_w, hem - 1), (-hem_w, hem - 1)),
+            contour(INK, (-hem_w + 1, hem - 10), (0, hem - 7), (hem_w - 1, hem - 10), weight=2.2),
+        ])
+    elif outfit == "sweater":
+        sx = shift * 1.2
+        rib_col = mix(clothes, "#000000", 0.16)
+        span_y = max(1.0, -25 - (-h + 20))
+        t1 = max(0.0, min(1.0, (-h * 0.54 - (-h + 20)) / span_y))
+        t2 = max(0.0, min(1.0, (-h * 0.43 - (-h + 20)) / span_y))
+        w1 = w + (wa * 0.90 - w) * t1 - 1.5
+        w2 = w + (wa * 0.90 - w) * t2 - 1.5
+        art.extend([
+            # Ribbed crew neckline
+            contour(INK, (-19 * w_scale + sx, -h + 3), (-10 * w_scale + sx, -h + 20, 10 * w_scale + sx, -h + 20, 19 * w_scale + sx, -h + 3),
+                    (14 * w_scale + sx, -h - 5), (-14 * w_scale + sx, -h - 5)),
+            contour(rib_col, (-16 * w_scale + sx, -h + 3), (-8 * w_scale + sx, -h + 16, 8 * w_scale + sx, -h + 16, 16 * w_scale + sx, -h + 3),
+                    (12 * w_scale + sx, -h - 3), (-12 * w_scale + sx, -h - 3)),
+            # Clean contrasting chest stripe + ribbed waist band
+            contour(accent, (-w1, -h * 0.54), (w1 + shift * t1, -h * 0.54),
+                    (w2 + shift * t2, -h * 0.43), (-w2, -h * 0.43)),
+            contour(INK, (-w1, -h * 0.54), (w1 + shift * t1, -h * 0.54), weight=1.6),
+            contour(INK, (-w2, -h * 0.43), (w2 + shift * t2, -h * 0.43), weight=1.6),
+            contour(rib_col, (-hem_w + 1, hem - 10), (hem_w - 1, hem - 10), (hem_w, hem - 1), (-hem_w, hem - 1)),
+            contour(INK, (-hem_w + 1, hem - 10), (0, hem - 7), (hem_w - 1, hem - 10), weight=2.2),
+        ])
+    elif outfit == "vest":
+        vx = shift * 1.4
+        pocket_col = mix(clothes, "#000000", 0.15)
+        art.extend([
+            # Under-shirt collar peeking at neck + central zip line
+            contour(INK, (-20 * w_scale + vx, -h + 1), (vx, -h + 26), (20 * w_scale + vx, -h + 1),
+                    (13 * w_scale + vx, -h - 5), (-13 * w_scale + vx, -h - 5)),
+            contour(accent, (-17 * w_scale + vx, -h + 2), (vx, -h + 22), (17 * w_scale + vx, -h + 2),
+                    (11 * w_scale + vx, -h - 3), (-11 * w_scale + vx, -h - 3)),
+            contour(INK, (vx, -h + 22), (vx, hem - 2), weight=2.2),
+            contour(accent, (vx + 2, -h + 24), (vx + 2, hem - 4), weight=1.4),
+            # Utility field pockets on lower vest
+            *[elem for side_p in ((-1, 1) if view != "profile" else (1,))
+              for px0, px1 in [(side_p * 17 * w_scale + vx - 7 * w_scale, side_p * 17 * w_scale + vx + 7 * w_scale)]
+              for elem in (
+                  contour(INK, (px0, -39), (px1, -39), (px1, -15), (px0, -15)),
+                  contour(pocket_col, (px0 + 2, -37), (px1 - 2, -37), (px1 - 2, -17), (px0 + 2, -17)),
+                  contour(INK, (px0, -32), (px1, -32), weight=1.6),
+              )],
+            contour(INK, (-hem_w + 3, hem - 6), (0, hem - 3), (hem_w - 3, hem - 6), weight=2.2),
+        ])
+    elif outfit == "tank":
+        tx = shift * 1.2
+        sh_in = 13 * w_scale
+        sh_out = 20 * w_scale
+        art.extend([
+            # Natural bare upper chest & shoulders in skin, curved armholes without hard shoulder cut
+            contour(skin, (-w - 3, -h + 28), (-w - 2, -h + 12, -w, -h + 5, -18 * w_scale, -h + 4),
+                    (-11 * w_scale, -h - 5), (11 * w_scale, -h - 5), (18 * w_scale, -h + 4, w, -h + 5, w + 2, -h + 12),
+                    (w + 3, -h + 28), (w - 4, -h + 38), (-w + 4, -h + 38)),
+            contour(INK, (-w - 3, -h + 22), (-w - 3, -h + 10, -w, -h + 4, -12 * w_scale, -h - 6), weight=2.5),
+            contour(INK, (12 * w_scale, -h - 6), (w, -h + 4, w + 3, -h + 10, w + 3, -h + 22), weight=2.5),
+            contour(clothes, (-w + 1, -h + 33), (-w + 5, -h + 22, -sh_out - 2, -h + 12, -sh_out + tx * 0.4, -h + 2),
+                    (-sh_in + tx * 0.6, -h + 2), (-sh_in + tx, -h + 23, sh_in + tx, -h + 23, sh_in + tx * 0.6, -h + 2),
+                    (sh_out + tx * 0.4, -h + 2), (sh_out + 2, -h + 12, w - 5, -h + 22, w - 1, -h + 33),
+                    (wa * 0.90 + shift, -25), (hem_w + 1, hem - 3),
+                    (hem_w * 0.65, hem + 8, -hem_w * 0.65, hem + 8, -hem_w - 1, hem - 3), (-wa * 0.90, -25)),
+            contour(INK, (-w - 1, -h + 33), (-w + 4, -h + 22, -sh_out - 2, -h + 12, -sh_out + tx * 0.4, -h + 2),
+                    (-sh_in + tx * 0.6, -h + 2), (-sh_in + tx, -h + 23, sh_in + tx, -h + 23, sh_in + tx * 0.6, -h + 2),
+                    (sh_out + tx * 0.4, -h + 2), (sh_out + 2, -h + 12, w - 4, -h + 22, w + 1, -h + 33), weight=2.2),
+            contour(accent, (-sh_in + tx * 0.6, -h + 4), (-sh_in + tx, -h + 25, sh_in + tx, -h + 25, sh_in + tx * 0.6, -h + 4), weight=1.9),
+            contour("#00000018", (-hem_w * 0.78, hem - 4), (0, hem - 2), (hem_w * 0.78, hem - 4), weight=1.8),
+        ])
+    elif outfit == "nightgown":
+        nx = shift * 1.2
+        sh_in = 13 * w_scale
+        sh_out = 18 * w_scale
+        art.extend([
+            # Natural bare upper chest & shoulders + delicate straps + knee-length skirt
+            contour(skin, (-w - 3, -h + 28), (-w - 2, -h + 12, -w, -h + 5, -18 * w_scale, -h + 4),
+                    (-11 * w_scale, -h - 5), (11 * w_scale, -h - 5), (18 * w_scale, -h + 4, w, -h + 5, w + 2, -h + 12),
+                    (w + 3, -h + 28), (w - 4, -h + 38), (-w + 4, -h + 38)),
+            contour(INK, (-w - 3, -h + 22), (-w - 3, -h + 10, -w, -h + 4, -12 * w_scale, -h - 6), weight=2.5),
+            contour(INK, (12 * w_scale, -h - 6), (w, -h + 4, w + 3, -h + 10, w + 3, -h + 22), weight=2.5),
+            contour(clothes, (-w + 1, -h + 33), (-w + 5, -h + 22, -sh_out - 2, -h + 14, -sh_out + nx * 0.4, -h + 2),
+                    (-sh_in + nx * 0.6, -h + 2), (nx, -h + 22), (sh_in + nx * 0.6, -h + 2),
+                    (sh_out + nx * 0.4, -h + 2), (sh_out + 2, -h + 14, w - 5, -h + 22, w - 1, -h + 33),
+                    (wa * 0.90 + shift, -25), (hem_w + 1, hem - 3),
+                    (hem_w * 0.65, hem + 8, -hem_w * 0.65, hem + 8, -hem_w - 1, hem - 3), (-wa * 0.90, -25)),
+            contour(INK, (-w - 1, -h + 33), (-w + 4, -h + 22, -sh_out - 2, -h + 14, -sh_out + nx * 0.4, -h + 2),
+                    (-sh_in + nx * 0.6, -h + 2), (nx, -h + 22), (sh_in + nx * 0.6, -h + 2),
+                    (sh_out + nx * 0.4, -h + 2), (sh_out + 2, -h + 14, w - 4, -h + 22, w + 1, -h + 33), weight=2.2),
+            contour(accent, (-sh_in + nx * 0.6, -h + 4), (nx, -h + 24), (sh_in + nx * 0.6, -h + 4), weight=2.1),
+            contour(accent, (-hem_w + 7, hem - 5), (-8 * w_scale, hem + 3, 17 * w_scale, hem + 2, hem_w - 6, hem - 5), weight=2.2),
         ])
     else:
         tx = shift * 1.3
@@ -370,7 +940,7 @@ def torso(width, height, outfit, clothes, skin, accent, neck=12, view="front"):
             contour(accent, (-18 * w_scale + tx, -h + 27), (13 * w_scale + tx, -h + 27),
                     (4 * w_scale + tx, -h + 43), (13 * w_scale + tx, -h + 43), (-15 * w_scale + tx, -h + 66),
                     (-8 * w_scale + tx, -h + 47), (-18 * w_scale + tx, -h + 47)),
-            contour("#ffffff52", (-w * 0.70, hem - 2), (0, hem + 6, w * 0.4, hem + 1, w * 0.70, hem - 2), weight=2),
+            contour("#ffffff52", (-hem_w * 0.76, hem - 2), (0, hem + 6, hem_w * 0.42, hem + 1, hem_w * 0.76, hem - 2), weight=2),
         ])
     return art
 
@@ -437,6 +1007,32 @@ def picking_hand(skin, accent):
     ]
 
 
+def _braid_strand(x, y0, y1, r, hair, bead="#201924"):
+    """Single braided hair column made of interlocking segments and a subtle dark tip band."""
+    shapes = []
+    step = max(5.5, r * 1.32)
+    y = y0
+    idx = 0
+    while y < y1 - r * 0.4:
+        dx = (r * 0.14) * (1 if idx % 2 == 0 else -1)
+        shapes.append(ellipse(INK, (x + dx - r - 1.8, y - r * 0.85 - 1.5, x + dx + r + 1.8, y + r * 0.85 + 1.5)))
+        y += step
+        idx += 1
+    y = y0
+    idx = 0
+    while y < y1 - r * 0.4:
+        dx = (r * 0.14) * (1 if idx % 2 == 0 else -1)
+        shapes.append(ellipse(hair, (x + dx - r, y - r * 0.78, x + dx + r, y + r * 0.78)))
+        shapes.append(contour("#ffffff22", (x + dx - r * 0.35, y - r * 0.35), (x + dx + r * 0.35, y + r * 0.15), weight=1.3))
+        y += step
+        idx += 1
+    shapes.extend([
+        contour(INK, (x - r * 0.82, y1 - r * 0.55), (x + r * 0.82, y1 - r * 0.55), weight=3.2),
+        contour(bead, (x - r * 0.72, y1 - r * 0.55), (x + r * 0.72, y1 - r * 0.55), weight=1.8),
+    ])
+    return shapes
+
+
 def hair_back(style, w, hair, view="front"):
     if style == "clown_tufts":
         if view == "back":
@@ -481,10 +1077,20 @@ def hair_back(style, w, hair, view="front"):
             return [contour(INK, (-w * 0.50, -84), *tail, (-w * 0.50, -84)),
                     contour(hair, (-w * 0.52, -80), (-w * 1.25, -70, -w * 1.35, -26, -w * 1.08, 18),
                             (-w * 0.85, 26, -w * 0.74, 4, -w * 0.86, -22), (-w * 0.92, -52, -w * 0.65, -64, -w * 0.48, -68)),
-                    ellipse(INK, (-w * 0.70, -90, -w * 0.35, -70)), ellipse(hair, (-w * 0.65, -87, -w * 0.40, -73))]
+                    ellipse(INK, (-w * 1.10, -90, -w * 0.66, -68)), ellipse(hair, (-w * 1.03, -87, -w * 0.73, -71))]
+        if style == "braids":
+            return [
+                contour(INK, (-w * 0.96, -44), (-w * 1.05, -86, w * 0.30, -90, w * 0.35, -45),
+                        (-w * 0.35, -24), (-w * 0.96, -44)),
+                contour(hair, (-w * 0.90, -42), (-w * 0.98, -82, w * 0.24, -84, w * 0.28, -45),
+                        (-w * 0.38, -24), (-w * 0.90, -42)),
+                *_braid_strand(-w * 0.88, -48, 86, 5.2, hair),
+                *_braid_strand(-w * 0.60, -44, 90, 5.4, hair),
+                *_braid_strand(-w * 0.40, -40, 82, 4.8, hair),
+            ]
         if style not in ("bob", "long"):
             return []
-        end = 28 if style == "bob" else 57
+        end = 13 if style == "bob" else 57
         return [
             contour(INK, (-w * 0.96, -42), (-w * 1.05, -86, w * 0.30, -90, w * 0.35, -45),
                     (-8, -28), (-16, -4), (-w * 0.35, end), (-w * 0.85, end - 4),
@@ -509,9 +1115,18 @@ def hair_back(style, w, hair, view="front"):
                         (w + 15, -50, w + 3, -64, w - 12, -70)),
                 contour("#ffffff38", (w + 8, -76), (w + 22, -58, w + 22, -30, w + 17, -6), weight=2.5),
                 ellipse(INK, (w - 14, -94, w + 4, -74)), ellipse(hair, (w - 11, -91, w + 1, -77))]
+    if style == "braids":
+        out = [
+            contour(INK, (-w - 6, -42), (-w - 9, -89, w + 13, -92, w + 8, -35), (0, -28), (-w - 6, -42)),
+            contour(hair, (-w - 3, -41), (-w - 5, -84, w + 9, -84, w + 4, -33), (0, -28), (-w - 3, -41)),
+        ]
+        xs = (-w - 6, -w + 1, w - 1, w + 6) if view != "three_quarter" else (-w - 7, -w, w + 2)
+        for bx in xs:
+            out.extend(_braid_strand(bx, -42, 92, 4.6, hair))
+        return out
     if style not in ("bob", "long"):
         return []
-    end = 28 if style == "bob" else 57
+    end = 13 if style == "bob" else 57
     return [
         contour(INK, (-w - 6, -42), (-w - 9, -89, w + 13, -92, w + 8, -35),
                 (w + 5, -6, w + 16, end - 10, w + 11, end),
@@ -525,33 +1140,75 @@ def hair_back(style, w, hair, view="front"):
     ]
 
 
+def _profile_skull(w, face, body):
+    """Head silhouette facing +x: rounded skull, forehead, nose, lips, chin and jaw up to the ear."""
+    brow = w * .71
+    nose = w * (.87 if body == "masculine" else .85)
+    chin = w * {"oval": .65, "round": .71, "square": .74}[face]
+    chin_y = {"oval": 8, "round": 10, "square": 9}[face]
+    return (
+        (-w * 0.56, -8), (-w * 0.84, -14, -w * 0.97, -34, -w * 0.95, -52),
+        (-w * 0.92, -74, -w * 0.52, -84, -w * 0.08, -84), (w * 0.36, -84, w * 0.66, -74, w * 0.70, -55),
+        (w * 0.72, -49, brow, -47, brow - w * 0.01, -43), (w * 0.69, -39, w * 0.69, -37, w * 0.72, -34),
+        (w * .74, -30, nose - w * .07, -27, nose - w * .01, -24),
+        (nose + w * .02, -21, nose - w * .02, -19, w * .77, -19),
+        (w * .72, -18, w * .72, -16, w * .74, -15),
+        (w * .77, -13, w * .76, -11, w * .73, -10),
+        (w * .75, -8, w * .73, -6, w * .69, -5),
+        (w * .66, -3, chin, -1, chin, 2),
+        (chin, chin_y - 2, w * 0.60, chin_y + 1, w * 0.46, chin_y), (w * 0.24, chin_y - 1, w * 0.02, 3, -w * 0.12, -4),
+        (-w * 0.28, -4, -w * 0.42, -5, -w * 0.56, -8),
+    )
+
+
+def _profile_ear(w, skin):
+    x = -w * 0.17
+    ear = ((x + 5, -19), (x + 8, -26, x + 8, -36, x, -37), (x - 9, -38, x - 10, -27, x - 6, -21),
+           (x - 4, -17, x - 3, -12, x + 1, -12), (x + 4, -12, x + 4, -16, x + 5, -19))
+    return [
+        contour(INK, *ear, weight=4.4),
+        contour(skin, *ear),
+        contour("#4a324c66", (x + 4, -31), (x, -35, x - 6, -33, x - 5, -27), (x - 4, -23, x - 1, -22, x - 1, -18), weight=1.5),
+    ]
+
+
+def _profile_eye(ex, top=-39.0, bottom=-29.0, back=-33.0):
+    """Side-on eye: a wedge that opens toward the face edge instead of a front-view almond."""
+    return [
+        contour(INK, (ex - 6, back), (ex - 3, top + 2, ex + 2, top - 0.5, ex + 7.5, top),
+                (ex + 9, top + 3, ex + 8.5, bottom - 2, ex + 6, bottom + 0.5), (ex + 1, bottom + 1, ex - 3, bottom - 0.5, ex - 6, back)),
+        contour("#ebe0d6", (ex - 3.5, back), (ex - 1, top + 4, ex + 2, top + 2.5, ex + 6, top + 2.5),
+                (ex + 7.5, top + 4, ex + 7, bottom - 2, ex + 5, bottom - 1), (ex + 1, bottom - 0.5, ex - 2, bottom - 1.5, ex - 3.5, back)),
+    ]
+
+
+def _profile_iris(ex, iris, pupil=1.0, dx=0.0, dy=0.0):
+    cx, cy = ex + 4.6 + dx, -33.8 + dy
+    return [
+        ellipse(iris, (cx - 2.3, cy - 3.6, cx + 2.3, cy + 3.6)),
+        ellipse(INK, (cx - 1.1 * pupil + 0.5, cy - 2.4 * pupil, cx + 1.1 * pupil + 0.5, cy + 2.4 * pupil)),
+        ellipse("#fffdf7", (cx - 0.6, cy - 2.4, cx + 0.8, cy - 0.8)),
+    ]
+
+
 def _profile_head(style, face, skin, hair, eyes, lip, accessories, body, *, separate_layers=False):
     w = {"oval": 39, "round": 44, "square": 42}[face]
-    chin_y = 9 if face == "square" else 10
+    chin_y = {"oval": 8, "round": 10, "square": 9}[face]
+    skull = _profile_skull(w, face, body)
     art = [
-        # Cranial silhouette facing +x: rounded skull on -x, forehead/nose/lips/chin on +x.
-        contour(INK, (-w * 0.85, -52), (-w * 0.90, -88, w * 0.62, -92, w * 0.68, -50),
-                (w * 0.74, -42), (w * 0.98, -28), (w * 0.74, -22), (w * 0.78, -14),
-                (w * 0.72, -7), (w * 0.68, 2), (w * 0.48, chin_y), (10, chin_y + 2, -10, 10, -24, -4),
-                (-w * 0.85, -18, -w * 0.88, -36, -w * 0.85, -52)),
-        contour(skin, (-w * 0.78, -52), (-w * 0.82, -84, w * 0.56, -86, w * 0.62, -50),
-                (w * 0.68, -42), (w * 0.90, -28), (w * 0.68, -22), (w * 0.72, -14),
-                (w * 0.66, -7), (w * 0.62, 1), (w * 0.44, chin_y - 3), (8, chin_y - 1, -10, 7, -22, -6),
-                (-w * 0.78, -18, -w * 0.80, -36, -w * 0.78, -52)),
-        # Soft cheek / jaw shading.
+        *outlined(skin, 4.6, *skull),
         # Soft shadow only under the jaw line (a wide patch reads as stubble in close-ups).
-        contour("#33243b26", (-w * 0.50, -14), (-14, 2, 6, 7, w * 0.42, chin_y - 3),
-                (w * 0.30, chin_y - 7), (6, 0, -14, -4, -w * 0.50, -14)),
-        # Near ear on the side of the head.
-        ellipse(INK, (-20, -33, -4, -10)),
-        ellipse(skin, (-18, -31, -6, -12)),
-        contour("#4a324c48", (-15, -27), (-11, -22, -12, -17, -15, -15), weight=1.4),
+        contour("#33243b26", (-w * 0.14, -9), (w * 0.06, 2, w * 0.28, chin_y - 3, w * 0.60, chin_y - 2),
+                (w * 0.40, chin_y), (w * 0.16, chin_y - 1, -w * 0.06, 3, -w * 0.14, -9)),
+        # Nostril wing.
+        contour("#4a324c70", (w * 0.71, -23), (w * 0.67, -21, w * 0.68, -18, w * 0.74, -18.5), weight=1.5),
     ]
+    ear = _profile_ear(w, skin)
+    if "elf_ears" in accessories:
+        ear = []
     if body == "feminine":
         art.append(contour("#e0607038", (w * 0.10, -23), (w * 0.25, -28, w * 0.48, -27, w * 0.52, -21),
                            (w * 0.42, -15, w * 0.16, -16, w * 0.10, -23)))
-    elif body == "masculine":
-        art.append(contour("#2a1b2a2a", (-16, -12), (2, 2, w * 0.40, 5, w * 0.60, -4), weight=2.8))
     if "clown_makeup" in accessories:
         ex_m = w * 0.44
         # Subtle paint cracks & dark eye-triangle accent + faded red nose on profile
@@ -563,47 +1220,72 @@ def _profile_head(style, face, skin, hair, eyes, lip, accessories, body, *, sepa
             ellipse("#b82c2c", (w * 0.80, -34, w * 1.00, -23)),
             ellipse("#e87575", (w * 0.86, -32, w * 0.93, -27)),
         ])
+    if "age_lines" in accessories:
+        art.extend([
+            contour("#3a253844", (w * 0.10, -56), (w * 0.42, -55), weight=1.3),
+            contour("#3a253848", (w * 0.38, -26), (w * 0.52, -16), weight=1.3),
+            contour("#3a25383e", (w * 0.28, -32), (w * 0.22, -31), weight=1.2),
+        ])
+    if "tired" in accessories or "tired_heavy" in accessories or "exhausted" in accessories:
+        ex_t = w * 0.44
+        heavy = "tired_heavy" in accessories or "exhausted" in accessories
+        deep = "exhausted" in accessories
+        art.extend([
+            contour("#352440B2" if deep else "#42304D94" if heavy else "#48365272",
+                    (ex_t - 5, -27), (ex_t + 2, -22, ex_t + 7, -23, ex_t + 10, -27),
+                    weight=3.2 if deep else 2.8 if heavy else 2.4),
+            contour("#2C1C3680" if deep else "#35263d58",
+                    (ex_t - 3, -23.5), (ex_t + 3, -20.5, ex_t + 6, -21, ex_t + 8, -24),
+                    weight=2.1 if deep else 1.6),
+        ])
+        if heavy:
+            art.append(contour("#3A294570", (ex_t - 5, -39), (ex_t + 1, -41, ex_t + 7, -40, ex_t + 9, -37), weight=2.0))
+    if "freckles" in accessories:
+        for fx, fy in ((w * 0.56, -24), (w * 0.46, -21), (w * 0.36, -24), (w * 0.42, -18), (w * 0.68, -25)):
+            art.append(ellipse("#a85c3c64", (fx - 1.5, fy - 1.3, fx + 1.5, fy + 1.3)))
     hair_front_art = front_hair(style, w, hair, view="profile")
     earrings_art = (
-        [contour(GOLD, (-12, -14), (-18, -4, -13, 6, -6, 2), (-5, -6, -9, -11, -12, -14), weight=2.8)]
+        [contour(GOLD, (-w * 0.16, -14), (-w * 0.32, -4, -w * 0.22, 6, -w * 0.04, 3), (w * 0.02, -5, -w * 0.06, -11, -w * 0.16, -14), weight=2.8)]
         if "earrings" in accessories
         else []
     )
+    # The ear sits over the hair, so it travels with the earring layer.
+    earrings_art = ear + earrings_art
     if not separate_layers:
         art.extend(hair_front_art)
         art.extend(earrings_art)
 
     ex = w * 0.44
     opened = [
-        contour("#4a304e76", (ex - 6, -38), (ex, -42, ex + 8, -42, ex + 11, -38), weight=1.7),
-        contour(INK, (ex - 6, -34), (ex - 2, -39, ex + 7, -39, ex + 10, -34), (ex + 5, -29, ex - 2, -29, ex - 6, -34)),
-        contour("#ebe0d6", (ex - 4, -34), (ex - 1, -37, ex + 6, -37, ex + 8, -34), (ex + 4, -31, ex - 1, -31, ex - 4, -34)),
+        contour("#4a304e76", (ex - 4, -38), (ex, -42, ex + 5, -43, ex + 8, -41), weight=1.7),
+        *_profile_eye(ex),
     ]
-    pupils = [
-        ellipse(eyes, (ex + 1, -37.5, ex + 7, -30.5)),
-        ellipse(INK, (ex + 3, -36, ex + 6.5, -31)),
-        ellipse("#fffdf7", (ex + 3, -35.8, ex + 4.4, -34.2)),
-    ]
+    pupils = _profile_iris(ex, eyes)
     if not separate_layers:
         opened.extend(pupils)
-    closed = [contour(INK, (ex - 5, -34), (ex + 1, -30, ex + 7, -30, ex + 10, -34), weight=1.9)]
+    closed = [contour(INK, (ex - 5, -33), (ex - 1, -30, ex + 4, -30, ex + 7, -32), weight=1.9)]
     if body == "feminine":
-        opened.append(contour(INK, (ex + 8, -35), (ex + 12, -38), (ex + 14, -40), weight=1.9))
-        closed.append(contour(INK, (ex + 8, -33), (ex + 11, -34), weight=1.6))
+        opened.append(contour(INK, (ex + 5, -38.5), (ex + 8, -39.5), (ex + 10, -41.5), weight=1.8))
+        closed.append(contour(INK, (ex + 6, -32), (ex + 9.5, -31.5), weight=1.6))
 
-    glasses = aviators(w, view="profile") if "aviators" in accessories else []
-    lip_x = w * 0.56
-    lip_bottom = -6 if body == "feminine" else -9
+    glasses = []
+    if "aviators" in accessories:
+        glasses.extend(aviators(w, view="profile"))
+    if "glasses" in accessories:
+        glasses.extend(spectacles(w, view="profile"))
+    # The lips follow the bumps of the skull contour, so the mouth opens at the front of the face.
+    edge = w * .72
     smile = [
-        contour(lip, (lip_x - 6, -12), (lip_x, -13, lip_x + 5, -11, lip_x + 8, -13),
-                (lip_x + 6, lip_bottom, lip_x - 3, lip_bottom, lip_x - 6, -12)),
-        contour("#422639", (lip_x - 6, -12), (lip_x, -11, lip_x + 5, -11, lip_x + 8, -13), weight=1.35),
+        contour(lip, (edge - 9, -11.5), (edge - 4, -12.5, edge - 2, -14.5, edge, -13.5), (edge + 1, -11),
+                (edge, -7.5 if body == "feminine" else -8.5, edge - 5, -8, edge - 9, -11.5)),
+        contour("#422639", (edge - 11, -12.5), (edge - 7, -10.5, edge - 3, -11, edge + 0.5, -11), weight=1.35),
     ]
+    tip = edge - 21  # the mouth joint sits 21 units ahead of the head
     speaking = [
-        contour(lip, (0, 0), (4, -9, 10, -9, 12, -1), (9, 10, 1, 10, 0, 0)),
-        contour("#462237", (2, 0), (5, -6, 9, -6, 10, 0), (8, 7, 3, 7, 2, 0)),
-        contour("#ffeee8", (4, -2), (6, -5, 8, -4, 9, -2), (7, 1, 5, 1, 4, -2)),
-        ellipse("#f3829f", (4, 3, 8, 6)),
+        contour(lip, (tip - 10, 0), (tip - 6, -5, tip - 2, -5, tip + 1, -4), (tip, 7), (tip - 4, 9, tip - 8, 6, tip - 10, 0)),
+        contour("#462237", (tip - 8, 0), (tip - 5, -3, tip - 2, -3, tip + 1.5, -2), (tip + 0.5, 5), (tip - 4, 6, tip - 6, 4, tip - 8, 0)),
+        contour("#ffeee8", (tip - 5, -2), (tip + 1, -2), (tip + 0.5, 0.5), (tip - 4, 0.5)),
+        ellipse("#f3829f", (tip - 5, 2, tip, 5)),
     ]
     if separate_layers:
         return art, opened, closed, glasses, smile, speaking, pupils, hair_front_art, earrings_art
@@ -636,6 +1318,11 @@ def _back_head(style, face, skin, hair, accessories, body, *, split_ponytail=Fal
             contour(GOLD, (-w - 3, -34), (-w + 4, -36), weight=2.2),
             contour(GOLD, (w + 3, -34), (w - 4, -36), weight=2.2),
         ])
+    if "glasses" in accessories and not hair_covers_ears:
+        art.extend([
+            contour("#2a3140", (-w - 3, -34), (-w + 4, -36), weight=2.2),
+            contour("#2a3140", (w + 3, -34), (w - 4, -36), weight=2.2),
+        ])
     # Rounded back of the skull and nape of the neck (no face features).
     art.extend([
         contour(INK, (-w, -57), (-w - 4, -89, w + 5, -90, w, -55),
@@ -659,6 +1346,36 @@ def _back_head(style, face, skin, hair, accessories, body, *, split_ponytail=Fal
             contour("#ffffff38", (-w * 0.52, -62), (-w * 0.15, -78, w * 0.25, -78, w * 0.52, -60), weight=2.8),
             contour("#00000028", (-12, -14), (0, -8), (12, -14), weight=2.0),
         ])
+    elif style == "pixie":
+        art.extend([
+            contour(INK, (-w - 4, -54), (-w - 6, -94, w + 6, -94, w + 4, -54),
+                    (w + 1, -26), (w * 0.55, -10), (0, -4), (-w * 0.55, -10), (-w - 1, -26)),
+            contour(hair, (-w - 1, -54), (-w - 3, -90, w + 3, -90, w + 1, -54),
+                    (w - 2, -26), (w * 0.52, -13), (0, -8), (-w * 0.52, -13), (-w + 2, -26)),
+            contour("#ffffff38", (-w * 0.45, -66), (-w * 0.08, -80, w * 0.28, -78, w * 0.48, -62), weight=2.6),
+        ])
+    elif style == "wavy_side":
+        art.extend([
+            contour(INK, (-w - 4, -54), (-w - 8, -96, w + 8, -98, w + 4, -54),
+                    (w + 3, -24), (w - 4, -6), (8, -4), (0, 2), (-8, -4), (-w + 4, -6), (-w - 3, -24)),
+            contour(hair, (-w - 1, -54), (-w - 4, -92, w + 4, -94, w + 1, -54),
+                    (w, -24), (w - 6, -9), (7, -6), (0, -1), (-7, -6), (-w + 6, -9), (-w, -24)),
+            contour("#ffffff3a", (-w * 0.48, -68), (-w * 0.10, -84, w * 0.25, -84, w * 0.52, -68), weight=2.8),
+        ])
+    elif style == "messy_bun":
+        art.extend([
+            contour(INK, (-w - 3, -55), (-w - 6, -93, w + 6, -93, w + 3, -55),
+                    (w + 2, -24), (w - 4, -10), (0, -5), (-w + 4, -10), (-w - 2, -24)),
+            contour(hair, (-w, -55), (-w - 3, -89, w + 3, -89, w, -55),
+                    (w - 1, -24), (w - 7, -13), (0, -8), (-w + 7, -13), (-w + 1, -24)),
+            ellipse(INK, (-25, -108, 13, -72)),
+            ellipse(INK, (-11, -110, 25, -72)),
+            ellipse(hair, (-22, -105, 10, -75)),
+            ellipse(hair, (-8, -107, 22, -75)),
+            contour("#ffffff40", (-12, -94), (0, -100, 10, -96, 14, -88), weight=2.4),
+            contour(INK, (-14, -76), (0, -72), (14, -76), weight=3.6),
+            contour(GOLD, (-12, -76), (0, -72), (12, -76), weight=2.0),
+        ])
     elif style == "spiky":
         spikes = ((-w - 1, -24), (-w - 6, -54), (-w - 12, -74), (-w + 6, -74), (-w + 10, -96),
                   (-12, -84), (0, -106), (12, -84), (w - 10, -96), (w - 6, -74),
@@ -671,34 +1388,43 @@ def _back_head(style, face, skin, hair, accessories, body, *, split_ponytail=Fal
             contour("#ffffff36", (-w * 0.45, -62), (0, -76), (w * 0.45, -62), weight=2.6),
         ])
     elif style == "curly":
-        puffs = [
-            (-w + 4, -74, 15), (-w * 0.5, -84, 16), (0, -86, 17), (w * 0.5, -84, 16), (w - 4, -74, 15),
-            (-w - 2, -52, 15), (-w * 0.55, -56, 16), (0, -58, 17), (w * 0.55, -56, 16), (w + 2, -52, 15),
-            (-w + 2, -28, 14), (-w * 0.45, -30, 15), (0, -32, 16), (w * 0.45, -30, 15), (w - 2, -28, 14),
-            (-w * 0.45, -10, 12), (0, -8, 13), (w * 0.45, -10, 12),
-        ]
-        for cx, cy, r in puffs:
-            art.append(ellipse(INK, (cx - r - 2.5, cy - r - 2.5, cx + r + 2.5, cy + r + 2.5)))
-        for cx, cy, r in puffs:
-            art.append(ellipse(hair, (cx - r, cy - r, cx + r, cy + r)))
-        art.append(contour("#ffffff30", (-w * 0.45, -68), (0, -78), (w * 0.45, -68), weight=2.4))
-    elif style in ("bob", "long"):
-        end = 28 if style == "bob" else 58
-        flare = 10 if style == "bob" else 14
+        crown = _curly_crown(w, hair)
+        art.extend(ellipse(INK, (x0 - 2, y0 - 2, x1 + 2, y1 + 2))
+                   for x0, y0, x1, y1 in (puff["box"] for puff in crown))
         art.extend([
-            contour(INK, (-w - 5, -55), (-w - 8, -94, w + 8, -94, w + 5, -55),
-                    (w + 6, -12, w + flare + 4, end - 10, w + flare, end),
-                    (w * 0.55, end - 4), (0, end + 2), (-w * 0.55, end - 4), (-w - flare, end),
-                    (-w - flare - 4, end - 10, -w - 6, -12, -w - 5, -55)),
-            contour(hair, (-w - 2, -55), (-w - 4, -89, w + 4, -89, w + 2, -55),
-                    (w + 2, -12, w + flare, end - 12, w + flare - 3, end - 4),
-                    (w * 0.55, end - 8), (0, end - 2), (-w * 0.55, end - 8), (-w - flare + 3, end - 4),
-                    (-w - flare, end - 12, -w - 2, -12, -w - 2, -55)),
-            contour("#ffffff3e", (-w * 0.60, -58), (-w * 0.15, -74, w * 0.25, -74, w * 0.60, -56), weight=3.0),
-            contour("#00000024", (-w * 0.35, -30), (-w * 0.40, 0, -w * 0.45, end - 20, -w * 0.50, end - 8), weight=2.0),
-            contour("#00000024", (w * 0.35, -30), (w * 0.40, 0, w * 0.45, end - 20, w * 0.50, end - 8), weight=2.0),
+            contour(hair, (-w * .98, -65), (-w * .82, -82, w * .82, -82, w * .98, -65),
+                    (w * .93, -51, w * .44, -43, 0, -43),
+                    (-w * .44, -43, -w * .93, -51, -w * .98, -65)),
+            *crown,
+        ])
+    elif style in ("bob", "long"):
+        end = 12 if style == "bob" else 48
+        flare = 2 if style == "bob" else 4
+        art.extend([
+            contour(INK, (-w - 2, -55), (-w - 4, -89, w + 4, -89, w + 2, -55),
+                    (w + 2, -22), (w + flare + 2, 4, w + flare, end - 12, w + flare - 2, end - 3),
+                    (w * 0.56, end - 6), (w * 0.22, end + 1), (0, end - 3), (-w * 0.22, end + 1),
+                    (-w * 0.56, end - 6), (-w - flare + 2, end - 3),
+                    (-w - flare, end - 12, -w - flare - 2, 4, -w - 2, -22)),
+            contour(hair, (-w, -55), (-w - 2, -85, w + 2, -85, w, -55),
+                    (w, -22), (w + flare - 1, 4, w + flare - 2, end - 13, w + flare - 4, end - 5),
+                    (w * 0.54, end - 9), (w * 0.20, end - 2), (0, end - 6), (-w * 0.20, end - 2),
+                    (-w * 0.54, end - 9), (-w - flare + 4, end - 5),
+                    (-w - flare + 2, end - 13, -w - flare + 1, 4, -w, -22)),
+            contour("#ffffff48", (-w * 0.58, -58), (-w * 0.16, -73, w * 0.22, -73, w * 0.56, -57), weight=2.8),
+            contour("#ffffff22", (-w * 0.42, -16), (-w * 0.36, 8), (-w * 0.34, end - 14), weight=1.8),
+            contour("#00000028", (-w * 0.28, -32), (-w * 0.30, 0, -w * 0.34, end - 18, -w * 0.36, end - 8), weight=1.8),
+            contour("#00000028", (w * 0.28, -32), (w * 0.30, 0, w * 0.34, end - 18, w * 0.36, end - 8), weight=1.8),
+            contour("#00000022", (0, -45), (0, end - 12), weight=1.5),
         ])
     elif style == "ponytail":
+        art.extend([
+            contour(INK, (-w - 3, -54), (-w - 6, -94, w + 6, -94, w + 3, -54),
+                    (w + 2, -24, 13, -13, 0, -11), (-13, -13, -w - 2, -24, -w - 3, -54)),
+            contour(hair, (-w, -54), (-w - 3, -90, w + 3, -90, w, -54),
+                    (w - 1, -27, 12, -16, 0, -14), (-12, -16, -w + 1, -27, -w, -54)),
+            contour("#ffffff32", (-w * 0.60, -57), (-w * 0.20, -73, w * 0.25, -72, w * 0.56, -56), weight=2.6),
+        ])
         if not split_ponytail:
             art.extend([
                 contour(INK, (-8, -48), (-24, -18, -22, 18, -12, 48), (0, 56), (12, 48), (22, 18, 24, -18, 8, -48)),
@@ -707,6 +1433,15 @@ def _back_head(style, face, skin, hair, accessories, body, *, split_ponytail=Fal
                 ellipse(INK, (-10, -56, 10, -40)),
                 ellipse(GOLD, (-7, -53, 7, -43)),
             ])
+    elif style == "braids":
+        art.extend([
+            contour(INK, (-w - 3, -55), (-w - 6, -93, w + 6, -93, w + 3, -55),
+                    (w + 2, -26), (w - 4, -14), (0, -10), (-w + 4, -14), (-w - 2, -26)),
+            contour(hair, (-w, -55), (-w - 3, -89, w + 3, -89, w, -55),
+                    (w, -26), (w - 6, -16), (0, -12), (-w + 6, -16), (-w, -26)),
+        ])
+        for bx in (-w * 0.82, -w * 0.56, -w * 0.28, 0.0, w * 0.28, w * 0.56, w * 0.82):
+            art.extend(_braid_strand(bx, -58, 92, 5.2, hair))
     elif style == "bun":
         art.extend([
             contour(INK, (-w - 3, -55), (-w - 6, -93, w + 6, -93, w + 3, -55),
@@ -759,7 +1494,7 @@ def head(style, face, skin, hair, eyes, lip, accessories, body="neutral", view="
     ])
     if body == "feminine":
         for s in ((-1,) if view == "three_quarter" else (-1, 1)):  # blush on visible cheek(s)
-            art.append(contour("#e0607038", (s*(w-8),-23), (s*(w-9),-27,s*(w-20),-28,s*(w-24),-23),
+            art.append(contour("#e0607020", (s*(w-8),-23), (s*(w-9),-27,s*(w-20),-28,s*(w-24),-23),
                                (s*(w-18),-17,s*(w-10),-18,s*(w-8),-23)))
     elif body == "masculine":
         # Defined jaw: a soft shadow along the jaw line and under the lower lip.
@@ -781,6 +1516,37 @@ def head(style, face, skin, hair, eyes, lip, accessories, body="neutral", view="
             ellipse("#b82c2c", (shift - 6.8, -29.8, shift + 6.8, -17.2)),
             ellipse("#e87575", (shift - 3.5, -27.8, shift + 0.5, -23.8)),
         ])
+    if "age_lines" in accessories:
+        art.extend([
+            contour("#3a253844", (-16 + shift, -57), (shift, -59), (16 + shift, -57), weight=1.4),
+            contour("#3a253844", (-12 + shift, -51), (shift, -52), (12 + shift, -51), weight=1.2),
+            contour("#3a253848", (-w * 0.42 + shift, -25), (-w * 0.22 + shift, -15), weight=1.3),
+            contour("#3a253848", (w * 0.42 + shift * 0.7, -25), (w * 0.22 + shift * 0.7, -15), weight=1.3),
+        ])
+    if "tired" in accessories or "tired_heavy" in accessories or "exhausted" in accessories:
+        c_eyes = (-w * 0.40 + shift, w * 0.44 + shift * 0.72) if view == "three_quarter" else (-w * 0.47, w * 0.47)
+        heavy = "tired_heavy" in accessories or "exhausted" in accessories
+        deep = "exhausted" in accessories
+        for idx_t, tx_eye in enumerate(c_eyes):
+            rx_t = 0.78 if (view == "three_quarter" and idx_t == 1) else 1.0
+            art.extend([
+                contour("#352440B2" if deep else "#42304D94" if heavy else "#48365276",
+                        (tx_eye - 10 * rx_t, -27),
+                        (tx_eye - 3 * rx_t, -21.5, tx_eye + 4 * rx_t, -21.5, tx_eye + 10 * rx_t, -27),
+                        weight=3.4 if deep else 2.9 if heavy else 2.6),
+                contour("#2C1C3680" if deep else "#35263d58",
+                        (tx_eye - 7 * rx_t, -23.5),
+                        (tx_eye, -19.8, tx_eye + 4 * rx_t, -20.2, tx_eye + 7 * rx_t, -24),
+                        weight=2.1 if deep else 1.7),
+            ])
+            if heavy:
+                art.append(contour("#3A294575", (tx_eye - 8 * rx_t, -38), (tx_eye, -40), (tx_eye + 7 * rx_t, -39), weight=2.0))
+            if deep:
+                art.append(contour("#4A283A65", (tx_eye - 11 * rx_t, -32), (tx_eye - 7 * rx_t, -29), weight=1.6))
+    if "freckles" in accessories:
+        for fx, fy in ((-w * 0.46 + shift, -23), (-w * 0.34 + shift, -20), (-w * 0.55 + shift, -20),
+                       (shift, -24), (w * 0.34 + shift * 0.7, -20), (w * 0.46 + shift * 0.7, -23)):
+            art.append(ellipse("#a85c3c64", (fx - 1.6, fy - 1.3, fx + 1.6, fy + 1.3)))
     hair_front_art = front_hair(style, w, hair, view=view)
     earrings_art = []
     if "earrings" in accessories:
@@ -798,15 +1564,15 @@ def head(style, face, skin, hair, eyes, lip, accessories, body="neutral", view="
         rx = 0.78 if (view == "three_quarter" and idx == 1) else 1.0
         opened.extend([
             contour("#4a304e76", (x-9*rx,-35), (x-4*rx,-41,x+5*rx,-42,x+10*rx,-37), weight=1.6),
-            contour(INK, (x-10*rx,-34), (x-6*rx,-39,x+5*rx,-40,x+10*rx,-34),
-                    (x+4*rx,-28,x-5*rx,-29,x-10*rx,-34)),
-            contour("#ebe0d6", (x-8*rx,-34), (x-5*rx,-37,x+3*rx,-38,x+8*rx,-34),
-                    (x+2*rx,-30,x-4*rx,-30,x-8*rx,-34)),
+            contour(INK, (x-10*rx,-34), (x-5*rx,-39.5,x+5*rx,-39.5,x+10*rx,-34),
+                    (x+4*rx,-28,x-4*rx,-28,x-10*rx,-34)),
+            contour("#ebe0d6", (x-8*rx,-34), (x-4*rx,-37.5,x+4*rx,-37.5,x+8*rx,-34),
+                    (x+3*rx,-30,x-3*rx,-30,x-8*rx,-34)),
         ])
         eye_pupils = [
-            ellipse(eyes, (x-3*rx,-38,x+4*rx,-30)),
-            ellipse(INK, (x-1*rx,-36.5,x+2.5*rx,-30.5)),
-            ellipse("#fffdf7", (x-1*rx,-36,x+.6*rx,-34.4)),
+            ellipse(eyes, (x-3.5*rx,-38,x+3.5*rx,-30)),
+            ellipse(INK, (x-1.7*rx,-36.2,x+1.7*rx,-31.2)),
+            ellipse("#fffdf7", (x-1.2*rx,-35.8,x+.4*rx,-34.2)),
         ]
         pupils.extend(eye_pupils)
         if not separate_layers:
@@ -816,7 +1582,11 @@ def head(style, face, skin, hair, eyes, lip, accessories, body="neutral", view="
             opened.append(contour(INK, (x+out*9*rx,-35), (x+out*13*rx,-38), (x+out*15*rx,-40), weight=1.9))
             closed.append(contour(INK, (x+out*8*rx,-33), (x+out*12*rx,-34), weight=1.6))
         closed.append(contour(INK, (x-9*rx,-34), (x-3*rx,-30,x+5*rx,-30,x+9*rx,-34), weight=1.9))
-    glasses = aviators(w, view=view) if "aviators" in accessories else []
+    glasses = []
+    if "aviators" in accessories:
+        glasses.extend(aviators(w, view=view))
+    if "glasses" in accessories:
+        glasses.extend(spectacles(w, view=view))
     lip_bottom = -6 if body == "feminine" else -9
     smile = [
         contour(lip, (-9 + shift, -12), (-4 + shift, -13, 3 + shift, -10, 9 + shift, -13),
@@ -848,14 +1618,11 @@ def shield_expression(width, hair, iris, body="neutral", view="front"):
     if view == "profile":
         x = width * 0.46
         bw = 3.6 if body == "masculine" else 1.9 if body == "feminine" else 2.6
-        brows.append(contour(hair, (x - 6, -42), (x, -45, x + 6, -45, x + 11, -42), weight=bw))
-        focused.append(contour(hair, (x - 6, -40), (x, -44, x + 6, -45, x + 11, -44), weight=bw))
+        brows.append(contour(hair, (x - 7, -42.5), (x - 2, -46.5, x + 4, -47, x + 8, -44.5), weight=bw))
+        focused.append(contour(hair, (x - 7, -43), (x - 2, -45, x + 4, -44, x + 8, -41.5), weight=bw))
         eyes.extend([
-            contour(INK, (x - 6, -34), (x - 2, -37, x + 6, -37, x + 10, -34), (x + 5, -29, x - 2, -29, x - 6, -34)),
-            contour("#ebe0d6", (x - 4, -34), (x - 1, -36, x + 5, -36, x + 8, -34), (x + 4, -31, x - 1, -31, x - 4, -34)),
-            ellipse(iris, (x + 1, -37, x + 7, -31)),
-            ellipse(INK, (x + 3, -36, x + 6, -31)),
-            ellipse("#fffdf7", (x + 3, -36, x + 4.2, -34.5)),
+            *_profile_eye(width * 0.44, top=-37.5),
+            *_profile_iris(width * 0.44, iris),
         ])
         mouth = [contour("#432638", (width * 0.42, -11), (width * 0.56, -12, width * 0.64, -12, width * 0.68, -11), weight=1.65)]
         return brows, focused, eyes, mouth
@@ -889,46 +1656,44 @@ def extra_expressions(width, hair, iris, body="neutral", view="front"):
     bw = 3.4 if body == "masculine" else 1.9 if body == "feminine" else 2.6
     if view == "profile":
         ex = width * 0.44
-        mx = width * 0.56
+        mx = width * .52
         def _peyes(wide=1.0, droop=0.0, pupil_scale=1.0, look_x=1.5, look_y=0.0):
-            top_y = -38 - 4 * (wide - 1.0) + droop * 4
-            bot_y = -28 + 3 * (wide - 1.0)
+            # Wide eyes open the lids; droopy ones lower the upper lid over the iris.
+            top_y = -39 - 4 * (wide - 1.0) + droop * 3.5
+            bot_y = -29 + 3 * (wide - 1.0)
             return [
-                contour(INK, (ex - 6, -34 + droop * 2), (ex - 1, top_y, ex + 6, top_y, ex + 10, -34 + droop * 2),
-                        (ex + 5, bot_y, ex - 2, bot_y, ex - 6, -34 + droop * 2)),
-                contour("#ebe0d6", (ex - 4, -34 + droop * 2), (ex, top_y + 1, ex + 5, top_y + 1, ex + 8, -34 + droop * 2),
-                        (ex + 4, bot_y - 1, ex - 1, bot_y - 1, ex - 4, -34 + droop * 2)),
-                ellipse(iris, (ex + 0.5 + look_x, -37 + look_y, ex + 6.5 + look_x, -30 + look_y)),
-                ellipse(INK, (ex + 2 + look_x, -35.5 + look_y, ex + 2 + 3.0 * pupil_scale + look_x, -31.5 + look_y)),
-                ellipse("#fffdf7", (ex + 2 + look_x, -35.5 + look_y, ex + 3.4 + look_x, -34 + look_y)),
+                *_profile_eye(ex, top=top_y, bottom=bot_y, back=-33 + droop),
+                *_profile_iris(ex, iris, pupil_scale, look_x - 1.5, look_y + droop),
             ]
         out["surpreso"] = {
-            "brows": [contour(hair, (ex - 6, -47), (ex, -53, ex + 6, -53, ex + 11, -47), weight=bw)],
-            "eyes": _peyes(wide=1.5, pupil_scale=0.85),
-            "mouth": [ellipse("#462237", (mx - 4, -14, mx + 6, -1)), ellipse("#f3829f", (mx - 2, -7, mx + 4, -2))],
+            "brows": [contour(hair, (ex - 6, -47), (ex, -53, ex + 6, -53, ex + 9, -47), weight=bw)],
+            "eyes": _peyes(wide=1.22, pupil_scale=0.92),
+            "mouth": [ellipse("#462237", (mx - 5, -14, mx + 4, -3)),
+                      ellipse("#AC657E", (mx - 3, -7, mx + 2, -4))],
         }
         out["assustado"] = {
-            "brows": [contour(hair, (ex - 6, -42), (ex, -50, ex + 6, -50, ex + 11, -45), weight=bw)],
-            "eyes": _peyes(wide=1.6, pupil_scale=0.65),
-            "mouth": [contour("#462237", (mx - 6, -11), (mx, -15, mx + 5, -15, mx + 8, -11), (mx + 5, -4, mx - 3, -4, mx - 6, -11))],
+            "brows": [contour(hair, (ex - 6, -42), (ex, -50, ex + 6, -50, ex + 9, -45), weight=bw)],
+            "eyes": _peyes(wide=1.26, pupil_scale=0.82),
+            "mouth": [contour("#462237", (mx - 6, -11), (mx, -14.5, mx + 5, -14.5, mx + 8, -11), (mx + 5, -5, mx - 3, -5, mx - 6, -11)),
+                      ellipse("#AC657E", (mx - 3, -8.5, mx + 3, -5.5))],
         }
         out["triste"] = {
-            "brows": [contour(hair, (ex - 6, -39), (ex, -43, ex + 6, -44, ex + 11, -43), weight=bw)],
-            "eyes": _peyes(wide=0.85, droop=0.9),
+            "brows": [contour(hair, (ex - 6, -39), (ex, -43, ex + 6, -44, ex + 9, -43), weight=bw)],
+            "eyes": _peyes(wide=0.92, droop=0.55),
             "mouth": [contour("#432638", (mx - 5, -7), (mx, -12, mx + 4, -12, mx + 7, -8), weight=1.8)],
         }
         out["bravo"] = {
-            "brows": [contour(hair, (ex - 6, -47), (ex, -44, ex + 6, -42, ex + 11, -40), weight=bw + 0.5)],
-            "eyes": _peyes(wide=0.8, droop=0.6),
+            "brows": [contour(hair, (ex - 6, -47), (ex, -44, ex + 6, -42, ex + 9, -40), weight=bw + 0.5)],
+            "eyes": _peyes(wide=1.0),
             "mouth": [contour("#432638", (mx - 6, -8), (mx, -12, mx + 5, -12, mx + 8, -8), weight=2.0)],
         }
         out["pensativo"] = {
-            "brows": [contour(hair, (ex - 6, -45), (ex, -49, ex + 6, -49, ex + 11, -45), weight=bw)],
-            "eyes": _peyes(wide=0.95, look_x=2.0, look_y=-1.5),
+            "brows": [contour(hair, (ex - 6, -45), (ex, -49, ex + 6, -49, ex + 9, -45), weight=bw)],
+            "eyes": _peyes(wide=0.95, look_x=1.0, look_y=-0.6),
             "mouth": [contour("#432638", (mx - 4, -10), (mx, -10, mx + 4, -11, mx + 7, -11), weight=1.7)],
         }
         out["aliviado"] = {
-            "brows": [contour(hair, (ex - 6, -44), (ex, -48, ex + 6, -48, ex + 11, -44), weight=bw)],
+            "brows": [contour(hair, (ex - 6, -44), (ex, -48, ex + 6, -48, ex + 9, -44), weight=bw)],
             "eyes": [contour(INK, (ex - 5, -33), (ex, -38, ex + 6, -38, ex + 10, -33), weight=2.1)],
             "mouth": [contour("#432638", (mx - 6, -12), (mx, -7, mx + 4, -7, mx + 7, -12), weight=1.8)],
         }
@@ -942,14 +1707,25 @@ def extra_expressions(width, hair, iris, body="neutral", view="front"):
         for _, x, rx in xs:
             top_y = -38 - 4 * (wide - 1.0) + droop * 4
             bot_y = -28 + 3 * (wide - 1.0)
+            corner_y = -34 + droop * 1.4
+            # The iris never leaves the eye: clamp the gaze to the opening.
+            min_ly = top_y + 1.0 - (-37)
+            max_ly = bot_y - 1.0 - (-30)
+            ly = max(min_ly, min(look_y, max_ly)) if min_ly <= max_ly else (min_ly + max_ly) * 0.5
+            lim_x = max(0.0, 6.0 * rx - 3.5 * rx)
+            lx = max(-lim_x, min(look_x * rx, lim_x))
+            iy0 = max(top_y + 0.6, -37 + ly)
+            iy1 = min(bot_y - 0.6, -30 + ly)
+            ic_y = (iy0 + iy1) * 0.5
+            p_half = min(2.0 * pupil_scale, max(0.9, (iy1 - iy0) * 0.30))
             res.extend([
-                contour(INK, (x-10*rx, -34+droop*2), (x-5*rx, top_y, x+4*rx, top_y, x+10*rx, -34+droop*2),
-                        (x+4*rx, bot_y, x-4*rx, bot_y, x-10*rx, -34+droop*2)),
-                contour("#ebe0d6", (x-7*rx, -34+droop*2), (x-3*rx, top_y+1, x+2*rx, top_y+1, x+8*rx, -34+droop*2),
-                        (x+1*rx, bot_y-1, x-3*rx, bot_y-1, x-7*rx, -34+droop*2)),
-                ellipse(iris, (x-3.5*rx+look_x, -37+look_y, x+3.5*rx+look_x, -30+look_y)),
-                ellipse(INK, (x-1.6*pupil_scale*rx+look_x, -35.5+look_y, x+1.6*pupil_scale*rx+look_x, -31.5+look_y)),
-                ellipse("#fffdf7", (x-1.2*rx+look_x, -35.5+look_y, x+0.4*rx+look_x, -34+look_y)),
+                contour(INK, (x-10*rx, corner_y), (x-4.5*rx, top_y, x+4.5*rx, top_y, x+10*rx, corner_y),
+                        (x+4*rx, bot_y, x-4*rx, bot_y, x-10*rx, corner_y)),
+                contour("#ebe0d6", (x-8*rx, corner_y), (x-3.5*rx, top_y+1, x+3.5*rx, top_y+1, x+8*rx, corner_y),
+                        (x+3*rx, bot_y-1, x-3*rx, bot_y-1, x-8*rx, corner_y)),
+                ellipse(iris, (x-3.5*rx+lx, iy0, x+3.5*rx+lx, iy1)),
+                ellipse(INK, (x-1.6*pupil_scale*rx+lx, ic_y-p_half, x+1.6*pupil_scale*rx+lx, ic_y+p_half)),
+                ellipse("#fffdf7", (x-1.2*rx+lx, max(iy0+0.4, ic_y-2.0), x+0.4*rx+lx, max(iy0+1.9, ic_y-0.5))),
             ])
         return res
 
@@ -957,29 +1733,30 @@ def extra_expressions(width, hair, iris, body="neutral", view="front"):
     out["surpreso"] = {
         "brows": [contour(hair, (x-10*rx, -47), (x-4*rx, -54, x+4*rx, -54, x+10*rx, -47), weight=bw)
                   for _, x, rx in xs],
-        "eyes": _eyes(wide=1.5, pupil_scale=0.85),
+        "eyes": _eyes(wide=1.22, pupil_scale=0.92),
         "mouth": [ellipse("#462237", (-7 + shift, -14, 7 + shift, -1)), ellipse("#f3829f", (-4 + shift, -7, 4 + shift, -2))],
     }
     # assustado
     out["assustado"] = {
         "brows": [contour(hair, (x-10*rx, -44-3*s), (x-4*rx, -51, x+4*rx, -51, x+10*rx, -44+3*s), weight=bw)
                   for s, x, rx in xs],
-        "eyes": _eyes(wide=1.6, pupil_scale=0.65),
-        "mouth": [contour("#462237", (-11 + shift, -11), (-5 + shift, -16, 5 + shift, -16, 11 + shift, -11),
-                          (6 + shift, -3, -6 + shift, -3, -11 + shift, -11))],
+        "eyes": _eyes(wide=1.26, pupil_scale=0.82),
+        "mouth": [contour("#462237", (-10 + shift, -11), (-5 + shift, -15, 5 + shift, -15, 10 + shift, -11),
+                          (6 + shift, -4.5, -6 + shift, -4.5, -10 + shift, -11)),
+                  ellipse("#AC657E", (-5 + shift, -8.5, 5 + shift, -5))],
     }
     # triste
     out["triste"] = {
         "brows": [contour(hair, (x-10*rx, -41-3*s), (x-4*rx, -44, x+4*rx, -44, x+10*rx, -41+3*s), weight=bw)
                   for s, x, rx in xs],
-        "eyes": _eyes(wide=0.85, droop=0.9),
+        "eyes": _eyes(wide=0.92, droop=0.55),
         "mouth": [contour("#432638", (-8 + shift, -7), (-3 + shift, -12, 3 + shift, -12, 8 + shift, -7), weight=1.8)],
     }
     # bravo
     out["bravo"] = {
         "brows": [contour(hair, (x-10*rx, -45+4*s), (x-4*rx, -43, x+4*rx, -43, x+10*rx, -45-4*s), weight=bw+0.5)
                   for s, x, rx in xs],
-        "eyes": _eyes(wide=0.8, droop=0.6),
+        "eyes": _eyes(wide=1.0, pupil_scale=0.85),
         "mouth": [contour("#432638", (-9 + shift, -8), (-3 + shift, -12, 3 + shift, -12, 9 + shift, -8), weight=2.0)],
     }
     # pensativo
@@ -988,7 +1765,7 @@ def extra_expressions(width, hair, iris, body="neutral", view="front"):
             contour(hair, (xs[0][1]-10, -43), (xs[0][1]-4, -45, xs[0][1]+4, -45, xs[0][1]+10, -43), weight=bw),
             contour(hair, (xs[1][1]-10*xs[1][2], -46), (xs[1][1]-4*xs[1][2], -50, xs[1][1]+4*xs[1][2], -50, xs[1][1]+10*xs[1][2], -46), weight=bw),
         ],
-        "eyes": _eyes(wide=0.95, look_x=2.0, look_y=-1.5),
+        "eyes": _eyes(wide=0.95, look_x=1.0, look_y=-0.6),
         "mouth": [contour("#432638", (-6 + shift, -10), (-2 + shift, -10, 3 + shift, -11, 7 + shift, -11), weight=1.7)],
     }
     # aliviado
@@ -1000,6 +1777,68 @@ def extra_expressions(width, hair, iris, body="neutral", view="front"):
         "mouth": [contour("#432638", (-9 + shift, -12), (-3 + shift, -7, 3 + shift, -7, 9 + shift, -12), weight=1.8)],
     }
     return out
+
+
+def _curly_crown(w, color, *, profile=False):
+    puffs = (
+        [(-.76, -68, 12), (-.54, -82, 14), (-.23, -87, 16),
+         (.15, -86, 16), (.48, -80, 14), (.66, -69, 12)]
+        if profile else
+        [(-.82, -71, 14), (-.56, -84, 15), (-.23, -87, 16),
+         (.15, -86, 16), (.53, -82, 15), (.82, -70, 14)]
+    )
+    return [ellipse(color, (w * x - r, y - r, w * x + r, y + r)) for x, y, r in puffs]
+
+
+def _profile_hair(style, w, color):
+    """Side-view hair: crown, temple and nape wrap around the ear instead of sitting on top like a cap."""
+    shine = contour("#ffffff42", (-w * 0.46, -70), (-w * 0.16, -82, w * 0.18, -82, w * 0.42, -71), weight=2.8)
+    nape = ((-w * 0.44, -8), (-w * 0.60, -5), (-w * 0.92, -12, -w * 1.06, -34, -w * 1.02, -53))
+    crown = ((-w * 1.00, -80, -w * 0.54, -90, -w * 0.06, -90), (w * 0.40, -90, w * 0.72, -79, w * 0.75, -60))
+    behind_ear = ((-w * 0.40, -30, -w * 0.46, -20, -w * 0.44, -8),)
+    # From the forehead, along the temple and down a sideburn in front of the ear.
+    temple = ((w * 0.66, -58), (w * 0.46, -66, w * 0.26, -60, w * 0.20, -46), (w * 0.17, -38), (w * 0.12, -26), (w * 0.02, -25), (w * 0.0, -38),
+              (-w * 0.12, -42, -w * 0.30, -42, -w * 0.38, -34))
+    if style in ("ponytail", "bun", "messy_bun", "braids"):
+        # Pulled back: a soft hairline without sideburn, with strands sweeping toward the tie.
+        temple = ((w * 0.64, -60), (w * 0.44, -66, w * 0.24, -56, w * 0.14, -42), (w * 0.08, -34), (w * 0.0, -38),
+                  (-w * 0.12, -42, -w * 0.30, -42, -w * 0.38, -34))
+    if style == "pixie":
+        temple = ((w * 0.80, -47), (w * 0.58, -50, w * 0.34, -54, w * 0.22, -44), (w * 0.16, -34), (w * 0.08, -22), (w * 0.0, -26), (-w * 0.02, -38),
+                  (-w * 0.12, -42, -w * 0.30, -42, -w * 0.38, -34))
+        crown = (crown[0], (w * 0.46, -91, w * 0.84, -76, w * 0.80, -47))
+    if style == "wavy_side":
+        crown = ((-w * 1.02, -82, -w * 0.56, -93, -w * 0.10, -94), (w * 0.34, -99, w * 0.88, -88, w * 0.78, -60))
+    cap = contour(color, *nape, *crown, *temple, *behind_ear)
+    if style == "spiky":
+        return [cap, contour(color, (-w * 1.00, -50), (-w * 1.14, -72), (-w * 0.84, -74), (-w * 0.78, -94), (-w * 0.48, -86),
+                             (-w * 0.26, -104), (-w * 0.02, -89), (w * 0.26, -104), (w * 0.40, -87), (w * 0.76, -91), (w * 0.75, -60),
+                             (w * 0.30, -66), (-w * 0.50, -60)), shine]
+    if style == "curly":
+        return [
+            contour(color, (-w * .95, -61),
+                    (-w * .86, -82, -w * .40, -94, 0, -92),
+                    (w * .43, -92, w * .72, -78, w * .73, -62),
+                    (w * .70, -57, w * .65, -56, w * .58, -55),
+                    (w * .30, -53, w * .29, -58, w * .11, -56),
+                    (-w * .23, -54, -w * .60, -51, -w * .77, -52),
+                    (-w * .88, -52, -w * .95, -55, -w * .95, -61)),
+            *_curly_crown(w, color, profile=True),
+        ]
+    sweep = "#ffffff26"
+    strands = [contour(sweep, (w * 0.36, -66), (w * 0.06, -72, -w * 0.34, -70, -w * 0.64, -62), weight=1.8),
+               contour(sweep, (w * 0.12, -52), (-w * 0.12, -58, -w * 0.40, -58, -w * 0.68, -54), weight=1.8)]
+    if style == "ponytail":
+        return [cap, *strands]
+    if style == "bun":
+        return [ellipse(INK, (-w * 0.98, -111, -w * 0.12, -77)), ellipse(color, (-w * 0.90, -108, -w * 0.20, -80)), cap, *strands]
+    if style == "messy_bun":
+        return [ellipse(INK, (-w * 1.02, -112, -w * 0.16, -76)), ellipse(color, (-w * 0.95, -109, -w * 0.23, -79)), cap,
+                contour(color, (w * 0.28, -58), (w * 0.14, -38, w * 0.20, -20, w * 0.16, -6), weight=3.4),
+                contour("#ffffff38", (-w * 0.80, -98), (-w * 0.58, -104), (-w * 0.40, -97), weight=2.2), *strands]
+    if style == "braids":
+        return [cap, *strands, *_braid_strand(-w * 0.50, -30, 30, 5.2, color)]
+    return [cap, shine]
 
 
 def front_hair(style, w, color, view="front"):
@@ -1031,34 +1870,71 @@ def front_hair(style, w, color, view="front"):
             ellipse(color, (w, -51, w + 7, -39)),
         ]
     if view == "profile":
-        if style == "curly":
-            return [ellipse(color, (-w * 0.90 + i * 13, -84 - (i % 2) * 6, -w * 0.90 + 18 + i * 13, -54 - (i % 2) * 6))
-                    for i in range(4)]
-        if style in ("ponytail", "bun"):
-            extra = [] if style == "ponytail" else [ellipse(INK, (-w * 0.85, -104, -w * 0.15, -72)),
-                                                   ellipse(color, (-w * 0.80, -101, -w * 0.20, -75))]
-            return [*extra, contour(color, (-w * 0.88, -44), (-w * 0.92, -88, w * 0.65, -90, w * 0.70, -48),
-                                    (w * 0.50, -48), (w * 0.30, -64, -10, -62, -w * 0.45, -42), (-w * 0.88, -44))]
-        if style == "spiky":
-            return [contour(color, (-w * 0.86, -44), (-w * 0.80, -76), (-w * 0.45, -96), (-8, -84),
-                            (10, -102), (24, -84), (w * 0.85, -72), (w * 0.72, -46),
-                            (w * 0.42, -56), (4, -62), (-w * 0.45, -52), (-w * 0.86, -44))]
-        return [
-            contour(color, (-w * 0.90, -34), (-w * 0.94, -86, w * 0.66, -90, w * 0.72, -46),
-                    (w * 0.48, -46), (w * 0.35, -62, 6, -64, -10, -48),
-                    (-18, -36), (-22, -22), (-w * 0.72, -18), (-w * 0.90, -34)),
-            contour("#ffffff42", (-w * 0.45, -64), (-w * 0.10, -78, w * 0.22, -78, w * 0.45, -66), weight=2.8),
-        ]
+        return _profile_hair(style, w, color)
     if style == "curly":
-        puffs = [ellipse(color, (-w - 6 + i * 14, -84 - (i % 2) * 8, -w + 14 + i * 14, -54 - (i % 2) * 8))
-                 for i in range(max(4, int((w * 2) // 12)))]
-        return puffs
+        # Match the crown height of the profile and rear artwork while leaving the forehead exposed.
+        return [
+            contour(color, (-w, -65), (-w, -97, w, -97, w, -65),
+                    (w * .78, -42), (w * .55, -61, -w * .55, -61, -w * .78, -42)),
+            *_curly_crown(w, color),
+        ]
     if style in ("ponytail", "bun"):
         extra = [] if style == "ponytail" else [ellipse(INK, (-19, -111, 19, -75)), ellipse(color, (-16, -108, 16, -78))]
         segments = ((-w - 8, -82, -18, -94, 4, -88), (24, -95, w + 12, -70, w + 4, -36),
                     (w - 4, -34), (w - 6, -54, 18, -64, 0, -62), (-18, -62, -w + 6, -50, -w, -34))
         start = (-w - 3, -43)
         return [*extra, contour(color, start, *segments, start)]
+    if style == "messy_bun":
+        shift = 7 if view == "three_quarter" else 0
+        segments = ((-w - 8, -82, -18, -94, 4, -88), (24, -95, w + 12, -70, w + 4, -36),
+                    (w - 4, -34), (w - 6, -54, 18, -62, 2 + shift, -60), (-16, -60, -w + 6, -50, -w, -34))
+        start = (-w - 3, -43)
+        return [
+            ellipse(INK, (-24 + shift * 0.4, -114, 12 + shift * 0.4, -76)),
+            ellipse(INK, (-8 + shift * 0.4, -112, 24 + shift * 0.4, -76)),
+            ellipse(color, (-21 + shift * 0.4, -111, 9 + shift * 0.4, -79)),
+            ellipse(color, (-5 + shift * 0.4, -109, 21 + shift * 0.4, -79)),
+            contour("#ffffff38", (-12 + shift * 0.4, -100), (2 + shift * 0.4, -104, 12 + shift * 0.4, -98, 14 + shift * 0.4, -90), weight=2.2),
+            contour(color, start, *segments, start),
+            contour(color, (-w - 2, -46), (-w - 6, -24, -w - 2, -6, -w + 6, 4), weight=4.5),
+            contour(color, (w + 1, -46), (w + 4, -24, w + 1, -6, w - 5, 2), weight=4.0),
+        ]
+    if style == "braids":
+        shift = 7 if view == "three_quarter" else 0
+        segments = ((-w - 8, -82, -18, -94, 4, -88), (24, -95, w + 12, -70, w + 4, -36),
+                    (w - 4, -36), (w - 6, -54, 18, -64, shift, -62), (-18, -62, -w + 6, -50, -w, -36))
+        start = (-w - 3, -43)
+        out = [
+            contour(color, start, *segments, start),
+            contour("#00000030", (shift, -88), (shift, -64), weight=1.8),
+            contour("#ffffff28", (-w + 8, -72), (-14, -82, 8, -82, w - 8, -72), weight=2.2),
+        ]
+        if view == "profile":
+            out.extend(_braid_strand(-w * 0.25, -48, 72, 4.8, color))
+        elif view == "three_quarter":
+            out.extend(_braid_strand(-w - 1, -46, 78, 4.5, color))
+        else:
+            out.extend(_braid_strand(-w + 1, -46, 78, 4.4, color))
+            out.extend(_braid_strand(w - 1, -46, 78, 4.4, color))
+        return out
+    if style == "pixie":
+        segments = ((-w - 7, -84, -18, -94, 6, -88), (28, -94, w + 14, -68, w + 5, -36),
+                    (w - 3, -38), (w - 5, -56, 18, -62, 10, -52),
+                    (-6, -42, -24, -46, -w + 4, -34), (-w + 2, -32))
+        start = (-w - 3, -42)
+        return [
+            contour(color, start, *segments, start),
+            contour("#ffffff44", (-w + 4, -60), (-w + 12, -78, -6, -80, 12, -76), weight=2.8),
+        ]
+    if style == "wavy_side":
+        segments = ((-w - 8, -80, -24, -100, 2, -96), (26, -102, w + 16, -72, w + 5, -36),
+                    (w - 4, -38), (w - 6, -60, 20, -68, 6, -66),
+                    (-10, -64, -22, -52, -w + 5, -48), (-w + 3, -36))
+        start = (-w - 3, -43)
+        return [
+            contour(color, start, *segments, start),
+            contour("#ffffff42", (-w + 4, -66), (-w + 14, -88, 0, -90, 16, -84), weight=2.9),
+        ]
     if style == "spiky":
         segments = ((-w + 1, -73), (-w + 11, -72), (-w + 14, -91), (-12, -81),
                     (1, -101), (11, -83), (34, -91), (32, -77), (w + 10, -65),
@@ -1078,6 +1954,36 @@ def front_hair(style, w, color, view="front"):
         contour("#ffffff42", (-w + 2, -57), (-w + 10, -76, -8, -80, 8, -78), weight=3),
         contour("#ffffff28", (21, -74), (32, -70, 36, -62, w - 3, -53), weight=2.5),
     ]
+
+
+def spectacles(w, view="front"):
+    """Clear-lens thin-rimmed spectacles so eyes stay fully visible."""
+    frame = "#252B38"
+    glint = "#FFFFFF55"
+    if view == "profile":
+        x = w * 0.44
+        return [
+            contour(frame, (-w * 0.12, -36), (x - 5, -37), weight=2.2),
+            contour("#CFE8FF22", (x - 5, -41.5), (x + 11, -41.5), (x + 12, -29), (x + 8, -25.5), (x - 2, -25.5), (x - 5, -29)),
+            contour(glint, (x - 1, -39), (x + 5, -33), weight=1.6),
+            contour(frame, (x - 5, -41.5), (x + 11, -41.5), (x + 12, -29), (x + 8, -25.5), (x - 2, -25.5), (x - 5, -29),
+                    (x - 5, -41.5), weight=2.1),
+        ]
+    shift = 9 if view == "three_quarter" else 0
+    art = [
+        contour(frame, (-8 + shift, -35), (shift, -37, 4 + shift, -37, 8 + shift, -35), weight=2.2),
+    ]
+    xs = (-w * 0.40 + shift, w * 0.44 + shift * 0.72) if view == "three_quarter" else (-w * 0.48, w * 0.48)
+    for idx, x in enumerate(xs):
+        rx = 0.78 if (view == "three_quarter" and idx == 1) else 1.0
+        pts = ((x - 14 * rx, -41), (x + 14 * rx, -41), (x + 15 * rx, -27), (x + 8 * rx, -23),
+               (x - 8 * rx, -23), (x - 15 * rx, -27), (x - 14 * rx, -41))
+        art.extend([
+            contour("#CFE8FF20", *pts),
+            contour(glint, (x - 9 * rx, -38), (x - 2 * rx, -29), weight=1.5),
+            contour(frame, *pts, weight=2.2),
+        ])
+    return art
 
 
 def aviators(w, view="front"):
@@ -1376,6 +2282,196 @@ def sword(accent, view="front", side=1):
         contour("#70495b", *up((-3,10), (3,10), (3,21), (-3,21))),
         ellipse(accent, (-5,3,5,12)),
     ]
+
+
+def flat_cap(w, color, accent, view="front"):
+    """Period flat cap resting on the crown with a small front peak."""
+    shade = mix(color, "#000000", 0.25)
+    peak = mix(color, "#000000", 0.42)
+    if view == "back":
+        return [
+            contour(INK, (-w - 6, -54), (-w - 8, -88, w + 8, -88, w + 6, -54),
+                    (w * 0.72, -46, -w * 0.72, -46, -w - 6, -54)),
+            contour(color, (-w - 3, -55), (-w - 5, -84, w + 5, -84, w + 3, -55),
+                    (w * 0.68, -48, -w * 0.68, -48, -w - 3, -55)),
+            contour(shade, (-w + 2, -55), (0, -50), (w - 2, -55), (w - 4, -49), (-w + 4, -49)),
+        ]
+    if view == "profile":
+        return [
+            contour(INK, (-w * 0.94, -52), (-w * 0.98, -88, w * 0.72, -92, w * 0.80, -64),
+                    (w * 1.18, -55), (w * 1.16, -49), (w * 0.56, -52), (-w * 0.78, -46), (-w * 0.94, -52)),
+            contour(color, (-w * 0.88, -54), (-w * 0.92, -84, w * 0.66, -88, w * 0.74, -64),
+                    (w * 0.60, -54), (-w * 0.74, -49), (-w * 0.88, -54)),
+            contour(peak, (w * 0.48, -62), (w * 1.12, -55), (w * 1.10, -51), (w * 0.46, -54)),
+            contour(accent, (-w * 0.70, -56), (w * 0.52, -58), weight=2.2),
+        ]
+    shift = 8 if view == "three_quarter" else 0
+    return [
+        contour(INK, (-w - 6, -56), (-w - 7, -92, w + 7, -92, w + 6, -56),
+                (w + 8 + shift * 0.5, -50), (shift, -43, -w - 8 + shift * 0.2, -50, -w - 6, -56)),
+        contour(color, (-w - 3, -57), (-w - 4, -88, w + 4, -88, w + 3, -57),
+                (w - 2, -55), (0, -60, -w + 2, -55, -w - 3, -57)),
+        contour(peak, (-w - 5 + shift * 0.2, -56), (0, -60, w + 5 + shift * 0.5, -56, w + 6 + shift * 0.5, -51),
+                (shift, -46, -w - 5 + shift * 0.2, -51, -w - 5 + shift * 0.2, -56)),
+        contour("#ffffff28", (-w * 0.55, -78), (0, -84), (w * 0.45, -80), weight=2.4),
+    ]
+
+
+def wide_hat(w, color, accent, view="front"):
+    """Wide-brimmed felt hat (traditional early-20th-century rural/town hat)."""
+    hat_col = accent or color
+    shade = mix(hat_col, "#000000", 0.28)
+    band = mix(hat_col, "#000000", 0.55)
+    if view == "back":
+        return [
+            ellipse(INK, (-w - 26, -70, w + 26, -46)),
+            ellipse(hat_col, (-w - 22, -67, w + 22, -49)),
+            contour(INK, (-w * 0.82, -56), (-w * 0.76, -102), (w * 0.76, -102), (w * 0.82, -56)),
+            contour(hat_col, (-w * 0.76, -58), (-w * 0.70, -98), (w * 0.70, -98), (w * 0.76, -58)),
+            contour(shade, (0, -96), (w * 0.70, -96), (w * 0.74, -58), (0, -58)),
+            contour(INK, (-w * 0.78, -68), (w * 0.78, -68), (w * 0.79, -58), (-w * 0.79, -58)),
+            contour(band, (-w * 0.75, -66), (w * 0.75, -66), (w * 0.76, -60), (-w * 0.76, -60)),
+        ]
+    if view == "profile":
+        return [
+            ellipse(INK, (-w * 1.24, -70, w * 1.18, -48)),
+            ellipse(hat_col, (-w * 1.18, -67, w * 1.12, -51)),
+            contour(INK, (-w * 0.74, -58), (-w * 0.66, -102), (w * 0.56, -102), (w * 0.64, -58)),
+            contour(hat_col, (-w * 0.68, -60), (-w * 0.60, -98), (w * 0.50, -98), (w * 0.58, -60)),
+            contour(INK, (-w * 0.70, -68), (w * 0.60, -68), (w * 0.61, -58), (-w * 0.71, -58)),
+            contour(band, (-w * 0.67, -66), (w * 0.57, -66), (w * 0.58, -60), (-w * 0.68, -60)),
+        ]
+    shift = 6 if view == "three_quarter" else 0
+    return [
+        ellipse(INK, (-w - 26 + shift * 0.4, -70, w + 26 + shift * 0.4, -46)),
+        ellipse(hat_col, (-w - 22 + shift * 0.4, -67, w + 22 + shift * 0.4, -49)),
+        contour(INK, (-w * 0.80, -56), (-w * 0.72, -102), (0, -97), (w * 0.72, -102), (w * 0.80, -56)),
+        contour(hat_col, (-w * 0.74, -58), (-w * 0.66, -98), (0, -93), (w * 0.66, -98), (w * 0.74, -58)),
+        contour(shade, (0, -93), (w * 0.66, -98), (w * 0.74, -58), (0, -58)),
+        contour(INK, (-w * 0.77, -68), (w * 0.77, -68), (w * 0.78, -58), (-w * 0.78, -58)),
+        contour(band, (-w * 0.74, -66), (w * 0.74, -66), (w * 0.75, -60), (-w * 0.75, -60)),
+    ]
+
+
+def moustache(w, hair, view="front"):
+    """Full period moustache seated under the nose and above the upper lip."""
+    if view == "back":
+        return []
+    shade = mix(hair, "#000000", 0.22)
+    if view == "profile":
+        lip = ((w * 0.80, -18.5), (w * 0.90, -16, w * 0.88, -12, w * 0.80, -11.5), (w * 0.66, -12, w * 0.56, -11, w * 0.46, -8),
+               (w * 0.48, -14, w * 0.58, -19, w * 0.80, -18.5))
+        return [
+            contour(INK, *lip, weight=2.6),
+            contour(hair, *lip),
+            contour(shade, (w * 0.76, -15), (w * 0.64, -15, w * 0.56, -12, w * 0.50, -9), weight=1.3),
+        ]
+    shift = 9 if view == "three_quarter" else 0
+    return [
+        contour(INK, (-18 + shift, -12), (-10 + shift, -22, -2 + shift, -21, shift, -18),
+                (2 + shift, -21, 10 + shift, -22, 18 + shift, -12),
+                (11 + shift, -10, 4 + shift, -13, shift, -14),
+                (-4 + shift, -13, -11 + shift, -10, -18 + shift, -12)),
+        contour(hair, (-16 + shift, -13), (-9 + shift, -20, -2 + shift, -19, shift, -17),
+                (2 + shift, -19, 9 + shift, -20, 16 + shift, -13),
+                (10 + shift, -12, 4 + shift, -14, shift, -15),
+                (-4 + shift, -14, -10 + shift, -12, -16 + shift, -13)),
+        contour(shade, (-12 + shift, -14), (shift, -16), (12 + shift, -14), weight=1.5),
+    ]
+
+
+def messy_tufts(w, hair, view="front"):
+    """Low, irregular tufts over a short cut: tousled, not spiky."""
+    if view == "profile":
+        xs, top = (-w * 0.85, -w * 0.55, -w * 0.25, w * 0.05, w * 0.35, w * 0.65), -72
+    else:
+        sh = 6 if view == "three_quarter" else 0
+        xs, top = tuple(sh + w * f for f in (-0.9, -0.55, -0.2, 0.15, 0.5, 0.85)), -74
+    lifts = (5, 11, 8, 13, 7, 10)
+    leans = (-4, 3, -2, 5, -3, 4)
+    pts = [(xs[0] - 4, top + 16)]
+    for x, l, d in zip(xs, lifts, leans):
+        pts += [(x - 5, top + 2), (x + d, top - l), (x + 6, top + 3)]
+    pts += [(xs[-1] + 4, top + 16)]
+    hl = mix(hair, "#ffffff", 0.18)
+    return [
+        contour(INK, *pts, pts[0], weight=3.0),
+        contour(hair, *pts, pts[0]),
+        *[contour(hl, (x - 2, top + 4), (x + d * 0.6, top - l * 0.6), weight=1.6) for x, l, d in zip(xs, lifts, leans)],
+    ]
+
+
+def mole(w, view="front"):
+    """Small dark mole on the cheek, beside the mouth (character's right)."""
+    if view == "back":
+        return []
+    if view == "profile":
+        x, y = w * 0.52, -12
+    else:
+        shift = 9 if view == "three_quarter" else 0
+        x, y = w * 0.44 + shift * 0.8, -16
+    return [ellipse("#3a2218d0", (x - 2.4, y - 2.4, x + 2.4, y + 2.4))]
+
+
+def stubble(w, hair, chin, view="front"):
+    """Light beard shadow over jaw, chin and upper lip."""
+    if view == "back":
+        return []
+    tone = mix(hair, "#000000", 0.1)[:7] + "1a"
+    if view == "profile":
+        return [
+            contour(tone, (-w * 0.10, -16), (w * 0.10, -4, w * 0.40, chin - 2, w * 0.78, chin - 6),
+                    (w * 0.92, -2), (w * 0.82, -14), (w * 0.50, -10, w * 0.20, -12, -w * 0.10, -16)),
+        ]
+    shift = 9 if view == "three_quarter" else 0
+    return [
+        contour(tone, (-w * 0.88 + shift * 0.3, -16), (-w * 0.80 + shift * 0.4, 0, -w * 0.30 + shift, chin, shift, chin + 1),
+                (w * 0.30 + shift, chin, w * 0.80 + shift, 0, w * 0.88 + shift, -16),
+                (w * 0.55 + shift, -10), (w * 0.20 + shift, -6, -w * 0.20 + shift, -6, -w * 0.55 + shift * 0.6, -10)),
+        contour(tone, (-14 + shift, -14), (shift, -18), (14 + shift, -14), weight=2.4),
+    ]
+
+
+def headset(w, accent, view="front"):
+    """Gaming headset: headband over the crown, ear cups and a mic boom."""
+    band = "#1d1d24"
+    cup = "#26262e"
+    glow = accent or "#39d0ff"
+    if view == "back":
+        return [
+            contour(INK, (-w - 6, -20), (-w - 10, -96, w + 10, -96, w + 6, -20), weight=7.5),
+            contour(band, (-w - 6, -20), (-w - 10, -96, w + 10, -96, w + 6, -20), weight=5),
+            ellipse(INK, (-w - 13, -34, -w + 3, -6)), ellipse(cup, (-w - 11, -32, -w + 1, -8)),
+            ellipse(INK, (w - 3, -34, w + 13, -6)), ellipse(cup, (w - 1, -32, w + 11, -8)),
+        ]
+    if view == "profile":
+        cx = -w * 0.16
+        return [
+            contour(INK, (cx, -20), (cx - 4, -70, cx + 2, -92, cx + 4, -94), weight=7.5),
+            contour(band, (cx, -20), (cx - 4, -70, cx + 2, -92, cx + 4, -94), weight=5),
+            ellipse(INK, (cx - 12, -34, cx + 12, -4)), ellipse(cup, (cx - 10, -32, cx + 10, -6)),
+            ellipse(glow, (cx - 4, -23, cx + 4, -15)),
+            contour(INK, (cx + 6, -10), (w * 0.30, -2, w * 0.60, -4, w * 0.78, -8), weight=4),
+            contour(band, (cx + 6, -10), (w * 0.30, -2, w * 0.60, -4, w * 0.78, -8), weight=2.4),
+            ellipse(INK, (w * 0.74, -12, w * 0.86, -4)),
+        ]
+    shift = 8 if view == "three_quarter" else 0
+    lx, rx = -w - 5 + shift * 0.6, w + 5 + shift * 0.2
+    out = [
+        contour(INK, (lx, -22), (lx - 4, -98, rx + 4, -98, rx, -22), weight=7.5),
+        contour(band, (lx, -22), (lx - 4, -98, rx + 4, -98, rx, -22), weight=5),
+        ellipse(INK, (lx - 9, -36, lx + 7, -6)), ellipse(cup, (lx - 7, -34, lx + 5, -8)),
+    ]
+    if view != "three_quarter":
+        out += [ellipse(INK, (rx - 7, -36, rx + 9, -6)), ellipse(cup, (rx - 5, -34, rx + 7, -8)),
+                ellipse(glow, (rx - 2, -25, rx + 4, -16))]
+    out += [
+        ellipse(glow, (lx - 4, -25, lx + 2, -16)),
+        contour(INK, (lx + 2, -10), (lx + 6, 2, -10 + shift, 0, -5 + shift, -6), weight=4),
+        contour(band, (lx + 2, -10), (lx + 6, 2, -10 + shift, 0, -5 + shift, -6), weight=2.4),
+        ellipse(INK, (-9 + shift, -10, -2 + shift, -3)),
+    ]
+    return out
 
 
 def sun_shield(metal, trim, view="front", side=1):

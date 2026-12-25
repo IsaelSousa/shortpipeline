@@ -141,7 +141,7 @@ def _clean(word: str) -> str:
 
 
 def build_ass(words: list[dict], video: dict, dest: Path, frame: tuple[int, int] = (W, H),
-              size: int | None = None) -> None:
+              size: int | None = None, caption_zones: list[dict] | None = None) -> None:
     """Legenda estilo karaokê: blocos de N palavras, a palavra falada fica colorida e maior."""
     import re
     fw, fh = frame
@@ -154,6 +154,13 @@ def build_ass(words: list[dict], video: dict, dest: Path, frame: tuple[int, int]
     upper = video.get("caption_uppercase", True)
     per = max(1, int(video.get("words_per_caption") or 3))
     emojis_on = bool(video.get("dynamic_emojis", True))
+    outline_px = max(4, size // 14)
+
+    top_style = (
+        f"\nStyle: CapTop,{font},{size},{base},{base},&H00000000,&H96000000,0,0,0,0,100,100,1,0,1,{outline_px},4,8,70,70,120,1"
+        if caption_zones
+        else ""
+    )
 
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -164,7 +171,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,{font},{size},{base},{base},&H00000000,&H96000000,0,0,0,0,100,100,1,0,1,{max(4, size // 14)},4,2,70,70,{margin_v},1
+Style: Cap,{font},{size},{base},{base},&H00000000,&H96000000,0,0,0,0,100,100,1,0,1,{outline_px},4,2,70,70,{margin_v},1{top_style}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -181,6 +188,25 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             groups.append(cur)
             cur = []
 
+    def _zone_style(group: list[dict]) -> tuple[str, int]:
+        if not caption_zones:
+            return "Cap", 0
+        t_mid = 0.5 * (group[0]["start"] + group[-1]["end"])
+        t_start = group[0]["start"]
+        zone = next(
+            (z for z in caption_zones if float(z.get("inicio", 0.0)) <= t_mid < float(z.get("fim", 0.0))),
+            None,
+        ) or next(
+            (z for z in caption_zones if float(z.get("inicio", 0.0)) <= t_start < float(z.get("fim", 0.0))),
+            None,
+        )
+        if not zone or zone.get("y") is None:
+            return "Cap", 0
+        y_frac = max(0.05, min(0.95, float(zone["y"])))
+        if y_frac <= 0.45:
+            return "CapTop", max(24, round(y_frac * fh))
+        return "Cap", max(24, round((1.0 - y_frac) * fh))
+
     lines = []
     for gi, g in enumerate(groups):
         # o bloco fica na tela até o próximo começar (sem piscar em pausas curtas)
@@ -188,6 +214,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         g_end = g[-1]["end"] + 0.7
         if next_start is not None:
             g_end = next_start if next_start - g[-1]["end"] < 1.2 else g[-1]["end"] + 0.5
+        style_name, line_mv = _zone_style(g)
         for j, w in enumerate(g):
             start = w["start"]
             end = g[j + 1]["start"] if j + 1 < len(g) else g_end
@@ -201,8 +228,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     parts.append(f"{{\\c{hi}\\fscx118\\fscy118}}{highlight_word}{{\\c{base}\\fscx100\\fscy100}}")
                 else:
                     parts.append(t)
-            pop = "{\\fad(40,0)}" if j == 0 else ""
-            lines.append(f"Dialogue: 0,{_ts(start)},{_ts(end)},Cap,,0,0,0,,{pop}{' '.join(parts)}")
+            lines.append(f"Dialogue: 0,{_ts(start)},{_ts(end)},{style_name},,0,0,{line_mv},,{' '.join(parts)}")
     dest.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
 
 
